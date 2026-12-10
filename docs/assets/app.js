@@ -3970,8 +3970,14 @@ const EJS_LIBRETRO = {
   atari2600: "stella2014", atari5200: "a5200", atari7800: "prosystem", lynx: "handy",
   jaguar: "virtualjaguar", ws: "mednafen_wswan", ngp: "mednafen_ngp", vb: "beetle_vb",
   coleco: "gearcoleco", c64: "vice_x64sc", vic20: "vice_xvic", plus4: "vice_xplus4",
-  psx: "pcsx_rearmed", arcade: "fbneo", mame: "mame2003_plus", "3do": "opera", amiga: "puae",
+  psx: "pcsx_rearmed", psp: "ppsspp", arcade: "fbneo", mame: "mame2003_plus", "3do": "opera", amiga: "puae",
+  dos: "dosbox_pure",
 };
+// These cores exist only as threaded builds. The main page stays open so
+// YouTube embeds keep working; DOS and PSP move to /player.html, which is
+// the one document allowed to isolate itself.
+const THREAD_SYS = new Set(["dos", "psp"]);
+const onIsolatedPlayer = () => /\/player\.html$/i.test(location.pathname);
 // libretro core names for every playable system — for the app's "download all cores" list
 window.sswCores = async () => {
   await getSystems().catch(() => {});
@@ -4109,6 +4115,14 @@ const tokenHdr = () => { const t = LS.get("token", ""); return t ? { "x-ssw-toke
 
 async function routePlayGame(sys, romParam, resume = false) {
   ++state.render;
+  if (THREAD_SYS.has(sys) && !window.crossOriginIsolated) {
+    document.title = `${sysName(sys)} — RetroVerse`;
+    view.replaceChildren(el("section", { className: "pane center" },
+      el("h1", { textContent: sysName(sys) }),
+      el("p", { textContent: "DOS and PSP run in Chrome, Edge, or the RetroVerse app. This browser can't isolate the player page, so the core won't start." }),
+      el("a", { className: "btn btn-primary", href: "#/play", textContent: "Back to Play" })));
+    return;
+  }
   if (window.__emuUp) { location.reload(); return; }
   window.__emuUp = true;
   document.documentElement.classList.add("playing");
@@ -4252,10 +4266,13 @@ async function routePlayGame(sys, romParam, resume = false) {
     // any core) fall back to WebGL1/2D by default in the browser. The Android
     // WebView path is known-good, so it keeps WebGL2. Opt back in with
     // ?ejs-webgl=enabled.
-    (!IN_APP && requestedWebgl !== "enabled") ? { webgl2Enabled: "disabled" } : {},
+    // PSP's only published core is the WebGL2 threaded build. Everything else
+    // stays on WebGL1 unless the app or ?ejs-webgl=enabled asks otherwise.
+    (sys !== "psp" && !IN_APP && requestedWebgl !== "enabled") ? { webgl2Enabled: "disabled" } : {},
     vf === "crt" ? { shader: "crt-aperture.glslp" }
       : vf === "smooth" ? { shader: "bicubic.glslp" } : {},
     gfxCoreOptions(sys));
+  window.EJS_threads = THREAD_SYS.has(sys);
   window.EJS_color = "#e4b15a";
   window.EJS_gameID = gameIdNum(sys, file || romName);
   // Our own WebRTC netplay — EmulatorJS 4.2.3 lockstep is broken ("control syncing").
@@ -4675,7 +4692,8 @@ function emuCleanup() {
 }
 let _exiting = false;
 function _exitDest(hash) {
-  return location.pathname + "?_=" + Date.now() + (hash || "#/play");
+  const path = onIsolatedPlayer() ? "/" : location.pathname;
+  return path + "?_=" + Date.now() + (hash || "#/play");
 }
 // Kill the player without touching the WASM core. getState()/pause() can freeze
 // the JS thread (N64/PSX especially), which is why "Exiting…" used to stick.
@@ -6120,7 +6138,8 @@ async function raPrepare(sys, file) {
     const gameId = idRes?.GameID || idRes?.gameId;
     if (!gameId) { toast("RetroAchievements has no set for this ROM"); return; }
     const info = await fetch(`https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?g=${encodeURIComponent(gameId)}&u=${encodeURIComponent(p.raUser)}&y=${encodeURIComponent(p.raKey)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
-    const ach = Object.values(info?.Achievements || {});
+    const ach = Object.values(info?.Achievements || {})
+      .sort((a, b) => (b.DateEarned ? 1 : 0) - (a.DateEarned ? 1 : 0) || (a.DisplayOrder || 0) - (b.DisplayOrder || 0));
     raGame = { title: info?.Title || "", earned: ach.filter((a) => a.DateEarned).length, total: ach.length, ach };
     if (raGame.total) toast(`${raGame.earned} of ${raGame.total} achievements`);
   } catch { /* the hash or the site was unreachable */ }
@@ -6131,9 +6150,9 @@ function raList() {
   }
   return el("div", { className: "ra-list" },
     el("div", { className: "hint", style: "margin-bottom:8px", textContent: `${raGame.title} · ${raGame.earned} of ${raGame.total}` }),
-    ...raGame.ach.slice(0, 60).map((a) => el("div", { className: "ra-row" + (a.DateEarned ? " earned" : "") },
+    ...raGame.ach.map((a) => el("div", { className: "ra-row" + (a.DateEarned ? " earned" : "") },
       el("strong", { textContent: a.Title || "Achievement" }),
-      el("span", { className: "hint", textContent: `${a.Points || 0} pts${a.DateEarned ? " · unlocked" : ""}` }))));
+      el("span", { className: "hint", textContent: [a.Description, `${a.Points || 0} pts`, a.DateEarned ? "unlocked" : "still locked"].filter(Boolean).join(" · ") }))));
 }
 function raPanel() {
   const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } },
@@ -6588,6 +6607,15 @@ async function router() {
   if (new URLSearchParams(location.search).get("partyEngine")) { bootPartyEngine(); return; }
   const parts = parseHash();
   const [a, b] = parts;
+  const threaded = (a === "play" || a === "resume") && THREAD_SYS.has(b) && parts.length > 2;
+  if (threaded && !window.crossOriginIsolated && !onIsolatedPlayer()) {
+    location.replace("/player.html" + location.hash);
+    return;
+  }
+  if (onIsolatedPlayer() && !threaded && !window.__emuUp) {
+    location.replace("/" + location.hash);
+    return;
+  }
   // an emulator is live and we're navigating away from it -> hard reset (kills audio/RAF)
   if (window.__emuUp && !((a === "play" || a === "resume") && parts.length > 2)) {
     window.__emuUp = false;

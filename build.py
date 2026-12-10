@@ -519,8 +519,10 @@ CURATED = [
 
 # EmulatorJS "system" value (EJS_core) per ES-DE system. Verified against
 # EmulatorJS getCores() + the cores/*.data files on cdn.emulatorjs.org/stable.
-# Still impossible in-browser (no WASM core): ps2/ps3/ps4/ps5/psvita, gc/wii/wiiu,
-# switch/n3ds, xbox/xbox360, dreamcast/naomi/model2/3, psp, atari800, x68000, dos.
+# Still impossible in-browser (no WASM core on the stable CDN): ps2/ps3/ps4/ps5/psvita,
+# gc/wii/wiiu, switch/n3ds, xbox/xbox360, dreamcast/naomi/model2/3, saturn (no ROMs
+# in this library), atari800, x68000, msx. DOS and PSP exist, but only as threaded
+# builds, so the site opens them on /player.html.
 EMU_CORE = {
     "nes": "nes", "fds": "nes",
     "snes": "snes", "satellaview": "snes",
@@ -534,8 +536,8 @@ EMU_CORE = {
     "wonderswan": "ws", "wonderswancolor": "ws", "ngp": "ngp", "ngpc": "ngp",
     "virtualboy": "vb", "colecovision": "coleco",
     "c64": "c64", "vic20": "vic20", "plus4": "plus4",
-    "psx": "psx", "neogeo": "arcade", "cps1": "arcade", "cps2": "arcade",
-    "mame": "mame", "3do": "3do", "amiga": "amiga",
+    "psx": "psx", "psp": "psp", "neogeo": "arcade", "cps1": "arcade", "cps2": "arcade",
+    "mame": "mame", "3do": "3do", "amiga": "amiga", "dos": "dos",
 }
 # 'sufami' dropped: needs the Sufami Turbo base cart (not in the BIOS pack) as a
 # snes9x subsystem load, which EmulatorJS can't do.

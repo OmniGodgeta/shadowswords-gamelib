@@ -1,3 +1,32 @@
+## Session 2026-12-10: DOS and PSP in the browser (3.38)
+
+- **Why a separate page:** `dosbox_pure` and `ppsspp` exist only as threaded
+  builds. Threads need `SharedArrayBuffer`, which needs COOP + COEP.
+  Putting those headers on the whole site breaks Lounge YouTube embeds.
+  `/player.html` is the same `index.html` with
+  `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Embedder-Policy: credentialless`. The router sends
+  `#/play/dos/…` and `#/play/psp/…` there, and Exit returns to `/`.
+- **Core filenames:** DOS leaves desktop WebGL2 off, so the file is
+  `dosbox_pure-thread-legacy-wasm.data`. PSP must keep WebGL2 on
+  (`ppsspp-thread-wasm.data`); the other desktop cores still disable it.
+  `build.py` `EMU_CORE` and the server `PLAYABLE` set both include them.
+  `docs/data/systems.json` is build output — patch it locally or the next
+  `./deploy.sh` regenerates it from `EMU_CORE`.
+- **Checked on the tailnet server:** `/player.html` returns the isolation
+  headers and `crossOriginIsolated` is true there. A DOS zip booted
+  (canvas, EmulatorJS menu). A PSP link from `/#/play/psp/…` moved itself
+  to `/player.html`. Exit landed on `/#/play`, which is not isolated.
+  The main page has no COOP/COEP.
+- **Still true:** 3DS stays on llvmpipe (`GLXBadFBConfig`; do not rebuild
+  the container for this). RetroAchievements can list progress, including
+  descriptions as of 3.38, and still cannot submit an unlock. Saturn's
+  core exists on the CDN and this library has no Saturn ROMs. No
+  MSX/Intellivision/Vectrex/Odyssey cores. Do not run `./deploy.sh`
+  unless asked — the public mirror is still the pre-brass look.
+
+---
+
 ## Session 2026-10-03: streamed games quit when nobody is watching (3.31)
 
 - **Symptom:** Citron (Breath of the Wild), Xemu and Panda3DS had been

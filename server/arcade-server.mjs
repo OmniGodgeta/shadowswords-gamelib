@@ -116,7 +116,7 @@ const PLAYABLE = new Set([
   "sg-1000", "gamegear", "pcengine", "supergrafx", "pcecd", "tg-cd", "pcfx",
   "atari2600", "atari5200", "atari7800", "atarilynx", "atarijaguar", "wonderswan",
   "wonderswancolor", "ngp", "ngpc", "virtualboy", "colecovision", "c64", "vic20",
-  "plus4", "psx", "neogeo", "cps1", "cps2", "mame", "3do", "amiga",
+  "plus4", "psx", "psp", "neogeo", "cps1", "cps2", "mame", "3do", "amiga", "dos",
 ]);
 
 const MIME = {
@@ -134,6 +134,8 @@ const CORS = {
 function serveStatic(req, res, urlPath) {
   let rel = decodeURIComponent(urlPath).replace(/\?.*$/, "");
   if (rel === "/" || rel === "") rel = "/index.html";
+  const isolated = rel === "/player.html";
+  if (isolated) rel = "/index.html";
   if (rel.includes("..")) { res.writeHead(400).end("bad"); return; }
   const full = path.join(SITE, rel);
   if (!full.startsWith(SITE)) { res.writeHead(400).end("bad"); return; }
@@ -143,6 +145,10 @@ function serveStatic(req, res, urlPath) {
     res.writeHead(200, {
       "content-type": MIME[ext] || "application/octet-stream",
       "content-length": st.size,
+      ...(isolated ? {
+        "cross-origin-opener-policy": "same-origin",
+        "cross-origin-embedder-policy": "credentialless",
+      } : {}),
       "cache-control": rel.startsWith("/media/")
         ? "public, max-age=86400"                 // box art: content-stable, cache hard
         : rel.startsWith("/data/")

@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.38
+- **DOS and PSP play in the browser.** About 2,000 DOS games and the PSP
+  library open on a separate player page, because those cores only exist as
+  threaded builds. The rest of the site stays as it was, so Lounge videos
+  keep loading. Chrome, Edge, and the RetroVerse app can run them. Firefox
+  cannot, and the page says so instead of failing on a missing core.
+- **The achievement list shows every entry for the game you started**,
+  unlocked ones first, with the description. The emulator still cannot
+  submit a new unlock. `ssw-v3.38`, `?v=3.38`. Restart `arcade-server.service`.
+
 ## 3.37
 - **Brass and copper on a dark cabinet.** Links and focus are brass, buttons
   are copper, and the pink/cyan glow is gone. The preview video, the cabinets,

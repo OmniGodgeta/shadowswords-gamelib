@@ -124,9 +124,12 @@ The app is a WebView wrapper. These must not change shape without coordinating:
 
 `EMU_CORE` in `build.py` maps sys → EmulatorJS `EJS_core`. These values are
 verified against EmulatorJS `getCores()` — **make one up and you get "error
-downloading core (X-legacy-wasm.data)"**. ~44 playable. The hard-blocked list
-(no WASM core exists at all): PS2/3/4/5, Vita, PSP, GC/Wii/WiiU, Switch/3DS,
-Xbox/360, Dreamcast/NAOMI/Model2-3, Atari800, X68000, DOS.
+downloading core (X-legacy-wasm.data)"**. ~45 playable. DOS and PSP are
+playable only on `/player.html` (their cores are threaded builds; the main
+page stays un-isolated so YouTube embeds keep working). The hard-blocked
+list (no WASM core on the stable CDN): PS2/3/4/5, Vita, GC/Wii/WiiU,
+Switch/3DS, Xbox/360, Dreamcast/NAOMI/Model2-3, Atari800, X68000, MSX.
+Saturn's core exists, but this library has no Saturn ROMs.
 
 If you re-tune `_lr_loose()` (libretro fuzzy match) in build.py, `rm -rf
 .lr-cache` or stale matches stick.
