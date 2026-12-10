@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.37
+- **Brass and copper on a dark cabinet.** Links and focus are brass, buttons
+  are copper, and the pink/cyan glow is gone. The preview video, the cabinets,
+  and the console rows are unchanged. The wordmark matches the new metals.
+  `ssw-v3.37`, `?v=3.37`.
+
 ## 3.36
 - **The floor is grouped into cabinets.** Home, Play, and Library list Nintendo,
   Sega, PlayStation, Xbox, Arcade, Atari, PC Engine, Computers, and everything

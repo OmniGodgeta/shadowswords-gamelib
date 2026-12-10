@@ -4256,7 +4256,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     vf === "crt" ? { shader: "crt-aperture.glslp" }
       : vf === "smooth" ? { shader: "bicubic.glslp" } : {},
     gfxCoreOptions(sys));
-  window.EJS_color = "#1fe6ff";
+  window.EJS_color = "#e4b15a";
   window.EJS_gameID = gameIdNum(sys, file || romName);
   // Our own WebRTC netplay — EmulatorJS 4.2.3 lockstep is broken ("control syncing").
   const np = netplayUrl();
