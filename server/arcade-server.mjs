@@ -105,7 +105,7 @@ const AUDIO_MIME = {
 // BIOS files the Play section may request (must match build.py BIOS map)
 const BIOS_OK = new Set([
   "disksys.rom", "syscard3.pce", "bios_CD_U.bin", "panafz10.bin", "5200.rom",
-  "colecovision.rom", "pcfx.rom", "neogeo.zip", "kick40068.A1200",
+  "colecovision.rom", "pcfx.rom", "neogeo.zip", "kick40068.A1200", "kick34005.A500",
   "7800 BIOS (U).rom", "BS-X.bin", "scph5501.bin",
 ]);
 
@@ -116,7 +116,7 @@ const PLAYABLE = new Set([
   "sg-1000", "gamegear", "pcengine", "supergrafx", "pcecd", "tg-cd", "pcfx",
   "atari2600", "atari5200", "atari7800", "atarilynx", "atarijaguar", "wonderswan",
   "wonderswancolor", "ngp", "ngpc", "virtualboy", "colecovision", "c64", "vic20",
-  "plus4", "psx", "psp", "neogeo", "cps1", "cps2", "mame", "3do", "amiga", "dos",
+  "plus4", "psx", "psp", "neogeo", "cps1", "cps2", "mame", "3do", "amiga", "amiga500", "dos",
 ]);
 
 const MIME = {
@@ -1265,13 +1265,13 @@ function launchStreamGame(req, res, sys, body) {
 // at zero, quit the emulator the same way a new launch does: SIGTERM, then
 // SIGKILL, so a save can flush. A launch arms a hold so the phone has time
 // to open the stream before we decide nobody came.
-const STREAM_IDLE_MS = 45000;
+const STREAM_IDLE_MS = 12000;
 const STREAM_LAUNCH_HOLD_MS = 60000;
 const streamWatch = new Map();
 function streamSlot(container) {
   let s = streamWatch.get(container);
   if (!s) {
-    s = { holdUntil: 0, sawViewer: false, idleSince: 0, stopping: false };
+    s = { holdUntil: 0, sawViewer: false, idleSince: 0, stopping: false, quiesced: false };
     streamWatch.set(container, s);
   }
   return s;
@@ -1282,6 +1282,13 @@ function streamArmLaunch(container) {
   s.sawViewer = false;
   s.idleSince = 0;
   s.stopping = false;
+  s.quiesced = false;
+}
+function requestStreamStop(sys, why) {
+  const cfg = STREAM_SYSTEMS[sys];
+  if (!cfg) return false;
+  stopStreamEmulator(cfg, why || "viewer left");
+  return true;
 }
 function establishedToPort(port) {
   let n = 0;
@@ -1311,6 +1318,7 @@ function stopStreamEmulator(cfg, why) {
   const s = streamSlot(cfg.container);
   if (s.stopping) return;
   s.stopping = true;
+  s.quiesced = true;
   console.log(`stream idle: stopping ${cfg.container} (${why})`);
   execFile("docker", ["exec", cfg.container, "pkill", "-TERM", "-f", cfg.killPattern], { timeout: 8000 }, () => {
     setTimeout(() => {
@@ -1332,13 +1340,13 @@ function watchIdleStreams() {
     if (s.stopping) continue;
     let viewers = 0;
     try { viewers = establishedToPort(cfg.hostPort); } catch { continue; }
-    if (viewers > 0) {
+    if (viewers > 0 && !s.quiesced) {
       s.sawViewer = true;
       s.idleSince = 0;
       s.holdUntil = 0;
       continue;
     }
-    if (!s.sawViewer && t < s.holdUntil) continue;
+    if (!s.quiesced && !s.sawViewer && t < s.holdUntil) continue;
     execFile("docker", ["exec", cfg.container, "pgrep", "-f", cfg.killPattern], { timeout: 8000 }, (err, stdout) => {
       if (s.stopping) return;
       if (err || !String(stdout || "").trim()) {
@@ -1347,7 +1355,7 @@ function watchIdleStreams() {
         return;
       }
       try {
-        if (establishedToPort(cfg.hostPort) > 0) {
+        if (!s.quiesced && establishedToPort(cfg.hostPort) > 0) {
           s.sawViewer = true;
           s.idleSince = 0;
           s.holdUntil = 0;
@@ -1355,7 +1363,10 @@ function watchIdleStreams() {
         }
       } catch { return; }
       const nowT = Date.now();
-      if (!s.sawViewer && nowT < s.holdUntil) return;
+      if (!s.quiesced && !s.sawViewer && nowT < s.holdUntil) return;
+      // A quit that the desktop session then relaunches, with nobody
+      // watching, should not get another full idle wait.
+      if (s.quiesced) { stopStreamEmulator(cfg, "emulator came back with nobody watching"); return; }
       if (!s.idleSince) { s.idleSince = nowT; return; }
       if (nowT - s.idleSince >= STREAM_IDLE_MS) stopStreamEmulator(cfg, "no viewers");
     });
@@ -2169,6 +2180,17 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (P === "/rom/md5" && req.method === "GET") { romMd5(req, res, u0); return; }
+    if (P === "/stream/stop" && req.method === "POST") {
+      if (rateLimited(req, res, 60, 60000, "streamstop")) return;
+      readBody(req, 1024).then((buf) => {
+        let body = {};
+        try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
+        const sys = String(body.sys || "");
+        if (!requestStreamStop(sys, "viewer left")) { jsonRes(res, 404, { error: "unknown system" }); return; }
+        jsonRes(res, 200, { ok: true });
+      }).catch(() => res.writeHead(400, CORS).end("bad body"));
+      return;
+    }
     if (P === "/stream/launch" && req.method === "POST") {
       readBody(req, 4096).then((buf) => {
         let body = {};

@@ -1,3 +1,22 @@
+## Session 2026-12-10 (later): stream quit and Amiga 500 (3.39)
+
+- The six Selkies containers were **missing** (`docker ps -a` had none).
+  Images were still there. Recreate from each `server/selkies-*/README.md`
+  `docker run`, then `systemctl --user enable --now selkies-start.service`
+  so a reboot waits for the NTFS drive before `docker start`. Do not rely
+  on Docker's own restart alone: it fires before the ROM drive mounts.
+- Closing the stream tab (`watchStreamWindow`) or leaving the phone app
+  (`POST /stream/stop`, app 1.6.18) quits the emulator. A leftover TCP
+  connection from Tailscale used to keep the viewer count above zero, so
+  the old 45s idle check never fired. After a quit, `quiesced` kills a
+  desktop autostart that brings the emulator back.
+- Amiga 500 is browser-playable with `kick34005.A500` (the file is in
+  `~/Games/bios`). The other Amiga shelf stays on `kick40068.A1200`.
+  PS3, Xbox 360, Dreamcast, Vita, and Naomi have no EmulatorJS core and
+  no stream container. Don't invent one in a drive-by.
+
+---
+
 ## Session 2026-12-10: DOS and PSP in the browser (3.38)
 
 - **Why a separate page:** `dosbox_pure` and `ppsspp` exist only as threaded

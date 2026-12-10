@@ -1770,6 +1770,7 @@ const SYS_NOTES = {
   mame: "Needs a MAME 2003-Plus (0.78) set. Newer romsets won't load.",
   neogeo: "Needs a matching FBNeo set plus neogeo.zip in BIOS.",
   amiga: "PUAE is experimental here — WHDLoad/ADF titles often won't boot.",
+  amiga500: "Amiga 500 uses the A500 kickstart. ADF zips boot more often than WHDLoad packs.",
   pcecd: "Boots via syscard3; multi-track .cue discs are hit-or-miss.",
   "tg-cd": "Boots via syscard3; multi-track .cue discs are hit-or-miss.",
   segacd: "Needs the region BIOS. Multi-track .cue images sometimes hang black.",
@@ -2666,7 +2667,7 @@ async function routeStream(sys) {
   frag.append(hero({
     kicker: "Streamed", title: cfg.name,
     desc: `${data.games.length.toLocaleString()} games, read straight off shadow's own drive — nothing to download. ` +
-      "The real emulator runs there and streams to you live; only one game runs at a time.",
+      "The real emulator runs there and streams to you live; only one game runs at a time. Closing the stream stops it on shadow.",
     art: sysArt(meta(sys)),
     actions: shareActions,
   }));
@@ -2693,6 +2694,7 @@ function openStreamTicket(sys, hash) {
       const url = d.url + (hash || "");
       if (win) win.location.href = url;
       else location.href = url;
+      watchStreamWindow(sys, win);
     })
     .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't open the stream — ${e?.message || "server unavailable"}`); });
 }
@@ -2709,8 +2711,25 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
       if (!d?.ok || !d.url) throw new Error(d?.error || "launch failed");
       if (win) win.location.href = d.url;
       else location.href = d.url; // popup was blocked anyway — fall back to same-tab
+      watchStreamWindow(sys, win);
     })
     .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't launch — ${e?.message || "server unavailable"}`); });
+}
+// The stream itself is another site (Selkies), so this page can't see the
+// tab close unless it opened that tab. When the tab goes away, tell shadow
+// to quit the emulator. Same-tab opens and the phone app stop it themselves.
+function watchStreamWindow(sys, win) {
+  if (!win) return;
+  const key = "__sswStreamWatch_" + sys;
+  if (window[key]) clearInterval(window[key]);
+  const stop = () => {
+    clearInterval(window[key]);
+    window[key] = 0;
+    fetch(`${API}/stream/stop`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sys }), keepalive: true }).catch(() => {});
+  };
+  if (win.closed) { stop(); return; }
+  window[key] = setInterval(() => { if (win.closed) stop(); }, 2000);
 }
 let _iptvCatalog = null;
 function parseM3U(text) {
@@ -3858,6 +3877,7 @@ async function routePlaySystem(id) {
     mame: "Arcade emulation needs romsets that match the mame2003-plus (0.78) set. Newer romsets won't load.",
     neogeo: "Neo Geo needs a matching FBNeo romset + neogeo.zip BIOS. Hit-or-miss.",
     amiga: "Amiga (PUAE) is experimental in EmulatorJS and often won't boot — WHDLoad/ADF quirks.",
+    amiga500: "This is the Amiga 500 kickstart. Loose ADF disks in a zip are the ones that boot.",
     satellaview: "Satellaview .bs files load via the BS-X BIOS; some titles still drop to the emulator menu.",
     pcecd: "PC Engine CD boots via the syscard3 BIOS, but multi-track / .cue disc images are hit-or-miss in the mednafen core — a black screen usually means the disc format, not a missing file.",
     "tg-cd": "TurboGrafx-CD boots via the syscard3 BIOS, but multi-track / .cue disc images are hit-or-miss in the mednafen core.",

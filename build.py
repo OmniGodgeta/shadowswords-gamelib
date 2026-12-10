@@ -537,7 +537,7 @@ EMU_CORE = {
     "virtualboy": "vb", "colecovision": "coleco",
     "c64": "c64", "vic20": "vic20", "plus4": "plus4",
     "psx": "psx", "psp": "psp", "neogeo": "arcade", "cps1": "arcade", "cps2": "arcade",
-    "mame": "mame", "3do": "3do", "amiga": "amiga", "dos": "dos",
+    "mame": "mame", "3do": "3do", "amiga": "amiga", "amiga500": "amiga", "dos": "dos",
 }
 # 'sufami' dropped: needs the Sufami Turbo base cart (not in the BIOS pack) as a
 # snes9x subsystem load, which EmulatorJS can't do.
@@ -548,7 +548,7 @@ BIOS = {
     "fds": "disksys.rom", "pcecd": "syscard3.pce", "tg-cd": "syscard3.pce",
     "segacd": "bios_CD_U.bin", "3do": "panafz10.bin", "atari5200": "5200.rom",
     "colecovision": "colecovision.rom", "pcfx": "pcfx.rom", "psx": "scph5501.bin",
-    "neogeo": "neogeo.zip", "amiga": "kick40068.A1200",
+    "neogeo": "neogeo.zip", "amiga": "kick40068.A1200", "amiga500": "kick34005.A500",
     "atari7800": "7800 BIOS (U).rom", "satellaview": "BS-X.bin",
 }
 

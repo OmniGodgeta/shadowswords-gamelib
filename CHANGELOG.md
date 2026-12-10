@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.39
+- **Closing a streamed console stops the emulator on this machine.** The
+  library page tells the server when its stream tab closes. The phone app
+  tells it when the app leaves the foreground or backs out of the stream.
+  If neither signal arrives, a stream with no viewer is quit after about
+  12 seconds, and a desktop session that relaunches the emulator on its own
+  is quit again. `POST /stream/stop`.
+- **Amiga 500 plays in the browser** (206 disks) on the A500 kickstart
+  `kick34005.A500`. The existing Amiga shelf stays on the A1200 kickstart.
+  `ssw-v3.39`, `?v=3.39`. Restart `arcade-server.service`. The Android
+  close-the-stream behavior needs app 1.6.18.
+
 ## 3.38
 - **DOS and PSP play in the browser.** About 2,000 DOS games and the PSP
   library open on a separate player page, because those cores only exist as
