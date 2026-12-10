@@ -133,7 +133,7 @@ If you re-tune `_lr_loose()` (libretro fuzzy match) in build.py, `rm -rf
 
 ## 10. Open items (need the owner, not blockers)
 
-- "welcome page icon be better organized on top" — unclarified since 2026-09-09.
+- "welcome page icon be better organized on top" — done in 3.36: menu on the left, Sign in and Search on the right, wordmark in the middle.
 - Custom domain (`DOMAIN.md`), MAME 2003-Plus romsets (`ARCADE.md`).
 - `logo-lg.webp` — only used as the build source for `og.jpg` (manual), not
   referenced at runtime.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.36
+- **The floor is grouped into cabinets.** Home, Play, and Library list Nintendo,
+  Sega, PlayStation, Xbox, Arcade, Atari, PC Engine, Computers, and everything
+  else, instead of one long pile sorted by how many games it has. A cabinet
+  opens on its own page. Library can still filter, including playable only.
+- **The top bar reads left to right.** Menu, then the four destinations, the
+  wordmark, then Sign in and Search. The menu groups Floor, Lounge (including
+  Live TV), and Yours. `ssw-v3.36`, `?v=3.36`.
+
 ## 3.35
 - **Fighting-game netplay shows the host's screen.** In auto mode, the small-state
   systems (SNES, Genesis, NES, arcade, and the rest of that set) use the same

@@ -2318,6 +2318,48 @@ function joinPresence(x) {
   }
   return false;
 }
+// Cabinets people actually look for. Anything not listed lands in "More consoles".
+const FAMILY_ORDER = [
+  ["nintendo", "Nintendo", ["nes", "fds", "snes", "n64", "n64dd", "gb", "gbc", "gba", "nds", "n3ds", "gc", "wii", "wiiu", "switch", "switch2", "virtualboy", "satellaview", "sufami", "pokemini"]],
+  ["sega", "Sega", ["sg-1000", "mastersystem", "genesis", "megadrive", "megadrivejp", "gamegear", "sega32x", "segacd", "dreamcast"]],
+  ["playstation", "PlayStation", ["psx", "ps2", "ps3", "ps4", "ps5", "psp", "psvita"]],
+  ["xbox", "Xbox", ["xbox", "xbox360"]],
+  ["arcade", "Arcade", ["mame", "neogeo", "neogeocd", "cps1", "cps2", "naomi", "naomi_extra", "naomi-files", "naomi2", "naomigd", "atomiswave", "model2", "model3", "aleck64"]],
+  ["atari", "Atari", ["atari2600", "atari5200", "atari7800", "atari800", "atarijaguar", "atarijaguarcd", "atarilynx", "atarist"]],
+  ["pcengine", "PC Engine", ["pcengine", "pcecd", "pcfx", "supergrafx", "tg-cd"]],
+  ["computer", "Computers", ["amiga", "amiga500", "cdtv", "c64", "dos", "msx", "msx1", "msx2", "zxspectrum", "amstradcpc", "gx4000", "bbcmicro", "x68000", "apple2", "archimedes", "electron", "vic20", "plus4", "coco", "samcoupe", "oric", "tic80", "windows"]],
+];
+function familiesOf(systems) {
+  const used = new Set();
+  const out = [];
+  for (const [id, name, ids] of FAMILY_ORDER) {
+    const list = systems.filter((s) => ids.includes(s.id));
+    if (!list.length) continue;
+    list.forEach((s) => used.add(s.id));
+    out.push({ id, name, systems: list });
+  }
+  const rest = systems.filter((s) => !used.has(s.id));
+  if (rest.length) out.push({ id: "more", name: "More consoles", systems: rest });
+  return out;
+}
+function familyPlaque(f) {
+  const playable = f.systems.filter((s) => s.playable).length;
+  return el("a", { className: "cab-plaque", href: `#/library/${f.id}` },
+    el("span", { className: "cab-t", textContent: f.name }),
+    el("span", { className: "cab-s", textContent: playable
+      ? `${f.systems.length} systems · ${playable} play here`
+      : `${f.systems.length} systems` }));
+}
+function familyBlock(f, { play = false, offline = {} } = {}) {
+  return el("section", { className: play ? "shelf" : "lib-fam", id: `fam-${f.id}` },
+    el("div", { className: "shelf-head" },
+      el("h2", { textContent: f.name }),
+      el("span", { className: "count", textContent: `${f.systems.length}` }),
+      !play && f.id !== "more" ? el("a", { href: `#/library/${f.id}`, textContent: "This cabinet ›" }) : null),
+    el("div", { className: "tile-grid", style: "padding:0" },
+      ...f.systems.map((s) => consoleTile(s, { play, offline: offline[s.id] || 0 }))));
+}
+
 function livePeopleShelf(live, title = "On the floor") {
   const cards = live.map((x) => {
     const playHref = x.sys && x.file
@@ -2388,10 +2430,20 @@ async function routeHome() {
   const liveAnchor = el("div");
   frag.append(liveAnchor);
 
+  const cabinets = familiesOf(systems);
+  frag.append(el("section", { className: "shelf" },
+    el("div", { className: "shelf-head" },
+      el("h2", { textContent: "Cabinets" }),
+      el("a", { href: "#/library", textContent: "Whole library ›" })),
+    el("p", { className: "shelf-note hint", textContent: "Consoles grouped the way you look for them. Open one to see every system in it." }),
+    el("div", { className: "cab-dock" }, ...cabinets.map(familyPlaque))));
+
+  const browserFirst = ["snes", "nes", "n64", "genesis", "psx", "gba", "gb", "nds"]
+    .map((id) => playable.find((s) => s.id === id)).filter(Boolean);
   frag.append(shelf({
-    title: "Play now", count: playable.length, moreHref: "#/play",
-    note: "Consoles that run right here in the browser.",
-    tiles: playable.slice(0, 24).map((s) => consoleTile(s, { play: true })),
+    title: "In the browser", count: playable.length, moreHref: "#/play",
+    note: "The consoles that start immediately. The rest are on Play, grouped the same way.",
+    tiles: browserFirst.map((s) => consoleTile(s, { play: true })),
   }));
 
   const trendAnchor = el("div");
@@ -2400,6 +2452,10 @@ async function routeHome() {
   const mpAnchor = el("div");
   frag.append(mpAnchor);
 
+  const loungeHead = el("div", { className: "floor-break", hidden: true },
+    el("h2", { textContent: "Lounge" }),
+    el("a", { href: "#/lounge", textContent: "See all ›" }));
+  frag.append(loungeHead);
   const moviesAnchor = el("div");
   frag.append(moviesAnchor);
   const musicAnchor = el("div");
@@ -2408,20 +2464,15 @@ async function routeHome() {
   frag.append(tvAnchor);
 
   frag.append(el("section", { className: "shelf" },
-    el("div", { className: "shelf-head" }, el("h2", { textContent: "The rest of the floor" })),
-    el("div", { className: "wrap", style: "padding-bottom:28px" },
-      el("div", { className: "cab-dock" },
-        ...[
-          ["#/lounge", "🎬", "Lounge", "Movies, music, videos"],
-          ["#/library", "🗂", "Library", "Every console & collection"],
-          ["#/favorites", "♥", "Favorites", "Starred games"],
-          ["#/saves", "☁", "Saves", "Cloud states"],
-          ["#/netplay", "🌐", "Netplay", "Play with a friend"],
-          ["#/profile", "👤", "You", signedIn() ? AUTH.user.display : "Sign in"],
-        ].map(([href, k, t, s]) => el("a", { className: "cab-plaque", href },
-          el("span", { className: "cab-k", textContent: k }),
-          el("span", { className: "cab-t", textContent: t }),
-          el("span", { className: "cab-s", textContent: s })))))));
+    el("div", { className: "shelf-head" }, el("h2", { textContent: "Yours" })),
+    el("div", { className: "cab-dock" },
+      ...[
+        ["#/favorites", "Favorites", "Starred games"],
+        ["#/saves", "Saves", "Cloud states"],
+        ["#/netplay", "Netplay", "Play with a friend"],
+      ].map(([href, t, s]) => el("a", { className: "cab-plaque", href },
+        el("span", { className: "cab-t", textContent: t }),
+        el("span", { className: "cab-s", textContent: s }))))));
 
   view.replaceChildren(frag);
 
@@ -2478,9 +2529,14 @@ async function routeHome() {
     hydrateCovers(resolve, { save: backfillRecent });
   });
 
-  homeMoviesShelf().then((s) => { if (!s || token !== state.render) { moviesAnchor.remove(); return; } moviesAnchor.replaceWith(s); });
-  homeMusicShelf().then((s) => { if (!s || token !== state.render) { musicAnchor.remove(); return; } musicAnchor.replaceWith(s); });
-  liveTvShelf().then((s) => { if (!s || token !== state.render) { tvAnchor.remove(); return; } tvAnchor.replaceWith(s); });
+  const placeLounge = (s, anchor) => {
+    if (!s || token !== state.render) { anchor.remove(); return; }
+    loungeHead.hidden = false;
+    anchor.replaceWith(s);
+  };
+  homeMoviesShelf().then((s) => placeLounge(s, moviesAnchor));
+  homeMusicShelf().then((s) => placeLounge(s, musicAnchor));
+  liveTvShelf().then((s) => placeLounge(s, tvAnchor));
 }
 
 // Home shelves: a movie wall (Jellyfin posters) and the album wall.
@@ -3305,33 +3361,47 @@ function openPartyChat() {
   drawFriends();
 }
 
-async function routeLibrary() {
+async function routeLibrary(familyId) {
   ++state.render;
   spinner();
   await getSystems().catch(() => {});
-  document.title = "Library — RetroVerse";
-  const q = el("input", { type: "search", placeholder: "Filter consoles…" });
+  const all = (state.sys && state.sys.systems) || [];
+  const fams = familiesOf(all);
+  const one = fams.find((f) => f.id === familyId) || null;
+  document.title = `${one ? one.name : "Library"} — RetroVerse`;
+  const q = el("input", { type: "search", placeholder: one ? `Filter ${one.name}…` : "Filter consoles…" });
   const playOnly = el("label", { className: "chk" }, el("input", { type: "checkbox" }), " playable only");
-  const grid = el("div", { className: "tile-grid" });
+  const box = el("div");
   const draw = () => {
     const t = q.value.trim().toLowerCase();
     const po = playOnly.querySelector("input").checked;
-    grid.replaceChildren(...state.sys.systems
-      .filter((s) => (!t || s.name.toLowerCase().includes(t) || s.id.includes(t)) && (!po || s.playable))
-      .map((s) => consoleTile(s)));
+    const pool = (one ? one.systems : all)
+      .filter((s) => (!t || s.name.toLowerCase().includes(t) || s.id.includes(t)) && (!po || s.playable));
+    if (t || one) {
+      box.replaceChildren(pool.length
+        ? el("div", { className: "tile-grid", style: "padding:0" }, ...pool.map((s) => consoleTile(s)))
+        : el("div", { className: "empty-state", textContent: "No consoles match." }));
+      return;
+    }
+    const groups = familiesOf(pool);
+    box.replaceChildren(...groups.map((f) => familyBlock(f)));
   };
   q.oninput = debounce(draw, 120);
   playOnly.querySelector("input").onchange = draw;
   view.replaceChildren(el("div", { className: "wrap", style: "padding-top:22px" },
     el("div", { className: "shelf-head", style: "padding:0 0 12px" },
-      el("h1", { textContent: "Library" }),
-      el("span", { className: "count", textContent: `${state.sys.systems.length} systems` })),
-    el("p", { className: "hint", style: "margin:0 0 14px" },
-      el("a", { href: "#/collections", textContent: "Collections" }), " · ",
-      el("a", { href: "#/franchises", textContent: "Franchises" }), " · ",
-      el("a", { href: "#/browse", textContent: "Just the consoles" })),
-    el("div", { className: "grid-tools", style: "padding:0" }, q),
-    grid));
+      el("h1", { textContent: one ? one.name : "Library" }),
+      el("span", { className: "count", textContent: `${(one ? one.systems : all).length} systems` }),
+      one ? el("a", { href: "#/library", textContent: "All cabinets ›" }) : null),
+    one ? null : el("div", { className: "cab-dock" },
+      el("a", { className: "cab-plaque", href: "#/collections" },
+        el("span", { className: "cab-t", textContent: "Collections" }),
+        el("span", { className: "cab-s", textContent: "Curated sets" })),
+      el("a", { className: "cab-plaque", href: "#/franchises" },
+        el("span", { className: "cab-t", textContent: "Franchises" }),
+        el("span", { className: "cab-s", textContent: "Series across consoles" }))),
+    el("div", { className: "grid-tools", style: "padding:0" }, q, playOnly),
+    box));
   draw();
 }
 
@@ -3507,27 +3577,7 @@ async function routeWatch(id) {
 }
 
 async function routeBrowse() {
-  ++state.render;
-  await getSystems().catch(() => {});
-  const q = el("input", { type: "search", placeholder: "Filter consoles…" });
-  const playOnly = el("label", { className: "chk" }, el("input", { type: "checkbox" }), " playable only");
-  const grid = el("div", { className: "tile-grid" });
-  const draw = () => {
-    const t = q.value.trim().toLowerCase();
-    const po = playOnly.querySelector("input").checked;
-    grid.replaceChildren(...state.sys.systems
-      .filter((s) => (!t || s.name.toLowerCase().includes(t) || s.id.includes(t)) && (!po || s.playable))
-      .map((s) => consoleTile(s)));
-  };
-  q.oninput = debounce(draw, 120);
-  playOnly.querySelector("input").onchange = draw;
-  view.replaceChildren(el("div", { className: "wrap" },
-    el("section", { className: "shelf", style: "padding:24px 0 0" },
-      el("div", { className: "shelf-head" }, el("h2", { textContent: "All consoles" }),
-        el("span", { className: "count", textContent: `${state.sys.systems.length}` })),
-      el("div", { className: "grid-tools", style: "padding:0" }, q, playOnly),
-      grid)));
-  draw();
+  return routeLibrary();
 }
 
 async function routeSystem(id) {
@@ -3656,9 +3706,7 @@ async function routePlay() {
     actions: [
       { label: "Pick a ROM file", primary: true, onClick: () => $("#rom-input")?.click() },
       { label: "🎲 Surprise me", href: "#/play/random" },
-      { label: "Browse all games", href: "#/browse" },
       { label: "Netplay", href: "#/netplay" },
-      { label: "⌕ Search games", className: "play-search", onClick: () => openGameSearch() },
     ],
   }));
   // Same "Continue playing" shelf as Home, so you can resume without leaving Play.
@@ -3721,11 +3769,7 @@ async function routePlay() {
               el("div", { className: "s", textContent: "Real emulator · streamed" })));
         }))));
   }
-  frag.append(el("div", { className: "shelf" },
-    el("div", { className: "shelf-head" }, el("h2", { textContent: "Playable consoles" }),
-      el("span", { className: "count", textContent: `${playable.length}` })),
-    el("div", { className: "tile-grid", style: "padding:0" },
-      ...playable.map((s) => consoleTile(s, { play: true, offline: bySys[s.id] || 0 })))));
+  for (const f of familiesOf(playable)) frag.append(familyBlock(f, { play: true, offline: bySys }));
   view.replaceChildren(frag);
   fetch(`${API}/play/stats`).then((r) => r.json()).then((ps) => {
     if (token !== state.render) return;
@@ -3753,7 +3797,7 @@ async function routeNetplay() {
     el("h1", { textContent: "Play with a friend" }),
     el("p", { textContent: "Netplay is peer-to-peer on the tailnet. Host taps Netplay (Player 1), then invites. Guests join from the invite or from the Home page — no codes to copy." }),
     status, steps,
-    el("p", { className: "hint", textContent: "Works great for NES, SNES, Genesis, GB/GBA, and most 2D systems. Heavier cores (N64, PSX, NDS) are laggy unless you're on a fast local link." }),
+    el("p", { className: "hint", textContent: "Automatic netplay shows the host's screen on the small systems and on N64, so both players see the same picture. Settings can still run each device on its own." }),
     el("p", { className: "hint", textContent: "Room codes expire when the host has been away for 30 minutes." }),
     el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:18px" },
       el("a", { className: "btn btn-primary", href: "#/play", textContent: "Pick a game" }),
@@ -3765,7 +3809,7 @@ async function routeNetplay() {
     status.textContent = "Netplay server is up. Open a game and hit Netplay.";
     status.style.color = "var(--cyan)";
   } catch {
-    status.textContent = "Couldn't reach the netplay server. You need to be on the tailnet, and arcade-netplay has to be running on shadow.";
+    status.textContent = "Couldn't reach the netplay server. You need to be on the tailnet.";
     status.style.color = "var(--pink)";
   }
 }
@@ -6580,7 +6624,7 @@ async function router() {
   if (a === "watch" && b) { setNav("play"); return routeWatch(b); }
   if (a === "lounge") { setNav("lounge"); return routeLounge(); }
   if (a === "tv") { setNav("lounge"); return routeTv(); }
-  if (a === "library") { setNav("library"); return routeLibrary(); }
+  if (a === "library") { setNav("library"); return routeLibrary(b); }
   if (a === "favorites") { setNav(null); return routeFavorites(); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "cache") { setNav(null); return routeCache(); }
@@ -6598,7 +6642,7 @@ async function router() {
   if (a === "music") { setNav("lounge"); return routeMusic(b); }
   if (a === "videos") { setNav("lounge"); return routeVideos(); }
   if (a === "contact") { setNav(null); return routeContact(); }
-  if (a === "browse") { setNav("library"); return routeBrowse(); }
+  if (a === "browse") { setNav("library"); return routeLibrary(); }
   if (a === "q" && b) { setNav(null); return routeSearch(b); }
   if (a && a !== "") { setNav(null); return route404(); }
   setNav("home"); $("#q").value = ""; return routeHome();
@@ -6685,7 +6729,7 @@ function renderAcctChip() {
   let c = $("#acct-chip");
   if (!c) {
     c = el("a", { id: "acct-chip", href: "#/profile", title: AUTH.user ? "Profile" : "Sign in" });
-    ($(".bar-left") || $("#bar")).prepend(c);   // sign-in lives top-left
+    ($("#bar-right") || $(".bar-left") || $("#bar")).prepend(c);
   }
   c.replaceChildren(el("span", { className: "ac-av", textContent: AUTH.user ? AUTH.user.avatar : "👤" }),
     el("span", { className: "ac-name", textContent: AUTH.user ? AUTH.user.display : "Sign in" }));

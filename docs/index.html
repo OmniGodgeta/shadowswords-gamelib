@@ -21,12 +21,13 @@
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://cdn.emulatorjs.org" crossorigin>
-<link rel="stylesheet" href="assets/style.css?v=3.35">
+<link rel="stylesheet" href="assets/style.css?v=3.36">
 </head>
 <body>
 <div class="scanlines" aria-hidden="true"></div>
 <header class="bar" id="bar">
   <div class="bar-side bar-left">
+    <button class="bar-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button class="bar-btn" id="back-btn" aria-label="Back" hidden>‹</button>
     <nav class="bar-nav" id="bar-nav">
       <a href="#/" data-nav="home" class="bar-link">Home</a>
@@ -39,7 +40,6 @@
     <img class="logo" src="assets/img/logo.webp" alt="RetroVerse" width="260" height="80">
   </a>
   <div class="bar-side bar-right" id="bar-right">
-    <button class="bar-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button class="bar-btn" id="search-btn" aria-label="Search"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5l-4-4"/></svg></button>
   </div>
   <form class="bar-search" id="bar-search" hidden>
@@ -49,20 +49,23 @@
 
 <nav class="drawer" id="drawer" hidden>
   <a href="#/login" class="drawer-acct signin" id="drawer-acct" data-nav="acct">👤 Sign in</a>
+  <div class="drawer-label">Floor</div>
   <a href="#/" data-nav="home">Home</a>
   <a href="#/play" data-nav="play">Play</a>
   <a href="#/lounge" data-nav="lounge">Lounge</a>
   <a href="#/library" data-nav="library">Library</a>
-  <a href="#/netplay" data-nav="netplay">Netplay</a>
   <div class="drawer-sep" role="separator"></div>
+  <div class="drawer-label">Lounge</div>
   <a href="#/movies" data-nav="movies">Movies</a>
   <a href="#/music" data-nav="music">Music</a>
   <a href="#/videos" data-nav="videos">Videos</a>
+  <a href="#/tv" data-nav="tv">Live TV</a>
   <div class="drawer-sep" role="separator"></div>
+  <div class="drawer-label">Yours</div>
+  <a href="#/netplay" data-nav="netplay">Netplay</a>
   <a href="#/favorites" data-nav="favorites">Favorites</a>
   <a href="#/saves" data-nav="saves">Cloud saves</a>
   <a href="#/contact" data-nav="contact">Contact</a>
-  <a href="#/profile" data-nav="profile">Profile &amp; settings</a>
 </nav>
 
 <main id="view" aria-live="polite"></main>
@@ -92,6 +95,6 @@
   } catch (e) {}
 })();
 </script>
-<script src="assets/app.js?v=3.35"></script>
+<script src="assets/app.js?v=3.36"></script>
 </body>
 </html>

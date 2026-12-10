@@ -102,7 +102,7 @@ h1, h2, h3 { letter-spacing: -.01em; }
 #back-btn { font-size: 36px; }
 #menu-btn { display: none; }
 #acct-chip {
-  order: -1; flex: 0 0 auto; display: flex; align-items: center; gap: 7px;
+  flex: 0 0 auto; display: flex; align-items: center; gap: 7px;
   padding: 5px 12px 5px 6px; border-radius: 999px;
   border: 1px solid var(--line-2); background: var(--bg-2);
   color: var(--text); font-size: 12.5px; font-weight: 700; text-decoration: none;
@@ -114,11 +114,9 @@ h1, h2, h3 { letter-spacing: -.01em; }
 @media (max-width: 700px) { #acct-chip .ac-name { display: none; } #acct-chip { padding: 6px; } }
 @media (max-width: 560px) {
   #acct-chip { display: flex; padding: 8px; } /* icon only — Sign in / profile */
-  .brand .logo { width: min(48vw, 220px); height: auto; max-height: 56px; }
-  .bar { gap: 4px; padding: 0 10px; }
-  .bar-btn { width: 50px; height: 50px; font-size: 30px; }
-  #search-btn { display: none; }
-  .hero .play-search { display: inline-flex; }
+  .brand .logo { width: min(36vw, 150px); height: auto; max-height: 48px; }
+  .bar { gap: 2px; padding: 0 8px; }
+  .bar-btn { width: 44px; height: 44px; font-size: 26px; }
 }
 @media (max-width: 420px) { .brand .logo { width: min(48vw, 190px); } }
 .bar-search {
@@ -138,6 +136,9 @@ h1, h2, h3 { letter-spacing: -.01em; }
   display: flex; flex-direction: column;
   background: rgba(9,9,20,.98); border-bottom: 1px solid var(--line);
   padding: 8px 0;
+}
+.drawer-label {
+  padding: 12px 24px 2px; font-size: 11px; font-weight: 700; color: var(--dim);
 }
 .drawer a {
   padding: 14px 24px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
@@ -1206,6 +1207,14 @@ body.lite .pad-row.listening .pr-chip { animation: none; border-style: dashed; }
 .cab-plaque .cab-k { font-size: 18px; line-height: 1; }
 .cab-plaque .cab-t { font-weight: 800; font-size: 13px; letter-spacing: .04em; }
 .cab-plaque .cab-s { font-size: 11px; color: var(--dim); }
+.floor-break {
+  display: flex; align-items: baseline; gap: 12px;
+  max-width: 1600px; margin: 22px auto 0; padding: 4px var(--pad) 0;
+}
+.floor-break h2 { margin: 0; font-size: 22px; }
+.floor-break a { color: var(--cyan); font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.lib-fam { padding: 16px 0 4px; }
+.lib-fam .tile-grid { margin-bottom: 8px; }
 .play-search { display: none; }
 .play-tools { padding-top: 22px; }
 .play-tools-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
