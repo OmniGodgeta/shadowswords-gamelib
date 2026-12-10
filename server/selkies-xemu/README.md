@@ -28,7 +28,7 @@ docker run --name selkies-xemu -d --restart unless-stopped --shm-size=2g \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
-  -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v "<path to your own mcpx_1.0.bin>:/home/ubuntu/xbox-bios/mcpx_1.0.bin:ro" \
   -v "<path to your own Complex_4627.bin>:/home/ubuntu/xbox-bios/Complex_4627.bin:ro" \
   -v selkies-xemu-hdd:/home/ubuntu/xbox-bios \

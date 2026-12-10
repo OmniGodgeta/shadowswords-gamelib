@@ -25,7 +25,7 @@ docker run --name selkies-ps2 -d --restart unless-stopped --shm-size=2g \
   -p 8090:8080 \
   --gpus all --runtime nvidia \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
-  -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v ~/.config/PCSX2:/home/ubuntu/.config/PCSX2 \
   -v ~/Games/roms/ps2:/home/ubuntu/Games/ps2:ro \
   selkies-ps2:test

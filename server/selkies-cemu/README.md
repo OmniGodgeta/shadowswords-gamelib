@@ -35,7 +35,7 @@ docker run --name selkies-cemu -d --restart unless-stopped --shm-size=2g \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
-  -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v "<path to your own keys.txt>:/home/ubuntu/.config/Cemu/keys.txt:ro" \
   -v "<path to your own keys.txt>:/home/ubuntu/.config/Cemu/keys/keys.txt:ro" \
   -v "<path to your own keys.txt>:/home/ubuntu/.local/share/Cemu/keys.txt:ro" \

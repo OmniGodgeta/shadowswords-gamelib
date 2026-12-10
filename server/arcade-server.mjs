@@ -154,6 +154,39 @@ function serveStatic(req, res, urlPath) {
   });
 }
 
+const ROM_MD5 = new Map();
+function romFile(sys, rel) {
+  if (!PLAYABLE.has(sys)) return null;
+  if (!rel || rel.startsWith("/") || rel.split(/[/\\]/).includes("..")) return null;
+  let realBase, full;
+  try {
+    realBase = fs.realpathSync(path.join(ROMS, sys));
+    full = path.resolve(realBase, rel);
+  } catch { return null; }
+  if (full !== realBase && !full.startsWith(realBase + path.sep)) return null;
+  return full;
+}
+function romMd5(req, res, u) {
+  const sys = u.searchParams.get("sys") || "";
+  const rel = u.searchParams.get("file") || "";
+  const full = romFile(sys, rel);
+  if (!full) { jsonRes(res, 404, { error: "not found" }); return; }
+  let st;
+  try { st = fs.statSync(full); } catch { jsonRes(res, 404, { error: "not found" }); return; }
+  if (!st.isFile() || st.size > 512 * 1024 * 1024) { jsonRes(res, 413, { error: "too large to hash" }); return; }
+  const key = `${full}:${st.mtimeMs}:${st.size}`;
+  const hit = ROM_MD5.get(key);
+  if (hit) { jsonRes(res, 200, { md5: hit }); return; }
+  const h = crypto.createHash("md5");
+  const rs = fs.createReadStream(full);
+  rs.on("data", (c) => h.update(c));
+  rs.on("error", () => { if (!res.headersSent) jsonRes(res, 500, { error: "hash failed" }); });
+  rs.on("end", () => {
+    const md5 = h.digest("hex");
+    ROM_MD5.set(key, md5);
+    jsonRes(res, 200, { md5 });
+  });
+}
 function serveRom(req, res, sys, rel) {
   if (!PLAYABLE.has(sys)) { res.writeHead(404, CORS).end("system not playable"); return; }
   if (rel.startsWith("/") || rel.split(/[/\\]/).includes("..")) {
@@ -563,17 +596,55 @@ const PARTY = new Map(); // id -> { id, name, owner, n, msgs, members:Map, at }
 // Lounge chat — a single shared room, in memory. Recent messages only.
 const CHAT = [];          // { id, who, text, at, uid }
 const CHAT_MAX = 200;
+const LIVE_FILE = path.join(DATA, "live.json");
+let liveDirty = false;
+function markLive() { liveDirty = true; }
+function saveLive() {
+  if (!liveDirty) return;
+  liveDirty = false;
+  try {
+    const rooms = [...NP_SIG.values()].map((r) => ({ ...r, msgs: (r.msgs || []).slice(-40) }));
+    const parties = [...PARTY.values()].map((p) => ({
+      id: p.id, name: p.name, owner: p.owner, n: p.n, at: p.at,
+      msgs: (p.msgs || []).slice(-40),
+      members: [...(p.members?.values?.() || [])],
+    }));
+    fs.writeFileSync(LIVE_FILE, JSON.stringify({ rooms, parties, chat: CHAT.slice(-CHAT_MAX) }));
+  } catch (e) { console.warn("live state:", e.message); }
+}
+function loadLive() {
+  let d;
+  try { d = JSON.parse(fs.readFileSync(LIVE_FILE, "utf8")); } catch { return; }
+  const cut = Date.now() - 30 * 60 * 1000;
+  for (const r of d.rooms || []) {
+    if (!r?.id || (r.at || 0) < cut) continue;
+    r.guests ||= []; r.msgs ||= [];
+    NP_SIG.set(r.id, r);
+  }
+  for (const p of d.parties || []) {
+    if (!p?.id || (p.at || 0) < cut) continue;
+    const members = new Map();
+    for (const m of p.members || []) if (m?.cid) members.set(m.cid, m);
+    PARTY.set(p.id, { id: p.id, name: p.name, owner: p.owner, n: p.n || 0, msgs: p.msgs || [], members, at: p.at });
+  }
+  if (Array.isArray(d.chat)) CHAT.push(...d.chat.slice(-CHAT_MAX));
+}
+loadLive();
+setInterval(saveLive, 2000).unref?.();
 function pruneNp() {
   const cut = now() - 30 * 60 * 1000;
-  for (const [id, r] of NP_SIG) if (r.at < cut) NP_SIG.delete(id);
+  for (const [id, r] of NP_SIG) if (r.at < cut) { NP_SIG.delete(id); markLive(); }
 }
 setInterval(pruneNp, 60000).unref?.();
 function pruneParties() {
-  const memberCut = now() - 45 * 1000;      // no heartbeat -> dropped from the call
+  // 3 minutes, not 45s. A backgrounded Android WebView throttles the 10s
+  // heartbeat well past 45s; dropping the member then made every peer hang
+  // up, and a later ping could not put them back.
+  const memberCut = now() - 3 * 60 * 1000;
   const partyCut = now() - 30 * 60 * 1000;  // empty and idle -> forget the room
   for (const [id, p] of PARTY) {
-    for (const [cid, m] of p.members) if (m.at < memberCut) p.members.delete(cid);
-    if (!p.members.size && p.at < partyCut) PARTY.delete(id);
+    for (const [cid, m] of p.members) if (m.at < memberCut) { p.members.delete(cid); markLive(); }
+    if (!p.members.size && p.at < partyCut) { PARTY.delete(id); markLive(); }
   }
 }
 setInterval(pruneParties, 15000).unref?.();
@@ -861,21 +932,46 @@ async function serveIptv(req, res) {
 // datachannel. `launchStreamGame` just tells the container's single running
 // emulator instance which game to boot; the browser is handed the
 // tailscale-serve URL and connects to Selkies directly for video/input.
-// Credentials embedded in every URL below so every site visitor is
-// pre-authorized — nobody needs to know or type the Selkies login
-// themselves. Browsers honor user:pass@host for HTTP Basic Auth on a
-// top-level navigation (these links always open in a new tab, never an
-// iframe). Rotate here (and the matching `docker run -e SELKIES_BASIC_AUTH_*`
-// for each container) if this ever needs to change.
-const PS2_URL = "https://ShadowSwords:Allo1234@retroverse.tail51f9d6.ts.net:8722/";
-const DOLPHIN_URL = "https://ShadowSwords:Allo1234@retroverse.tail51f9d6.ts.net:8723/";
-const XEMU_URL = "https://ShadowSwords:Allo1234@retroverse.tail51f9d6.ts.net:8724/";
-const CEMU_URL = "https://ShadowSwords:Allo1234@retroverse.tail51f9d6.ts.net:8725/";
+// The public URLs have no password. Selkies still uses basic auth; the
+// login lives in ~/.local/share/ssw-arcade/stream-auth.json and is attached
+// only on a one-time /stream/open redirect. A list or launch response never
+// contains it.
+const PS2_URL = "https://retroverse.tail51f9d6.ts.net:8722/";
+const DOLPHIN_URL = "https://retroverse.tail51f9d6.ts.net:8723/";
+const XEMU_URL = "https://retroverse.tail51f9d6.ts.net:8724/";
+const CEMU_URL = "https://retroverse.tail51f9d6.ts.net:8725/";
 // selkies-azahar (was going to be n3ds's backend) is built but stopped —
 // see PANDA3DS_URL below and server/selkies-azahar/README.md for why.
-const PANDA3DS_URL = "https://ShadowSwords:Allo1234@retroverse.tail51f9d6.ts.net:8727/";
+const PANDA3DS_URL = "https://retroverse.tail51f9d6.ts.net:8727/";
 // 8728/8729 belong to other tailnet services on this host, not RetroVerse.
-const CITRON_URL = "https://ShadowSwords:Allo1234@retroverse.tail51f9d6.ts.net:8731/";
+const CITRON_URL = "https://retroverse.tail51f9d6.ts.net:8731/";
+const STREAM_ORIGIN = "https://retroverse.tail51f9d6.ts.net";
+const STREAM_TICKETS = new Map();
+function streamCreds() {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(DATA, "stream-auth.json"), "utf8"));
+    if (j && j.user && j.pass) return j;
+  } catch { /* no file: the redirect stays on the public URL and Selkies will ask */ }
+  return null;
+}
+function authedStreamUrl(publicUrl) {
+  const c = streamCreds();
+  if (!c) return publicUrl;
+  const u = new URL(publicUrl);
+  u.username = c.user;
+  u.password = c.pass;
+  return u.toString();
+}
+function issueStreamTicket(sys) {
+  if (!STREAM_SYSTEMS[sys]) return null;
+  const t = crypto.randomBytes(18).toString("hex");
+  STREAM_TICKETS.set(t, { sys, exp: now() + 2 * 60 * 1000 });
+  if (STREAM_TICKETS.size > 200) {
+    const cut = now();
+    for (const [k, v] of STREAM_TICKETS) if (v.exp < cut) STREAM_TICKETS.delete(k);
+  }
+  return `${STREAM_ORIGIN}/stream/open?t=${t}`;
+}
 // `killPattern` + `launch` let launchStreamGame stay one generic function
 // across different emulators with different CLIs. gc/wii intentionally
 // share one container — one Dolphin instance handles both, so launching a
@@ -1106,7 +1202,7 @@ function serveStreamList(req, res, sys) {
   if (!cfg) { res.writeHead(404, CORS).end("unknown stream system"); return; }
   // Keyed by container, not sys — gc and wii share one Dolphin instance, so
   // "what's running" has to reflect the shared emulator, not either id alone.
-  jsonRes(res, 200, { games: listStreamGames(sys), url: cfg.url, nowPlaying: streamNowPlaying[cfg.container] || null });
+  jsonRes(res, 200, { games: listStreamGames(sys), nowPlaying: streamNowPlaying[cfg.container] || null });
 }
 function launchStreamGame(req, res, sys, body) {
   const cfg = STREAM_SYSTEMS[sys];
@@ -1148,7 +1244,7 @@ function launchStreamGame(req, res, sys, body) {
   execFile("docker", ["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)], { timeout: 10000 }, (err) => {
     if (err) { res.writeHead(500, CORS).end("launch failed: " + err.message); return; }
     streamNowPlaying[cfg.container] = { name: full.split("/").pop().replace(/\.[^.]+$/, ""), who: String(body?.who || "").slice(0, 40) || "Someone", since: now() };
-    jsonRes(res, 200, { ok: true, url: cfg.url });
+    jsonRes(res, 200, { ok: true, url: issueStreamTicket(sys) });
   });
   }, 1200); // give the killed process a moment to actually release the display/audio device
   });
@@ -1269,16 +1365,61 @@ function loadSearch() {
   catch { SEARCH = []; }
   return SEARCH;
 }
+function editDist(a, b) {
+  if (a === b) return 0;
+  const m = a.length, n = b.length;
+  if (!m || !n || Math.abs(m - n) > 2) return 3;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= n; j++) {
+      const c = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1));
+      cur[j] = c;
+      if (c < rowMin) rowMin = c;
+    }
+    if (rowMin > 2) return 3;
+    prev = cur;
+  }
+  return prev[n];
+}
+function termScore(name, term) {
+  const n = String(name || "").toLowerCase();
+  if (n.includes(term)) return 0;
+  if (term.length < 4) return 9;
+  const max = term.length >= 7 ? 2 : 1;
+  let best = 9;
+  for (const w of n.split(/[^a-z0-9]+/)) {
+    if (!w || Math.abs(w.length - term.length) > max) continue;
+    const d = editDist(w, term);
+    if (d < best) best = d;
+  }
+  return best <= max ? best : 9;
+}
+function rankSearch(rows, terms) {
+  const scored = [];
+  for (const r of rows) {
+    let score = 0;
+    let miss = false;
+    for (const t of terms) {
+      const s = termScore(r[0], t);
+      if (s > 2) { miss = true; break; }
+      score += s;
+    }
+    if (!miss) scored.push([score, r]);
+  }
+  scored.sort((a, b) => a[0] - b[0] || (b[1][4] || 0) - (a[1][4] || 0) || a[1][0].localeCompare(b[1][0]));
+  return scored;
+}
 function serveSearch(req, res, u) {
   const q = (u.searchParams.get("q") || "").trim().toLowerCase();
   const limit = Math.min(300, +u.searchParams.get("limit") || 60);
   if (q.length < 2) return jsonRes(res, 200, []);
   const terms = q.split(/\s+/).filter(Boolean);
-  const rows = loadSearch()
-    .filter((r) => terms.every((t) => r[0].toLowerCase().includes(t)))
-    .sort((a, b) => (b[4] || 0) - (a[4] || 0) || a[0].localeCompare(b[0]))
-    .slice(0, limit);
-  jsonRes(res, 200, rows);
+  const rows = loadSearch();
+  const exact = rows.filter((r) => terms.every((t) => r[0].toLowerCase().includes(t)));
+  const picked = (exact.length >= 8 ? exact.map((r) => [0, r]) : rankSearch(rows, terms)).slice(0, limit).map((x) => x[1]);
+  jsonRes(res, 200, picked);
 }
 
 // ---- play stats + "playing now" ---------------------------------------
@@ -1313,8 +1454,12 @@ async function playPing(req, res) {
   const u = userByToken(req);
   if (body.bye && body.cid) {
     delete s.sessions[body.cid];
-    for (const [id, room] of NP_SIG) {
-      if (room.host === body.cid) NP_SIG.delete(id);
+    // A reload, tab close, or Android background sends this beacon. Deleting
+    // the room here made the guest's next poll 404 and give up before the
+    // host could reclaim the same id. Mark the host away instead; GET drops
+    // the room only after a few minutes with no reclaim.
+    for (const [, room] of NP_SIG) {
+      if (room.host === body.cid) { room.hostGone = now(); markLive(); }
     }
     statsDirty = true;
     jsonRes(res, 200, { ok: true }); return;
@@ -1353,7 +1498,49 @@ async function playPing(req, res) {
     if (!idle && body.watch && WATCH.has(body.watch)) WATCH.get(body.watch).at = now();
   }
   statsDirty = true;
-  jsonRes(res, 200, { ok: true, invites: invitesFor(body.cid, u) });
+  const cid = String(body.cid || "");
+  const notifyKey = claimNotifyKey(cid, body.notifyKey);
+  jsonRes(res, 200, { ok: true, invites: notifyKey ? invitesFor(cid, u) : [], notifyKey: notifyKey || null });
+}
+// The browser generates this and sends it on its first presence ping. Knowing
+// someone's cid (it is in /play/stats) is not enough to read or dismiss their
+// invites. A later ping with a different key does not replace it.
+function claimNotifyKey(cid, offered) {
+  if (!cid) return "";
+  const s = stats();
+  s.notifyKeys ||= {};
+  const key = String(offered || "");
+  const ok = /^[a-f0-9]{32}$/.test(key);
+  if (!s.notifyKeys[cid] && ok) { s.notifyKeys[cid] = key; statsDirty = true; return key; }
+  if (ok && s.notifyKeys[cid] === key) return key;
+  return "";
+}
+function notifyHeader(req) {
+  return String(req.headers["x-ssw-notify"] || "");
+}
+function notifyKeyMatches(cid, key) {
+  const cur = stats().notifyKeys?.[cid];
+  return !!(cid && cur && key && cur === key);
+}
+function turnIceServers() {
+  const stun = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun.cloudflare.com:3478" },
+  ];
+  try {
+    const txt = fs.readFileSync("/etc/turnserver/turnserver.conf", "utf8");
+    const user = txt.match(/^user=([^:\s]+):(\S+)\s*$/m);
+    if (!user) return stun;
+    let host = "retroverse.tail51f9d6.ts.net";
+    try {
+      const ip = txt.match(/^listening-ip=(\S+)/m);
+      if (ip && ip[1] && ip[1] !== "LISTEN_IP") host = ip[1];
+    } catch { /* keep the tailnet name */ }
+    // Prefer the tailnet name so phones can reach it; the IP is the fallback
+    // the config file actually bound.
+    const urls = [`turn:retroverse.tail51f9d6.ts.net:3478`, `turn:${host}:3478`];
+    return [...stun, { urls, username: user[1], credential: user[2] }];
+  } catch { return stun; }
 }
 function invitesFor(cid, u) {
   const cut = now() - 180000;
@@ -1375,7 +1562,14 @@ function playStats(req, res) {
     .map(({ sys, file, name, n, issues }) => ({ sys, file, name, n, issues }));
   const cutoff = now() - 90000;
   const live = Object.values(s.sessions).filter((x) => x.at > cutoff);
-  const roomLive = (room) => !room || (NP_SIG.has(room) && NP_SIG.get(room).at > cutoff);
+  // A missing room id is not a live room. `!room` used to mark "netplay: true"
+  // with room:null as joinable, so Home offered a Join that could not connect.
+  const roomLive = (room) => {
+    if (!room || !NP_SIG.has(room)) return false;
+    const r = NP_SIG.get(room);
+    if (r.hostGone && now() - r.hostGone > 90000) return false;
+    return r.at > cutoff;
+  };
   const playing = live.filter((x) => x.game);
   const pack = (x) => ({
     cid: x.cid || null, uid: x.uid || null,
@@ -1414,7 +1608,12 @@ async function playInviteAck(req, res) {
   let b = {};
   try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
   const s = stats();
-  s.invites = (s.invites || []).filter((i) => i.id !== b.id);
+  const cid = String(b.cid || "");
+  const key = notifyHeader(req) || String(b.key || "");
+  if (!notifyKeyMatches(cid, key)) {
+    jsonRes(res, 401, { error: "notify key required" }); return;
+  }
+  s.invites = (s.invites || []).filter((i) => !(i.id === b.id && i.to === cid));
   statsDirty = true;
   jsonRes(res, 200, { ok: true });
 }
@@ -1589,9 +1788,16 @@ function rateLimited(req, res, max, windowMs, scope = "default") {
     || req.socket.remoteAddress || "?";
   const key = `${scope}:${client}`;
   const t = now(), arr = (rl.get(key) || []).filter((x) => x > t - windowMs);
-  arr.push(t); rl.set(key, arr);
   if (rl.size > 5000) for (const [k, v] of rl) if (!v.some((x) => x > t - 60000)) rl.delete(k);
-  if (arr.length > max) { res.writeHead(429, { ...CORS, "retry-after": "30" }).end("slow down"); return true; }
+  // Rejected calls must not fill the window. Otherwise a JPEG watch loop
+  // (same default bucket, often the same 127.0.0.1 via the local proxy)
+  // locked out room create, invites, and presence for everyone.
+  if (arr.length >= max) {
+    rl.set(key, arr);
+    res.writeHead(429, { ...CORS, "retry-after": "30" }).end("slow down");
+    return true;
+  }
+  arr.push(t); rl.set(key, arr);
   return false;
 }
 function tokenOK(req) {
@@ -1643,16 +1849,42 @@ const server = http.createServer(async (req, res) => {
     // ---- WebRTC netplay signalling ----
     if (P === "/np/health" && req.method === "GET") { jsonRes(res, 200, { ok: true, rooms: NP_SIG.size }); return; }
     if (P === "/np/room" && req.method === "POST") {
-      if (rateLimited(req, res, 30, 60000)) return;
+      if (rateLimited(req, res, 30, 60000, "np")) return;
       let b = {};
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       // `reuse` lets a host that reloaded/backgrounded reclaim the same room id
       // (guests keep polling it). Any other value gets a fresh id.
       const reuse = (typeof b.reuse === "string" && /^[0-9a-f]{4,32}$/i.test(b.reuse)) ? b.reuse : null;
-      const id = reuse || crypto.randomBytes(4).toString("hex");
-      NP_SIG.set(id, { id, host: b.cid || "", guest: "", sys: b.sys, file: b.file, name: b.name || "Game",
-        party: (typeof b.party === "string" && /^[0-9a-f]{4,32}$/i.test(b.party)) ? b.party : null,
-        n: 0, msgs: [], at: now() });
+      let id = reuse || crypto.randomBytes(4).toString("hex");
+      const prev = NP_SIG.get(id);
+      const cid = String(b.cid || "");
+      // Someone else's id must not wipe a live room.
+      if (reuse && prev && prev.host && cid && prev.host !== cid) id = crypto.randomBytes(4).toString("hex");
+      const existing = NP_SIG.get(id);
+      const party = (typeof b.party === "string" && /^[0-9a-f]{4,32}$/i.test(b.party)) ? b.party : null;
+      if (existing && (!existing.host || existing.host === cid)) {
+        // Keep `n`. Resetting it to 0 made every new offer n=1, which a guest
+        // still polling at after=40 never received — "Continue hosting" looked
+        // up and Player 2 stayed on Connecting forever.
+        existing.host = cid;
+        existing.guest = "";
+        existing.guestAt = 0;
+        existing.hostGone = 0;
+        existing.sys = b.sys;
+        existing.file = b.file;
+        existing.name = b.name || existing.name || "Game";
+        existing.party = party;
+        existing.watch = !!b.watch;
+        existing.msgs = [];
+        existing.guests = [];
+        existing.guest = "";
+        existing.at = now();
+        markLive();
+        jsonRes(res, 200, { id }); return;
+      }
+      NP_SIG.set(id, { id, host: cid, guest: "", guests: [], guestAt: 0, hostGone: 0, sys: b.sys, file: b.file, name: b.name || "Game",
+        party, watch: !!b.watch, n: 0, msgs: [], at: now() });
+      markLive();
       jsonRes(res, 200, { id }); return;
     }
     if (P === "/np/sig" && req.method === "POST") {
@@ -1661,18 +1893,27 @@ const server = http.createServer(async (req, res) => {
       const r = NP_SIG.get(b.room);
       if (!r) { jsonRes(res, 404, { error: "no room" }); return; }
       const from = String(b.from || "");
-      // A room has one active Player 2. A replacement guest starts with a
-      // clean signaling history, but keeps the monotonic sequence so an
-      // already-polling host cannot miss the new offer.
-      if (from && from !== r.host && r.guest && r.guest !== from) {
-        r.guest = from;
-        r.msgs = [];
-      } else if (from && from !== r.host) {
-        r.guest = from;
+      const to = (typeof b.to === "string" && b.to) ? String(b.to).slice(0, 80) : null;
+      // Up to 3 guests (players 2-4). The first one stays `guest` so a
+      // two-player session is unchanged. Later arrivals get their own slot
+      // and only receive offers addressed to them. Watch rooms have no slot.
+      if (from && from !== r.host && !r.watch) {
+        r.guests ||= [];
+        let g = r.guests.find((x) => x.cid === from);
+        if (!g && r.guests.length < 3) {
+          g = { cid: from, slot: r.guests.length + 1, at: now() };
+          r.guests.push(g);
+        }
+        if (!g) { jsonRes(res, 200, { ok: false, error: "room full" }); return; }
+        g.at = now();
+        if (!r.guest && g) r.guest = g.cid;
+        if (r.guest === from) r.guestAt = now();
       }
+      r.hostGone = 0;
       r.n++; r.at = now();
-      r.msgs.push({ n: r.n, from, payload: b.payload });
-      if (r.msgs.length > 80) r.msgs.splice(0, r.msgs.length - 40);
+      r.msgs.push({ n: r.n, from, to, payload: b.payload });
+      markLive();
+      if (r.msgs.length > 160) r.msgs.splice(0, r.msgs.length - 80);
       jsonRes(res, 200, { ok: true, n: r.n }); return;
     }
     if (P === "/np/sig" && req.method === "GET") {
@@ -1681,40 +1922,64 @@ const server = http.createServer(async (req, res) => {
       const after = +u0.searchParams.get("after") || 0;
       const r = NP_SIG.get(room);
       if (!r) { jsonRes(res, 404, { error: "no room" }); return; }
+      if (r.hostGone && cid !== r.host && now() - r.hostGone > 10 * 60 * 1000) {
+        NP_SIG.delete(room); jsonRes(res, 404, { error: "room expired" }); return;
+      }
       if (r.at < now() - 30 * 60 * 1000) { NP_SIG.delete(room); jsonRes(res, 404, { error: "room expired" }); return; }
-      if (cid && (cid === r.host || r.n > 0)) r.at = now();
-      // Never replay a peer's own or stale-session SDP/ICE. Watch-party
-      // clients omit cid and retain the old unfiltered behavior.
-      const msgs = cid === r.host
-        ? r.msgs.filter((m) => m.from !== r.host && m.from === r.guest && m.n > after)
-        : cid && r.host
-          ? r.msgs.filter((m) => m.from === r.host && m.n > after)
-          : r.msgs.filter((m) => m.n > after);
+      // Any successful poll is a live participant, including watchers that
+      // omit cid. Otherwise the room expired 30 min after the last POST
+      // even while people were still connected.
+      r.at = now();
+      const guests = r.guests || [];
+      const me = guests.find((g) => g.cid === cid);
+      // Host sees every guest. Player 2 still receives the original untargeted
+      // offer. Players 3 and 4, and each spectator, only receive messages
+      // addressed to them so one person's answer cannot reset another's link.
+      let msgs;
+      if (r.watch) {
+        if (cid === r.host) msgs = r.msgs.filter((m) => m.n > after && m.from !== r.host && (!m.to || m.to === cid));
+        else if (cid) msgs = r.msgs.filter((m) => m.n > after && m.from === r.host && (!m.to || m.to === cid));
+        else msgs = r.msgs.filter((m) => m.n > after);
+      } else if (cid === r.host) {
+        msgs = r.msgs.filter((m) => m.n > after && m.from !== r.host && (!m.to || m.to === r.host));
+      } else if (cid && r.host) {
+        const extra = me && me.slot > 1;
+        msgs = r.msgs.filter((m) => m.n > after && m.from === r.host && (extra ? m.to === cid : (!m.to || m.to === cid)));
+      } else msgs = r.msgs.filter((m) => m.n > after);
       jsonRes(res, 200, { host: r.host, guest: r.guest, sys: r.sys, file: r.file, name: r.name,
-        party: r.party || null,
+        party: r.party || null, slot: me ? me.slot : (cid === r.host ? 0 : null),
+        guests: guests.map((g) => ({ cid: g.cid, slot: g.slot })),
         after: r.n, msgs });
+      return;
+    }
+    if (P === "/np/ice" && req.method === "GET") {
+      jsonRes(res, 200, { iceServers: turnIceServers() });
       return;
     }
 
     // ---- party rooms (multi-peer calls; survive client disconnects) ----
     if (P === "/party" && req.method === "POST") {
-      if (rateLimited(req, res, 30, 60000)) return;
+      if (rateLimited(req, res, 30, 60000, "party")) return;
       let b = {};
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       const u = userByToken(req);
-      // Reuse an existing id (join) or mint a new room (create).
+      // Reuse an existing id (join) or mint a new room (create). A code that
+      // is not a live party must 404 — minting a fresh id made "join" land
+      // the friend alone in an empty room.
       const want = (typeof b.id === "string" && /^[0-9a-f]{4,32}$/i.test(b.id)) ? b.id : null;
-      const id = (want && PARTY.has(want)) ? want : crypto.randomBytes(4).toString("hex");
+      if (want && !PARTY.has(want)) { jsonRes(res, 404, { error: "no party" }); return; }
+      const id = want || crypto.randomBytes(4).toString("hex");
       if (!PARTY.has(id)) {
         PARTY.set(id, { id, name: String(b.name || "Party").slice(0, 40), owner: b.cid || "",
           n: 0, msgs: [], members: new Map(), at: now() });
       }
       const p = PARTY.get(id);
       const cid = String(b.cid || "");
-      if (cid) p.members.set(cid, { cid, uid: u ? u.id : null, uname: u ? u.name : null,
+      if (cid) { p.members.set(cid, { cid, uid: u ? u.id : null, uname: u ? u.name : null,
         who: u ? u.display : String(b.who || "Guest").slice(0, 40), at: now(),
-        muted: !!b.muted, watcher: !!b.watcher });
+        muted: !!b.muted, watcher: !!b.watcher }); markLive(); }
       p.at = now();
+      markLive();
       jsonRes(res, 200, { id, name: p.name, owner: p.owner, members: [...p.members.values()] }); return;
     }
     if (P === "/party/ping" && req.method === "POST") {
@@ -1722,7 +1987,11 @@ const server = http.createServer(async (req, res) => {
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       const p = PARTY.get(b.id);
       if (!p) { jsonRes(res, 404, { error: "no party" }); return; }
-      const m = p.members.get(String(b.cid || ""));
+      const cid = String(b.cid || "");
+      const m = p.members.get(cid);
+      // Do not re-insert here. A ping has no display name or listener flag;
+      // inventing a member made pruned listeners come back as nameless
+      // talkers. The client sees itself missing and POSTs /party again.
       if (m) { m.at = now(); if (typeof b.muted === "boolean") m.muted = b.muted; }
       p.at = now();
       jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, members: [...p.members.values()] }); return;
@@ -1731,7 +2000,7 @@ const server = http.createServer(async (req, res) => {
       let b = {};
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       const p = PARTY.get(b.id);
-      if (p) { p.members.delete(String(b.cid || "")); if (!p.members.size) PARTY.delete(p.id); }
+      if (p) { p.members.delete(String(b.cid || "")); if (!p.members.size) PARTY.delete(p.id); markLive(); }
       jsonRes(res, 200, { ok: true }); return;
     }
     if (P === "/party/sig" && req.method === "POST") {
@@ -1741,6 +2010,7 @@ const server = http.createServer(async (req, res) => {
       if (!p) { jsonRes(res, 404, { error: "no party" }); return; }
       p.n++; p.at = now();
       p.msgs.push({ n: p.n, from: String(b.from || ""), to: b.to ? String(b.to) : null, payload: b.payload });
+      markLive();
       if (p.msgs.length > 400) p.msgs.splice(0, 200);
       jsonRes(res, 200, { ok: true, n: p.n }); return;
     }
@@ -1761,7 +2031,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- lounge chat (one shared room, in memory) ----
     if (P === "/chat" && req.method === "POST") {
-      if (rateLimited(req, res, 60, 60000)) return;
+      if (rateLimited(req, res, 60, 60000, "chat")) return;
       let b = {};
       try { b = JSON.parse((await readBody(req, 8192)).toString() || "{}"); } catch { /* */ }
       const text = String(b.text || "").trim().slice(0, 500);
@@ -1771,6 +2041,7 @@ const server = http.createServer(async (req, res) => {
         who: (u ? u.display : String(b.who || "Guest")).slice(0, 40),
         uname: u ? u.name : null,
         text, at: Date.now(), uid: u ? u.id : null });
+      markLive();
       if (CHAT.length > CHAT_MAX) CHAT.splice(0, CHAT.length - CHAT_MAX);
       jsonRes(res, 200, { ok: true }); return;
     }
@@ -1781,7 +2052,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- watch party (before the write-token gate; frames are jpeg, not saves) ----
     if (P === "/watch" && req.method === "POST") {
-      if (rateLimited(req, res, 20, 60000)) return;
+      if (rateLimited(req, res, 20, 60000, "watch")) return;
       let b = {};
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       const id = crypto.randomBytes(4).toString("hex");
@@ -1802,7 +2073,7 @@ const server = http.createServer(async (req, res) => {
       const id = wm[1], kind = wm[2];
       const w = WATCH.get(id);
       if (req.method === "PUT" && kind === "frame") {
-        if (rateLimited(req, res, 240, 60000)) return;
+        if (rateLimited(req, res, 500, 60000, "watchframe")) return;
         if (!w) { res.writeHead(404, CORS).end("no room"); return; }
         const chunks = []; let n = 0;
         req.on("data", (c) => {
@@ -1848,12 +2119,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(405, CORS).end("no"); return;
     }
     // POST/GET dynamic endpoints
-    if (P === "/play/ping" && req.method === "POST") { if (rateLimited(req, res, 120, 60000)) return; playPing(req, res); return; }
+    if (P === "/play/ping" && req.method === "POST") { if (rateLimited(req, res, 120, 60000, "presence")) return; playPing(req, res); return; }
     if (P === "/play/stats" && req.method === "GET") { playStats(req, res); return; }
-    if (P === "/play/invite" && req.method === "POST") { if (rateLimited(req, res, 40, 60000)) return; playInvite(req, res); return; }
+    if (P === "/play/invite" && req.method === "POST") { if (rateLimited(req, res, 40, 60000, "invite")) return; playInvite(req, res); return; }
     if (P === "/play/invite/ack" && req.method === "POST") { playInviteAck(req, res); return; }
     if (P === "/play/invites" && req.method === "GET") {
       const cid = u0.searchParams.get("cid") || "";
+      const key = notifyHeader(req) || u0.searchParams.get("key") || "";
+      if (!notifyKeyMatches(cid, key)) { jsonRes(res, 401, { error: "notify key required", invites: [] }); return; }
       jsonRes(res, 200, { invites: invitesFor(cid, userByToken(req)) }); return;
     }
     if (P === "/report" && req.method === "POST") { gameReport(req, res); return; }
@@ -1870,6 +2143,26 @@ const server = http.createServer(async (req, res) => {
     if (P === "/iptv/index.m3u" && (req.method === "GET" || req.method === "HEAD")) { serveIptv(req, res); return; }
     const strList = P.match(/^\/stream\/([^/]+)\/list$/);
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
+    if (P === "/stream/open" && req.method === "GET") {
+      const t = u0.searchParams.get("t") || "";
+      const rec = STREAM_TICKETS.get(t);
+      STREAM_TICKETS.delete(t);
+      const cfg = rec && rec.exp > now() ? STREAM_SYSTEMS[rec.sys] : null;
+      if (!cfg) { res.writeHead(404, { ...CORS, "cache-control": "no-store" }).end("ticket expired"); return; }
+      res.writeHead(302, { Location: authedStreamUrl(cfg.url), "cache-control": "no-store", ...CORS }).end();
+      return;
+    }
+    if (P === "/stream/ticket" && req.method === "POST") {
+      readBody(req, 1024).then((buf) => {
+        let body = {};
+        try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
+        const url = issueStreamTicket(String(body.sys || ""));
+        if (!url) { jsonRes(res, 404, { error: "unknown system" }); return; }
+        jsonRes(res, 200, { url });
+      }).catch(() => res.writeHead(400, CORS).end("bad body"));
+      return;
+    }
+    if (P === "/rom/md5" && req.method === "GET") { romMd5(req, res, u0); return; }
     if (P === "/stream/launch" && req.method === "POST") {
       readBody(req, 4096).then((buf) => {
         let body = {};

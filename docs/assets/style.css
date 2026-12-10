@@ -270,10 +270,17 @@ main { min-height: calc(100dvh - var(--bar-h) - 90px); }
 /* generated "sleeve" for games we have no box art for — console-tinted, with the
    system wordmark ghosted behind the title, so it reads as a case not a gap */
 .tile-art.noart {
-  flex-direction: column; gap: 5px; padding: 14px 11px;
+  flex-direction: column; gap: 5px; padding: 14px 11px 14px 18px;
   background:
     linear-gradient(150deg, hsl(var(--h, 220) 58% 24%), hsl(calc(var(--h, 220) + 42) 50% 9%));
 }
+.tile-art.noart::after {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; pointer-events: none;
+  background: hsl(var(--h, 220) 62% 46%);
+}
+.ra-list { max-height: 280px; overflow: auto; margin-top: 12px; }
+.ra-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.ra-row.earned strong { color: var(--gold, #ffd23d); }
 .tile-art.noart::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background:

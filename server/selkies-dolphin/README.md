@@ -22,7 +22,7 @@ docker run --name selkies-dolphin -d --restart unless-stopped --shm-size=2g \
   -p 8092:8080 \
   --gpus all --runtime nvidia \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
-  -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v ~/Games/roms/gc:/home/ubuntu/Games/gc:ro \
   -v ~/Games/roms/wii:/home/ubuntu/Games/wii:ro \
   selkies-dolphin:test

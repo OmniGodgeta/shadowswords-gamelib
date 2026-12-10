@@ -429,10 +429,10 @@ this. (Netplay internals: `NETPLAY-UI-CONTRACT.md`. Roadmap split:
   to be the same root cause as round 6's "streamed consoles not showing" —
   the redirect fix from that round wasn't live yet when they hit it). Also
   asked: auto-authorize all users, own username/password
-  (ShadowSwords/Allo1234), Dolphin next, workspace-isolation question,
+  (ShadowSwords/<in stream-auth.json>), Dolphin next, workspace-isolation question,
   "smaller fixes" go-ahead.
 - **Auth fixed**: recreated both containers with `SELKIES_BASIC_AUTH_USER=
-  ShadowSwords`/`_PASSWORD=Allo1234` (owner's own choice, not a generated
+  ShadowSwords`/`_PASSWORD=<in stream-auth.json>` (owner's own choice, not a generated
   placeholder), and embedded them directly in the URLs `STREAM_SYSTEMS.*.url`
   hands to the browser (`https://user:pass@host/`) — every visitor is
   pre-authorized, matching "have all users be automatically connected."

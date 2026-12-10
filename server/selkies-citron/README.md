@@ -35,7 +35,7 @@ changed inside the container never writes back to the desktop install.
 U="/run/media/shadowswords/Programs and OS/Emulators/Nintendo Switch/Citron-Windows-Canary-Refresh_0.6.1/user"
 docker run --name selkies-citron -d --restart unless-stopped --shm-size=2g \
   -p 127.0.0.1:8098:8080 --gpus all --runtime nvidia -e NVIDIA_DRIVER_CAPABILITIES=all \
-  -e SELKIES_BASIC_AUTH_USER=ShadowSwords -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_USER=ShadowSwords -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v "$U/nand:/opt/citron/user/nand" \
   -v "$U/keys:/opt/citron/user/keys:ro" \
   -v "$HOME/Games/roms/switch:/home/ubuntu/Games/switch:ro" \

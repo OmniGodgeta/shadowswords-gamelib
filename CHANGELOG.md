@@ -1,5 +1,59 @@
 # Changelog
 
+## 3.35
+- **Fighting-game netplay shows the host's screen.** In auto mode, the small-state
+  systems (SNES, Genesis, NES, arcade, and the rest of that set) use the same
+  host-video path as N64, so the guest is no longer rewound twice a second.
+  Settings can still force input sync.
+- **Stream links no longer carry the Selkies password.** Launch and Watch
+  receive a two-minute `/stream/open` ticket. The login stays in
+  `~/.local/share/ssw-arcade/stream-auth.json`. 3DS is still software-rendered;
+  that container's GLX config is unchanged.
+- **Achievements for the game you started.** With RetroAchievements enabled,
+  the server hashes the ROM and the panel lists what you have already unlocked.
+  This emulator still cannot submit a new unlock.
+- **Search forgives a misspelled word** on the tailnet and on the public mirror.
+- **Netplay rooms, parties, and lounge chat survive an arcade-server restart**
+  (kept for 30 minutes in `live.json`).
+- **N64 and PlayStation have a resolution choice** in the Graphics panel
+  (native, 2×, and 4× on N64). It applies the next time the game opens.
+- Art-less sleeves have a colored spine. `ssw-v3.35`, `?v=3.35`.
+  Restart `arcade-server.service`.
+
+## 3.34
+- **Up to 4 players.** The host keeps Player 2 on the original link. Players 3
+  and 4 each get their own connection and only see offers addressed to them.
+- **Spectators no longer share one connection.** Each viewer gets a peer of
+  their own. A second person watching no longer blanks the first.
+- **Fighting-game systems resync about twice a second** (SNES, Genesis, NES,
+  arcade, and the other small-state cores) so a late special move is corrected
+  quickly. N64 stays on the slow interval.
+- **Invites require the device's notify key.** Seeing someone online is no
+  longer enough to read or dismiss their invite.
+- **TURN is picked up from the server** (`/np/ice`) when coturn is installed,
+  so both devices use the relay without typing the password into Settings.
+- **A swiped-away Android app can keep a party call up** by loading
+  `?partyEngine=` in the foreground service. `ssw-v3.34`, `?v=3.34`.
+  Restart `arcade-server.service`. The phone needs RetroVerse **1.6.17**.
+
+## 3.33
+- **Netplay survives a reload and a reconnect.** Closing or reloading the host
+  no longer deletes the room (the guest used to get an instant 404 and give
+  up). Reclaiming a room keeps the signaling cursor, so Player 2 actually
+  receives the new offer. A dropped link no longer re-offers in a loop, and
+  Player 2's buttons are not ignored after the link comes back. Releases are
+  resent so a dropped packet cannot leave a button stuck. Party calls queue
+  ICE, rebuild a failed peer, and rejoin after the app was backgrounded.
+  Joining a party code that no longer exists returns an error instead of an
+  empty room. `ssw-v3.33`, `?v=3.33`. Restart `arcade-server.service`.
+
+## 3.32
+- **Service worker no longer caches `/stream/*` or `/party/*`.** Those live
+  APIs (stream game lists + credentialed Selkies URLs, party signaling) were
+  falling through to stale-while-revalidate, so a phone could see yesterday's
+  now-playing / an empty `/party/sig` after a repeated GET. Added to the
+  never-cache list with `report`. `ssw-v3.32`, `?v=3.32`.
+
 ## 3.31 (server only — no app.js change, so no version bump)
 - **A streamed game now quits when the last viewer leaves.** Closing the
   phone app or the browser tab used to leave Citron, Xemu, Panda3DS and the

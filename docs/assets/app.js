@@ -81,8 +81,9 @@ const NETPLAY_ICE = [
 // Optional TURN relay (Settings → Netplay relay). On a tailnet a coturn on the
 // host gives a guaranteed low-latency path when direct ICE fails (mDNS private
 // candidates don't cross the tailnet).
+let _serverIce = [];
 function iceServers() {
-  const list = [...NETPLAY_ICE];
+  const list = [...NETPLAY_ICE, ..._serverIce];
   const p = prefs();
   if (p.npTurnUrl) {
     const t = { urls: p.npTurnUrl };
@@ -92,6 +93,16 @@ function iceServers() {
   }
   return list;
 }
+function loadServerIce() {
+  fetch("/np/ice", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((d) => {
+    const extra = (d && d.iceServers || []).filter((s) => {
+      const list = Array.isArray(s.urls) ? s.urls : [s.urls];
+      return list.some((u) => String(u || "").startsWith("turn:"));
+    });
+    if (extra.length) _serverIce = extra;
+  }).catch(() => {});
+}
+loadServerIce();
 // stable numeric id per game — EmulatorJS netplay requires a number, and 4.2.3
 // hides the globe unless this is set. FNV-1a → 31-bit so it stays a real JS int.
 function gameIdNum(sys, file) {
@@ -154,6 +165,21 @@ function saveGfxFilter(sys, val, asDefault) {
   else s.sys = { ...(s.sys || {}), [sys]: val };
   LS.set("gfxPresets", s);
 }
+function gfxResFor(sys) {
+  const s = LS.get("gfxRes", null);
+  return (s && s[sys]) || "native";
+}
+function saveGfxRes(sys, val) { const s = LS.get("gfxRes", null) || {}; s[sys] = val; LS.set("gfxRes", s); }
+function gfxCoreOptions(sys) {
+  const res = gfxResFor(sys);
+  if (sys === "n64" && res === "2x") return { "mupen64plus-43screensize": "640x480" };
+  if (sys === "n64" && res === "4x") return { "mupen64plus-43screensize": "1280x960" };
+  if (sys === "psx" && res !== "native") return {
+    "pcsx_rearmed_neon_enhancement_enable": "enabled",
+    "pcsx_rearmed_neon_enhancement_tex_adj": "enabled",
+  };
+  return {};
+}
 function gfxPanel(sys) {
   const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } });
   const cur = gfxFilterFor(sys);
@@ -173,7 +199,14 @@ function gfxPanel(sys) {
     el("h3", { textContent: "Graphics" }),
     el("p", { className: "hint", textContent: `Filter for ${sysName(sys)}. Applies the next time you open a game.` }),
     list, all,
-    el("p", { className: "hint", style: "font-size:11px;margin-top:10px", textContent: "Deeper per-core options (internal resolution, texture filtering) live in the emulator's own menu (☰ while playing)." }),
+    (sys === "n64" || sys === "psx") ? el("div", { style: "margin-top:12px" },
+      el("div", { className: "hint", textContent: sys === "n64" ? "Internal resolution — next time you open a game" : "PlayStation enhancement — next time you open a game" }),
+      el("div", { className: "gfx-opts", style: "margin-top:6px" },
+        ...(sys === "n64" ? [["native", "Native"], ["2x", "2×"], ["4x", "4×"]] : [["native", "Native"], ["2x", "Enhanced"]]).map(([v, label]) => {
+          const b = el("button", { className: "gfx-opt" + (gfxResFor(sys) === v ? " on" : ""), type: "button", textContent: label });
+          b.onclick = () => { saveGfxRes(sys, v); toast(`${label} next launch`); o.remove(); };
+          return b;
+        }))) : null,
     el("button", { className: "btn btn-primary", style: "width:100%;margin-top:8px", textContent: "Done", onclick: () => o.remove() })));
   uiRoot().append(o);
 }
@@ -270,7 +303,7 @@ function snapshotNetplay(sys, file, name) {
 }
 /* WebRTC netplay — replaces EmulatorJS's broken savestate lockstep.
    Host = player 1, guest = player 2. Inputs ride a datachannel on the tailnet. */
-const NP = { role: null, peerRole: null, room: null, pc: null, dc: null, dci: null, myP: 0, after: 0, pollT: 0, pollFails: 0, reconnectT: 0, alive: false, pendingIce: [], rxId: null, rxLen: 0, rxGot: 0, rxChunks: [], txBusy: false, syncPromise: null, lastSyncError: "", syncT: 0, sent: 0, recv: 0, inputsSent: 0, inputsApplied: 0, video: false, hostStream: null, mic: null, micTrack: null, micSender: null, remoteAudio: null, pingT: 0, rtt: 0, meReady: false, peerReady: false, micMuted: false, videoFailed: false, iceCand: {}, txSeq: 0, rxSeq: {} };
+const NP = { role: null, peerRole: null, room: null, pc: null, dc: null, dci: null, myP: 0, after: 0, pollT: 0, pollGen: 0, pollFails: 0, reconnectT: 0, alive: false, pendingIce: [], rxId: null, rxLen: 0, rxGot: 0, rxChunks: [], txBusy: false, syncPromise: null, lastSyncError: "", syncT: 0, sent: 0, recv: 0, inputsSent: 0, inputsApplied: 0, video: false, hostStream: null, mic: null, micTrack: null, micSender: null, remoteAudio: null, pingT: 0, rtt: 0, meReady: false, peerReady: false, micMuted: false, videoFailed: false, iceCand: {}, txSeq: 0, rxSeq: {}, gen: 0, inputKeepT: 0, lastInputs: null, vidFallbackT: 0, vidStallT: 0, extras: new Map(), primaryGuest: null };
 
 // Netplay diagnostics: kept in memory and shown in the Netplay sheet so a
 // failure can be read off a phone with no devtools.
@@ -290,8 +323,10 @@ function npIndicator() {
   if (sync) sync.hidden = !(open && NP.role === "host" && !NP.video && npStateSyncAllowed());
   const ping = (open && NP.rtt) ? ` · ${NP.rtt} ms` : "";
   const ready = (open && NP.peerReady) ? " ✓ ready" : "";
-  if (NP.role === "host") text = open ? `● Player 1 · P2 connected${ping}${ready}` : (NP.room ? "○ Player 1 · waiting for P2" : null);
-  else if (NP.role === "guest") text = open ? `● Playing as P2${ping}${ready}` : "○ Connecting as P2…";
+  const extraOpen = [...(NP.extras?.values() || [])].filter((r) => r.dc?.readyState === "open").length;
+  const linkedN = (open ? 1 : 0) + extraOpen;
+  if (NP.role === "host") text = linkedN ? `● Player 1 · ${linkedN} linked${ping}${ready}` : (NP.room ? "○ Player 1 · waiting for players" : null);
+  else if (NP.role === "guest") text = open ? `● Playing as P${(NP.myP || 1) + 1}${ping}${ready}` : `○ Connecting as P${(NP.myP || 1) + 1}…`;
   let b = document.getElementById("np-live");
   if (!text) { b?.remove(); return; }
   if (!b) {
@@ -318,13 +353,23 @@ function npStateSyncAllowed() {
   return true;
 }
 // How often the host re-pushes its savestate. N64 states are big, so less often.
-function npSyncEvery() { return window.__playSys === "n64" ? 10000 : 6000; }
-// Effective netplay mode. "auto" mirrors the host on systems whose savestates
-// are too big to sync smoothly (N64) and shares inputs everywhere else.
+const FAST_SYNC_SYS = new Set(["snes", "nes", "gb", "gbc", "gba", "megadrive", "genesis", "mastersystem", "gamegear", "sega32x", "neogeo", "neogeocd", "arcade", "mame", "fbneo", "atari2600", "atari7800", "pce", "pcengine", "fds", "lynx", "wonderswan", "ngp"]);
+// Fighting-game systems get a fast host-state correction. The guest keeps
+// playing on its own core, and the host state rewinds it about twice a second
+// instead of every six seconds, which is what made special moves land late.
+function npSyncEvery() {
+  if (FAST_SYNC_SYS.has(window.__playSys)) return 800;
+  return window.__playSys === "n64" ? 10000 : 6000;
+}
+// Effective netplay mode. "auto" shows the host's screen on N64 and on the
+// small-state systems (the ones that used to rewind the guest twice a second).
+// Everything else still shares inputs. Pick "input" in Settings to force the
+// old path.
 function npModeFor() {
   const m = prefs().npMode || "auto";
   if (m !== "auto") return m;
-  return window.__playSys === "n64" ? "video" : "input";
+  if (window.__playSys === "n64" || FAST_SYNC_SYS.has(window.__playSys)) return "video";
+  return "input";
 }
 function npHookInput(tries = 0) {
   const gm = window.EJS_emulator?.gameManager;
@@ -345,6 +390,7 @@ function npHookInput(tries = 0) {
   // the periodic savestate resync (or the host's own state, in video mode)
   // is what actually keeps the two sides in agreement.
   const sendInput = (pp, ii, vv) => {
+    (NP.lastInputs ||= new Map()).set(`${pp}:${ii}`, { p: pp, i: ii, v: vv });
     const ch = (NP.dci && NP.dci.readyState === "open") ? NP.dci : NP.dc;
     try { ch.send(JSON.stringify({ t: "i", p: pp, i: ii, v: vv, s: ++NP.txSeq })); NP.inputsSent++; }
     catch (e) { npLog(`input send failed: ${e?.message || e}`); }
@@ -432,10 +478,28 @@ function npBindDc(dc) {
     // Live RTT readout (shown in the sheet + badge).
     clearInterval(NP.pingT);
     NP.pingT = setInterval(() => {
+      if (dc !== NP.dc) return;
       if (NP.dc && NP.dc.readyState === "open") { try { NP.dc.send(JSON.stringify({ t: "ping", ts: Date.now() })); } catch { /* */ } npIndicator(); }
     }, 2000);
+    // Unreliable input drops releases. Resend the last value of every button
+    // so a lost {v:0} cannot leave the host holding a direction forever
+    // (video mode has no savestate to heal it).
+    clearInterval(NP.inputKeepT);
+    NP.inputKeepT = setInterval(() => {
+      if (dc !== NP.dc || !NP.lastInputs) return;
+      const ch = (NP.dci && NP.dci.readyState === "open") ? NP.dci : NP.dc;
+      if (!ch || ch.readyState !== "open") return;
+      for (const row of NP.lastInputs.values()) {
+        try { ch.send(JSON.stringify({ t: "i", p: row.p, i: row.i, v: row.v, s: ++NP.txSeq })); } catch { /* */ }
+      }
+    }, 200);
   };
+  const gen = NP.gen;
   dc.onclose = () => {
+    // close() delivers onclose on a later turn. By then a reconnect may
+    // already have installed a new channel; acting on the old one re-offers
+    // forever and tears down the link that just came up.
+    if (gen !== NP.gen || dc !== NP.dc) return;
     window.__inNetplay = false;
     npLog("dc closed");
     clearInterval(NP.syncT); NP.syncT = 0;
@@ -514,11 +578,11 @@ function npBindDc(dc) {
     }
   };
 }
-async function npSendSig(payload) {
+async function npSendSig(payload, to) {
   if (!NP.room) return;
   try {
     const r = await fetch(`${API}/np/sig`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-      body: JSON.stringify({ room: NP.room, from: CID, payload }) });
+      body: JSON.stringify({ room: NP.room, from: CID, to: to || undefined, payload }) });
     if (!r.ok) npLog(`signal send HTTP ${r.status}`);
   } catch (e) { npLog(`signal send failed: ${e?.message || e}`); }
 }
@@ -581,6 +645,8 @@ function npShowHostVideo(stream) {
   NP.video = true;
   NP.videoFailed = false;
   clearInterval(NP.syncT); NP.syncT = 0;
+  clearTimeout(NP.vidFallbackT); NP.vidFallbackT = 0;
+  clearInterval(NP.vidStallT); NP.vidStallT = 0;
   let fallbackT = 0;
   let stallT = 0;
   let v = document.getElementById("np-video");
@@ -594,14 +660,18 @@ function npShowHostVideo(stream) {
   }
   v.srcObject = stream;
   v.setAttribute("aria-label", "Player 1 game stream — you are Player 2");
-  try { stream.getVideoTracks().forEach((t) => { t.onended = () => showLocalFallback(); }); } catch { /* */ }
+  try { stream.getVideoTracks().forEach((t) => { t.onended = () => showLocalFallback("stall"); }); } catch { /* */ }
   const cv = document.querySelector("#game canvas");
   let fellBack = false;
-  const showLocalFallback = () => {
+  const showLocalFallback = (reason) => {
     if (fellBack) return;
-    if (!NP.video || v.readyState >= 2) return;
+    if (!NP.video) return;
+    // Startup gives up only when no frame has decoded. A later stall must
+    // still fall back: readyState stays >= 2 on a frozen picture.
+    if (reason !== "stall" && v.readyState >= 2) return;
     fellBack = true;
     clearTimeout(fallbackT); clearInterval(stallT);
+    NP.vidFallbackT = 0; NP.vidStallT = 0;
     NP.video = false;
     v.remove();
     try { window.EJS_emulator?.setVolume?.(1); } catch { /* */ }
@@ -622,18 +692,23 @@ function npShowHostVideo(stream) {
   // hiccup). Keep watching so the guest never stays stuck on a frozen frame
   // while its inputs still reach the host.
   let stalled = 0;
+  let lastTime = -1;
   stallT = setInterval(() => {
     if (!NP.video || fellBack) return;
-    if (v.readyState >= 2 && !v.paused) { stalled = 0; return; }
-    if (++stalled >= 4) showLocalFallback();
+    const t = v.currentTime || 0;
+    if (v.readyState >= 2 && !v.paused && t !== lastTime) { lastTime = t; stalled = 0; return; }
+    lastTime = t;
+    if (++stalled >= 4) showLocalFallback("stall");
   }, 1000);
+  NP.vidStallT = stallT;
   const autoUnmute = prefs().npAutoUnmute !== false;
   v.play?.().then(() => { if (autoUnmute) v.muted = false; toast(autoUnmute ? "You are Player 2 — playing on Player 1's screen" : "Player 2 — tap the screen to unmute"); })
     .catch(() => { v.muted = true; v.play?.().catch(() => {}); toast("Tap the screen to unmute"); });
   try { window.EJS_emulator?.setVolume?.(0); } catch { /* */ }
   // Do not hide the local canvas until the remote video has actually begun
   // presenting frames. A connected WebRTC track can still be black/stalled.
-  fallbackT = setTimeout(showLocalFallback, 4000);
+  fallbackT = setTimeout(() => showLocalFallback("startup"), 4000);
+  NP.vidFallbackT = fallbackT;
 }
 // ---- voice chat (mic track on the same RTCPeerConnection) ----------------
 function npRemoteAudioEl() {
@@ -832,26 +907,39 @@ function npUpdatePtt() {
   }
 }
 function npStartPc(isHost) {
+  if (isHost) npCloseExtras();
+  NP.gen++;
+  NP.pendingIce = [];
+  NP.rxSeq = {};
+  NP.txSeq = 0;
+  NP.rxId = null; NP.rxLen = 0; NP.rxGot = 0; NP.rxChunks = [];
   NP.iceCand = {};
-  NP.pc = new RTCPeerConnection({ iceServers: iceServers() });
-  NP.pc.onicecandidate = (e) => {
+  const prev = NP.pc;
+  const pc = NP.pc = new RTCPeerConnection({ iceServers: iceServers() });
+  pc.onicecandidate = (e) => {
+    if (NP.pc !== pc) return;
     if (!e.candidate) { npLog("ice gathering complete"); return; }
     const c = e.candidate;
     NP.iceCand[c.type || "?"] = (NP.iceCand[c.type || "?"] || 0) + 1;
     npLog(`ice cand ${c.type || "?"} ${c.protocol || ""} ${c.address || ""}`);
     npSendSig({ ice: c.toJSON?.() || c });
   };
-  NP.pc.onicecandidateerror = (e) => npLog(`ice candidate error ${e.errorCode || "?"} ${e.url || ""}`);
-  NP.pc.oniceconnectionstatechange = () => {
-    npLog(`ice ${NP.pc.iceConnectionState}`);
-    if (NP.pc.iceConnectionState === "failed") toast("Netplay link failed — try again");
-    if (NP.pc.iceConnectionState === "disconnected") toast("Netplay connection interrupted — reconnecting");
+  pc.onicecandidateerror = (e) => { if (NP.pc === pc) npLog(`ice candidate error ${e.errorCode || "?"} ${e.url || ""}`); };
+  pc.oniceconnectionstatechange = () => {
+    if (NP.pc !== pc) return;
+    npLog(`ice ${pc.iceConnectionState}`);
+    if (pc.iceConnectionState === "failed") toast("Netplay link failed — try again");
+    if (pc.iceConnectionState === "disconnected") toast("Netplay connection interrupted — reconnecting");
   };
-  NP.pc.onconnectionstatechange = () => {
-    npLog(`pc ${NP.pc.connectionState}`);
+  pc.onconnectionstatechange = () => {
+    if (NP.pc !== pc) return;
+    npLog(`pc ${pc.connectionState}`);
     npIndicator();
-    if (NP.pc.connectionState === "connected" && NP.role === "host" && !NP.video && npStateSyncAllowed()) setTimeout(() => npSendState(), 300);
-    if (NP.pc.connectionState === "failed") npLog("peer connection failed; check both devices are on the Tailnet");
+    if (pc.connectionState === "connected" && NP.role === "host" && !NP.video && npStateSyncAllowed()) setTimeout(() => npSendState(), 300);
+    if (pc.connectionState === "failed") {
+      npLog("peer connection failed; check both devices are on the Tailnet");
+      if (NP.alive) npScheduleReconnect();
+    }
   };
   NP.pc.ontrack = (e) => {
     npLog(`track ${e.track.kind}`);
@@ -867,32 +955,78 @@ function npStartPc(isHost) {
     }
   };
   const sendSdpSoon = () => {
-    if (NP.pc.iceGatheringState === "complete") npSendLocalSdp();
+    if (NP.pc !== pc) return;
+    if (pc.iceGatheringState === "complete") npSendLocalSdp();
     else {
-      const t = setTimeout(npSendLocalSdp, 1200);
-      NP.pc.addEventListener("icegatheringstatechange", () => {
-        if (NP.pc.iceGatheringState === "complete") { clearTimeout(t); npSendLocalSdp(); }
+      const t = setTimeout(() => { if (NP.pc === pc) npSendLocalSdp(); }, 1200);
+      pc.addEventListener("icegatheringstatechange", () => {
+        if (NP.pc === pc && pc.iceGatheringState === "complete") { clearTimeout(t); npSendLocalSdp(); }
       });
     }
   };
   if (isHost) {
     npStartHostStream();     // canvas + tapped game audio, added before the offer
-    const dc = NP.pc.createDataChannel("np", { ordered: true });
+    const dc = pc.createDataChannel("np", { ordered: true });
     npBindDc(dc);
-    const dci = NP.pc.createDataChannel("npi", { ordered: false, maxRetransmits: 0 });
+    const dci = pc.createDataChannel("npi", { ordered: false, maxRetransmits: 0 });
     npBindInputDc(dci);
-    NP.pc.createOffer().then((o) => NP.pc.setLocalDescription(o)).then(sendSdpSoon)
+    pc.createOffer().then((o) => { if (NP.pc !== pc) return null; return pc.setLocalDescription(o); }).then(() => { if (NP.pc === pc) sendSdpSoon(); })
       .catch((e) => npLog(`offer failed: ${e?.message || e}`));
   } else {
-    NP.pc.ondatachannel = (e) => { if (e.channel.label === "npi") npBindInputDc(e.channel); else npBindDc(e.channel); };
+    pc.ondatachannel = (e) => { if (NP.pc !== pc) return; if (e.channel.label === "npi") npBindInputDc(e.channel); else npBindDc(e.channel); };
   }
+  if (prev && prev !== pc) { try { prev.close(); } catch { /* */ } }
+}
+function npCloseExtras() {
+  if (!NP.extras) return;
+  for (const rec of NP.extras.values()) { try { rec.pc?.close(); } catch { /* */ } }
+  NP.extras.clear();
+}
+function npOpenExtra(cid, slot) {
+  if (!cid || NP.extras.has(cid) || cid === NP.primaryGuest) return;
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  const rec = { pc, dc: null, dci: null, pendingIce: [], slot, cid };
+  NP.extras.set(cid, rec);
+  pc.onicecandidate = (e) => {
+    if (e.candidate) npSendSig({ ice: e.candidate.toJSON?.() || e.candidate }, cid);
+  };
+  if (NP.hostStream) for (const t of NP.hostStream.getTracks()) { try { pc.addTrack(t, NP.hostStream); } catch { /* */ } }
+  const dc = pc.createDataChannel("np", { ordered: true });
+  const dci = pc.createDataChannel("npi", { ordered: false, maxRetransmits: 0 });
+  rec.dc = dc; rec.dci = dci;
+  dc.onopen = () => { npLog(`extra dc open slot=${slot}`); toast(`Player ${slot + 1} linked`); npIndicator(); };
+  dci.onmessage = (e) => {
+    if (typeof e.data !== "string") return;
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t !== "i") return;
+    npCore(m.p, m.i, m.v);
+  };
+  dc.onmessage = (e) => {
+    if (typeof e.data !== "string") return;
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === "i") npCore(m.p, m.i, m.v);
+  };
+  pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => {
+    const d = pc.localDescription;
+    if (d) npSendSig({ sdp: { type: d.type, sdp: d.sdp } }, cid);
+  }).catch((e) => npLog(`extra offer failed: ${e?.message || e}`));
 }
 async function npHandleSig(m) {
-  if (!m || m.from === CID || !NP.pc || !m.payload) return;
+  if (!m || m.from === CID || !m.payload) return;
+  let pc = NP.pc;
+  let bag = NP.pendingIce;
+  if (NP.role === "host" && m.from && m.from !== NP.primaryGuest) {
+    const extra = NP.extras.get(m.from);
+    if (!extra) return;
+    pc = extra.pc;
+    bag = extra.pendingIce;
+  }
+  if (!pc) return;
   const pl = m.payload;
+  if (pl.hello) return;
   if (pl.sdp) {
     const desc = pl.sdp;
-    const state = NP.pc.signalingState;
+    const state = pc.signalingState;
     if (desc.type === "offer" && NP.role !== "guest") {
       npLog(`ignored offer for ${NP.role || "unknown"}`);
       return;
@@ -905,56 +1039,71 @@ async function npHandleSig(m) {
       npLog(`ignored stale offer state=${state}`);
       return;
     }
-    npLog(`apply ${desc.type} state=${state}`);
-    await NP.pc.setRemoteDescription(desc);
+    npLog(`apply ${desc.type} state=${state} from=${m.from || "-"}`);
+    await pc.setRemoteDescription(desc);
     if (desc.type === "offer") {
-      const ans = await NP.pc.createAnswer();
-      await NP.pc.setLocalDescription(ans);
-      npSendLocalSdp();
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      const d = pc.localDescription;
+      if (d) npSendSig({ sdp: { type: d.type, sdp: d.sdp } });
       npLog("answer sent");
     }
   }
   if (pl.ice) {
-    if (!NP.pc.remoteDescription) {
-      NP.pendingIce.push(pl.ice);
+    if (!pc.remoteDescription) {
+      bag.push(pl.ice);
       return;
     }
-    try { await NP.pc.addIceCandidate(pl.ice); }
+    try { await pc.addIceCandidate(pl.ice); }
     catch (e) { npLog(`ice candidate rejected: ${e?.message || e}`); }
   }
-  if (NP.pc.remoteDescription && NP.pendingIce.length) {
-    const pending = NP.pendingIce.splice(0);
+  if (pc.remoteDescription && bag.length) {
+    const pending = bag.splice(0);
     for (const ice of pending) {
-      try { await NP.pc.addIceCandidate(ice); }
+      try { await pc.addIceCandidate(ice); }
       catch (e) { npLog(`queued ice rejected: ${e?.message || e}`); }
     }
   }
 }
 function npPoll() {
-  if (!NP.alive || !NP.room) return;
-  fetch(`${API}/np/sig?room=${encodeURIComponent(NP.room)}&after=${NP.after}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" })
+  const gen = NP.pollGen;
+  const room = NP.room;
+  if (!NP.alive || !room) return;
+  fetch(`${API}/np/sig?room=${encodeURIComponent(room)}&after=${NP.after}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" })
     .then((r) => {
       if (!r.ok) { const e = new Error(`signalling HTTP ${r.status}`); e.status = r.status; throw e; }
       return r.json();
     }).then(async (d) => {
+      if (gen !== NP.pollGen || !NP.alive || NP.room !== room) return;
       if (!d || d.error) return;
       NP.pollFails = 0;
-      NP.after = d.after || NP.after;
-      for (const m of (d.msgs || [])) {
+      // 0 is a real cursor. `d.after || NP.after` kept a stale cursor forever
+      // after the host reclaimed the room and the sequence restarted.
+      if (Number.isFinite(d.after)) NP.after = d.after;
+      if (d.guest) NP.primaryGuest = d.guest;
+      if (NP.role === "host") for (const g of d.guests || []) if (g && g.slot > 1) npOpenExtra(g.cid, g.slot);
+      const msgs = d.msgs || [];
+      // Replaying history (after was reset, or two polls overlapped) must
+      // apply only the newest offer plus what follows it. An older offer
+      // left the peer stuck in have-local-offer / have-remote-offer.
+      let lastOffer = -1;
+      for (let i = 0; i < msgs.length; i++) if (msgs[i]?.payload?.sdp?.type === "offer") lastOffer = i;
+      const apply = (NP.role === "guest" && lastOffer >= 0) ? msgs.slice(lastOffer) : msgs;
+      for (const m of apply) {
         try { await npHandleSig(m); }
         catch (e) { npLog(`signalling message ignored: ${e?.message || e}`); }
       }
     }).catch((e) => {
-      if (!NP.alive) return;
+      if (gen !== NP.pollGen || !NP.alive) return;
       NP.pollFails++;
       npLog(`signalling poll failed (${NP.pollFails}): ${e.message || e}`);
-      if (e.status === 404) {
+      if (e.status === 404 && NP.pollFails >= 6) {
         toast("This netplay room expired — create a new room");
         npStop();
       } else if (NP.pollFails === 5) {
         toast("Netplay server is not responding — still trying to reconnect");
       }
-    }).finally(() => { if (NP.alive) NP.pollT = setTimeout(npPoll, 500); });
+    }).finally(() => { if (NP.alive && gen === NP.pollGen && NP.room === room) NP.pollT = setTimeout(npPoll, 500); });
 }
 async function npHost({ sys, file, name, reuse }) {
   const response = await fetch(`${API}/np/room`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
@@ -962,6 +1111,7 @@ async function npHost({ sys, file, name, reuse }) {
   let d = null;
   try { d = await response.json(); } catch { /* handled below */ }
   if (!response.ok || !d?.id) throw new Error(d?.error || `Room server returned HTTP ${response.status}`);
+  NP.pollGen++;
   NP.room = d.id; NP.role = "host"; NP.myP = 0; NP.after = 0; NP.alive = true;
   window.__npRoom = d.id;
   // Remember we are the host so a reload/background re-hosts instead of
@@ -981,23 +1131,25 @@ let _npReconnect = 0;
 // returning guest can answer. Prevents a reloaded host from becoming Player 2.
 function npScheduleReconnect() {
   if (!NP.alive || !NP.room) return;
+  clearTimeout(NP.reconnectT);
   if (NP.role === "guest") {
     if (_npReconnect >= 4) { toast("Netplay lost — tap Netplay to rejoin"); return; }
     _npReconnect++;
     const room = NP.room;
+    const attempt = _npReconnect;
     NP.reconnectT = setTimeout(async () => {
       NP.reconnectT = 0;
-      if (!NP.alive || NP.role !== "guest") return;
-      if (NP.dc && NP.dc.readyState === "open") { _npReconnect = 0; return; }
-      npLog(`guest reconnect ${_npReconnect}`);
+      if (!NP.alive || NP.role !== "guest" || NP.room !== room) return;
+      if (NP.dc && NP.dc.readyState === "open" && NP.pc?.connectionState === "connected") { _npReconnect = 0; return; }
+      npLog(`guest reconnect ${attempt}`);
       try { await npJoin(room); _npReconnect = 0; toast("Reconnected to P1"); }
-      catch { npScheduleReconnect(); }
-    }, 1500 * _npReconnect);
+      catch { if (NP.alive && NP.room === room) npScheduleReconnect(); }
+    }, 1500 * attempt);
   } else if (NP.role === "host") {
-    setTimeout(() => {
+    NP.reconnectT = setTimeout(() => {
+      NP.reconnectT = 0;
       if (!NP.alive || NP.role !== "host") return;
-      if (NP.dc && NP.dc.readyState === "open") return;
-      try { NP.pc?.close(); } catch { /* */ }
+      if (NP.dc && NP.dc.readyState === "open" && NP.pc?.connectionState === "connected") return;
       npLog("host re-offer");
       npStartPc(true);
       npIndicator();
@@ -1021,7 +1173,7 @@ function npWaitLinked(ms = 25000) {
 }
 async function npJoin(room) {
   if (!room) throw new Error("no room");
-  if (NP.room === room && NP.dc && NP.dc.readyState === "open") return;
+  if (NP.room === room && NP.dc && NP.dc.readyState === "open" && NP.pc?.connectionState === "connected") return;
   const check = await fetch(`${API}/np/sig?room=${encodeURIComponent(room)}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" });
   let info = null;
   try { info = await check.json(); } catch { /* handled below */ }
@@ -1032,15 +1184,22 @@ async function npJoin(room) {
     throw new Error("This device is already Player 1 for that room");
   }
   npStop();
+  const attempt = NP.pollGen;
   npForgetHost();   // we are the guest now — don't re-host on next load
   NP.room = room; NP.role = "guest"; NP.myP = 1; NP.after = 0; NP.alive = true;
+  window.__npRoom = room;
+  try { await npSendSig({ hello: true }); } catch { /* slot defaults to player 2 */ }
+  try {
+    const seated = await fetch(`${API}/np/sig?room=${encodeURIComponent(room)}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" }).then((r) => r.json());
+    if (Number.isInteger(seated?.slot) && seated.slot > 0) NP.myP = seated.slot;
+  } catch { /* keep player 2 */ }
   window.__npRoom = room;
   rememberSession({ room, np: true, role: "guest" });
   npLog(`join room ${room} signals=${info.after || 0}`);
   npStartPc(false);
   npPoll();
   npIndicator();
-  toast("Connecting as Player 2…");
+  toast(`Connecting as Player ${NP.myP + 1}…`);
   try {
     await npWaitLinked();
     npLog("linked");
@@ -1051,13 +1210,21 @@ async function npJoin(room) {
     }
   } catch (e) {
     npLog(`join link failed: ${e?.message || e}`);
-    npStop();
+    // A newer join/host may already own the session. Stopping unconditionally
+    // killed the link that just succeeded (double-tap Join, overlapping retry).
+    if (NP.pollGen === attempt) npStop();
     throw e;
   }
 }
 function npResumeAfterBackground() {
-  if (!window.__emuUp || !NP.room) return;
-  if (NP.dc?.readyState === "open") {
+  if (!window.__emuUp || !NP.room || !NP.alive) return;
+  const pc = NP.pc?.connectionState;
+  const ice = NP.pc?.iceConnectionState;
+  const dcOpen = NP.dc?.readyState === "open";
+  // A frozen WebView often reports the datachannel still "open" after ICE
+  // has already failed. Trust the peer connection, not readyState alone.
+  const linkUp = dcOpen && (pc === "connected" || ice === "connected" || ice === "completed");
+  if (linkUp) {
     if (NP.role === "host" && !NP.video && npStateSyncAllowed()) npSendState();
     return;
   }
@@ -1072,8 +1239,15 @@ window.__sswBackgroundNetplay = () => {
   rememberSession({ room: NP.room || window.__npRoom, np: !!NP.room, role: NP.role || null });
 };
 function npStop() {
+  npCloseExtras();
+  NP.primaryGuest = null;
+  NP.gen++;
+  NP.pollGen++;
   NP.alive = false; clearTimeout(NP.pollT); clearTimeout(NP.reconnectT); NP.pollT = 0; NP.reconnectT = 0;
   clearInterval(NP.syncT); NP.syncT = 0;
+  clearInterval(NP.inputKeepT); NP.inputKeepT = 0;
+  clearTimeout(NP.vidFallbackT); NP.vidFallbackT = 0;
+  clearInterval(NP.vidStallT); NP.vidStallT = 0;
   try { NP.dc && NP.dc.close(); } catch { /* */ }
   try { NP.dci && NP.dci.close(); } catch { /* */ }
   try { NP.pc && NP.pc.close(); } catch { /* */ }
@@ -1088,7 +1262,7 @@ function npStop() {
   document.getElementById("np-ptt")?.remove();
   const cv = document.querySelector("#game canvas");
   if (cv) cv.style.visibility = "";
-  NP.dc = NP.pc = NP.room = NP.role = null; NP.dci = null; NP.peerRole = null; NP.myP = 0; NP.pendingIce = []; NP.rxId = null; NP.rxLen = 0; NP.rxGot = 0; NP.rxChunks = []; NP.txBusy = false; NP.syncPromise = null; NP.lastSyncError = ""; NP.pollFails = 0; NP.txSeq = 0; NP.rxSeq = {};
+  NP.dc = NP.pc = NP.room = NP.role = null; NP.dci = null; NP.peerRole = null; NP.myP = 0; NP.pendingIce = []; NP.rxId = null; NP.rxLen = 0; NP.rxGot = 0; NP.rxChunks = []; NP.txBusy = false; NP.syncPromise = null; NP.lastSyncError = ""; NP.pollFails = 0; NP.txSeq = 0; NP.rxSeq = {}; NP.lastInputs = null;
   window.__inNetplay = false; window.__npRoom = null;
   npIndicator();
 }
@@ -1135,40 +1309,65 @@ function npRecoveryPrompt(sys, file, name, room) {
   uiRoot().append(o);
 }
 // ---- watch-party over WebRTC (additive; the JPEG stream stays as fallback) ----
-const WNP = { room: null, pc: null, stream: null, after: 0, pollT: 0, alive: false, pendingIce: [] };
-function wnpSendSig(payload) {
+const WNP = { room: null, pc: null, stream: null, after: 0, pollT: 0, alive: false, pendingIce: [], viewers: new Map(), hosting: false };
+function wnpSendSig(payload, to) {
   if (!WNP.room) return;
   fetch(`${API}/np/sig`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ room: WNP.room, from: CID, payload }) }).catch(() => {});
+    body: JSON.stringify({ room: WNP.room, from: CID, to: to || undefined, payload }) }).catch(() => {});
+}
+function wnpViewerPc(cid) {
+  if (!cid || WNP.viewers.has(cid)) return WNP.viewers.get(cid);
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  const rec = { pc, pendingIce: [], cid };
+  WNP.viewers.set(cid, rec);
+  pc.onicecandidate = (e) => { if (e.candidate) wnpSendSig({ ice: e.candidate.toJSON?.() || e.candidate }, cid); };
+  if (WNP.stream) for (const t of WNP.stream.getTracks()) { try { pc.addTrack(t, WNP.stream); } catch { /* */ } }
+  pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => {
+    const d = pc.localDescription;
+    if (d) wnpSendSig({ sdp: { type: d.type, sdp: d.sdp } }, cid);
+  }).catch(() => {});
+  setTimeout(() => { if (pc.connectionState !== "connected") startWatchJpegFallback(); }, 8000);
+  return rec;
 }
 async function wnpHandleSig(m) {
-  if (!m || m.from === CID || !WNP.pc || !m.payload) return;
+  if (!m || m.from === CID || !m.payload) return;
   const pl = m.payload;
+  if (pl.hello && WNP.hosting) { wnpViewerPc(m.from); return; }
+  const rec = WNP.hosting ? WNP.viewers.get(m.from) : null;
+  const pc = rec ? rec.pc : WNP.pc;
+  const bag = rec ? rec.pendingIce : WNP.pendingIce;
+  if (!pc) return;
   if (pl.sdp) {
-    if (WNP.pc.signalingState === "stable" && pl.sdp.type === "answer") return;
-    await WNP.pc.setRemoteDescription(pl.sdp);
+    if (pc.signalingState === "stable" && pl.sdp.type === "answer") return;
+    await pc.setRemoteDescription(pl.sdp);
     if (pl.sdp.type === "offer") {
-      await WNP.pc.setLocalDescription(await WNP.pc.createAnswer());
-      const d = WNP.pc.localDescription; if (d) wnpSendSig({ sdp: { type: d.type, sdp: d.sdp } });
+      await pc.setLocalDescription(await pc.createAnswer());
+      const d = pc.localDescription; if (d) wnpSendSig({ sdp: { type: d.type, sdp: d.sdp } });
     }
   }
   if (pl.ice) {
-    if (!WNP.pc.remoteDescription) WNP.pendingIce.push(pl.ice);
-    else await WNP.pc.addIceCandidate(pl.ice);
+    if (!pc.remoteDescription) bag.push(pl.ice);
+    else await pc.addIceCandidate(pl.ice);
   }
-  if (WNP.pc.remoteDescription && WNP.pendingIce.length) {
-    for (const ice of WNP.pendingIce.splice(0)) await WNP.pc.addIceCandidate(ice);
+  if (pc.remoteDescription && bag.length) {
+    for (const ice of bag.splice(0)) { try { await pc.addIceCandidate(ice); } catch { /* */ } }
   }
 }
 function wnpPoll() {
   if (!WNP.alive || !WNP.room) return;
-  fetch(`${API}/np/sig?room=${encodeURIComponent(WNP.room)}&after=${WNP.after}`, { cache: "no-store" })
-    .then((r) => r.json()).then(async (d) => { if (!d || d.error) return; WNP.after = d.after || WNP.after; for (const m of (d.msgs || [])) await wnpHandleSig(m); })
+  fetch(`${API}/np/sig?room=${encodeURIComponent(WNP.room)}&after=${WNP.after}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" })
+    .then((r) => r.json()).then(async (d) => {
+      if (!d || d.error) return;
+      if (Number.isFinite(d.after)) WNP.after = d.after;
+      for (const m of (d.msgs || [])) { try { await wnpHandleSig(m); } catch { /* one bad SDP must not drop the ICE that follows */ } }
+    })
     .catch(() => {}).finally(() => { if (WNP.alive) WNP.pollT = setTimeout(wnpPoll, 300); });
 }
 function wnpStop() {
-  WNP.alive = false; clearTimeout(WNP.pollT);
+  WNP.alive = false; WNP.hosting = false; clearTimeout(WNP.pollT);
   try { WNP.pc?.close(); } catch { /* */ }
+  for (const rec of WNP.viewers.values()) { try { rec.pc?.close(); } catch { /* */ } }
+  WNP.viewers.clear();
   try { WNP.stream?.getTracks().forEach((t) => t.stop()); } catch { /* */ }
   WNP.pc = null; WNP.stream = null; WNP.room = null; WNP.pendingIce = [];
   document.getElementById("wnp-video")?.remove();
@@ -1192,23 +1391,7 @@ function startWatchJpegFallback() {
 async function wnpStartHost() {
   const d = await fetch(`${API}/np/room`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
     body: JSON.stringify({ sys: window.__playSys, file: window.__playFile, name: document.title, cid: CID, watch: true }) }).then((r) => r.json());
-  WNP.room = d.id; WNP.after = 0; WNP.alive = true;
-  WNP.pc = new RTCPeerConnection({ iceServers: iceServers() });
-  WNP.pc.onicecandidate = (e) => { if (e.candidate) wnpSendSig({ ice: e.candidate }); };
-  // The auto-watch path (any host is watchable by default) skips the JPEG
-  // loop to spare the host's GPU when WebRTC is doing the job. But that
-  // decision was made once, locally, from whether *this* device's capture
-  // succeeded — it says nothing about whether a given watcher can actually
-  // complete the WebRTC connection (mobile NAT/ICE is the common failure).
-  // Once someone has actually answered (remoteDescription set), give the
-  // connection a few seconds, then fall back to JPEG if it never connects —
-  // otherwise that watcher sees a blank player with no recovery.
-  let answered = false;
-  WNP.pc.addEventListener("signalingstatechange", () => {
-    if (answered || !WNP.pc.remoteDescription) return;
-    answered = true;
-    setTimeout(() => { if (WNP.pc && WNP.pc.connectionState !== "connected") startWatchJpegFallback(); }, 6000);
-  });
+  WNP.room = d.id; WNP.after = 0; WNP.alive = true; WNP.hosting = true;
   let stream = null;
   try {
     const canvas = document.querySelector("#game canvas");
@@ -1216,17 +1399,18 @@ async function wnpStartHost() {
   } catch { /* */ }
   if (!stream || !stream.getTracks().length) { wnpStop(); return null; }
   WNP.stream = stream;
-  for (const t of stream.getTracks()) WNP.pc.addTrack(t, stream);
-  await WNP.pc.setLocalDescription(await WNP.pc.createOffer());
-  const ld = WNP.pc.localDescription; if (ld) wnpSendSig({ sdp: { type: ld.type, sdp: ld.sdp } });
+  // Each viewer gets their own peer connection when they say hello. One shared
+  // connection used to accept the first answer and leave everyone else on a
+  // blank picture.
   wnpPoll();
   return WNP.room;
 }
 function wnpStartWatch(room, onStream) {
-  WNP.room = room; WNP.after = 0; WNP.alive = true;
+  WNP.room = room; WNP.after = 0; WNP.alive = true; WNP.hosting = false;
   WNP.pc = new RTCPeerConnection({ iceServers: iceServers() });
   WNP.pc.onicecandidate = (e) => { if (e.candidate) wnpSendSig({ ice: e.candidate }); };
   WNP.pc.ontrack = (e) => onStream((e.streams && e.streams[0]) || new MediaStream([e.track]));
+  wnpSendSig({ hello: true });
   wnpPoll();
 }
 async function autoJoinNetplay(wantRoom) {
@@ -1237,7 +1421,7 @@ async function autoJoinNetplay(wantRoom) {
     try {
       await npJoin(wantRoom);
       NP.joining = false;
-      toast("Connected as Player 2");
+      toast(`Connected as Player ${NP.myP + 1}`);
       return;
     } catch (e) {
       lastError = e;
@@ -1440,7 +1624,8 @@ async function npSendState(manual = false) {
   const fail = (reason) => { NP.lastSyncError = reason; npLog(`sync skip: ${reason}`); return false; };
   if (NP.role !== "host") return fail("only Player 1 can sync");
   if (!gm?.getState) return fail("emulator state export is unavailable");
-  if (!NP.dc || NP.dc.readyState !== "open") return fail("data channel is not open");
+  const targets = [NP.dc, ...[...(NP.extras?.values() || [])].map((r) => r.dc)].filter((dc) => dc && dc.readyState === "open");
+  if (!targets.length) return fail("data channel is not open");
   if (NP.txBusy) {
     if (!manual || !NP.syncPromise) return fail("previous state is still sending");
     npLog("manual sync waiting for automatic sync");
@@ -1456,13 +1641,15 @@ async function npSendState(manual = false) {
     if (!buf.length) return fail("emulator returned an empty state");
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
     const CH = 16384;
-    NP.dc.send(JSON.stringify({ t: "sc", id, n: buf.length }));
+    for (const dc of targets) { try { dc.send(JSON.stringify({ t: "sc", id, n: buf.length })); } catch { /* */ } }
     for (let o = 0; o < buf.length; o += CH) {
-      while (NP.dc.bufferedAmount > 256 * 1024) {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        if (!NP.dc || NP.dc.readyState !== "open") throw new Error("data channel closed during sync");
+      const slice = buf.subarray(o, Math.min(o + CH, buf.length));
+      for (const dc of targets) {
+        while (dc.readyState === "open" && dc.bufferedAmount > 256 * 1024) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        if (dc.readyState === "open") dc.send(slice);
       }
-      NP.dc.send(buf.subarray(o, Math.min(o + CH, buf.length)));
     }
     NP.sent++; NP.lastSyncError = "";
     npLog(`state sent ${buf.length}B id=${id}`);
@@ -1480,11 +1667,9 @@ function maybeResumeSession() {
   if (Date.now() - (s.t || 0) > 15 * 60 * 1000) return false;
   const h = (location.hash || "").replace(/^#\/?/, "");
   if (h && h !== "play") return false;
-  if (s.role === "guest" && s.room) {
-    LS.set("joinNp", { sys: s.sys, file: s.file, room: s.room, t: Date.now() });
-  } else {
-    LS.set("joinNp", null);
-  }
+  // Do not write joinNp from a guest lastSession. That seated a solo reopen
+  // as Player 2 of a room the host had already left.
+  LS.set("joinNp", null);
   location.replace("#/play/" + encodeURIComponent(s.sys) + "/" + String(s.file).split("/").map(encodeURIComponent).join("/"));
   return true;
 }
@@ -1495,11 +1680,50 @@ const CID = (() => {
     return c;
   } catch { return "anon"; }
 })();
+// The arcade server sits behind a localhost reverse proxy. Without a per
+// browser id, rate limits collapse every player into 127.0.0.1 and one busy
+// tab (JPEG watch) rejects everyone else's room create and invites.
+(() => {
+  const orig = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      const same = url.startsWith("/") || url.startsWith(location.origin);
+      if (same && CID && CID !== "anon") {
+        const headers = new Headers((init && init.headers) || (typeof input !== "string" && input && input.headers) || undefined);
+        if (!headers.has("x-ssw-client")) headers.set("x-ssw-client", CID);
+        if (typeof input === "string") return orig(input, { ...(init || {}), headers });
+        return orig(new Request(input, { ...(init || {}), headers }));
+      }
+    } catch { /* fall through */ }
+    return orig(input, init);
+  };
+})();
 // In the Android app, hand our presence id to the native side so it can watch
 // for netplay invites natively while the WebView is backgrounded/throttled.
+function notifySecret() {
+  try {
+    let k = localStorage.getItem("ssw:notifyKey");
+    if (!k || !/^[a-f0-9]{32}$/.test(k)) {
+      const b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      k = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("ssw:notifyKey", k);
+    }
+    return k;
+  } catch { return ""; }
+}
+function notifyHdr() {
+  const k = notifySecret();
+  return k ? { "x-ssw-notify": k } : {};
+}
 function notifyApp() {
   if (!window.SSNotify) return;
-  try { window.SSNotify.postMessage(JSON.stringify({ cid: CID, origin: location.origin, on: prefs().netplay !== false })); } catch { /* */ }
+  try { window.SSNotify.postMessage(JSON.stringify({
+    cid: CID, origin: location.origin, on: prefs().netplay !== false,
+    notifyKey: notifySecret(), partyId: (typeof PARTY !== "undefined" && PARTY.id) || null,
+    watcher: typeof PARTY !== "undefined" && !!PARTY.watcher, muted: typeof PARTY !== "undefined" && !!PARTY.muted,
+  })); } catch { /* */ }
 }
 addEventListener("ssw-prefs", notifyApp);
 addEventListener("ssw-auth", notifyApp);
@@ -2379,9 +2603,9 @@ async function routeStream(sys) {
   // gamepad slot), server-side-enforced, on by default. No relay/broadcast
   // code needed on our side; only shown once a game is actually running,
   // since joining an idle emulator's game list isn't useful.
-  const shareActions = np && data.url ? [
-    { label: "👁 Watch", href: data.url + "#shared", blank: true },
-    { label: "🎮 Join as Player 2", href: data.url + "#player2", blank: true },
+  const shareActions = np ? [
+    { label: "👁 Watch", onClick: (e) => { e.preventDefault(); openStreamTicket(sys, "#shared"); } },
+    { label: "🎮 Join as Player 2", onClick: (e) => { e.preventDefault(); openStreamTicket(sys, "#player2"); } },
   ] : [];
   frag.append(hero({
     kicker: "Streamed", title: cfg.name,
@@ -2403,6 +2627,19 @@ async function routeStream(sys) {
 // the tab synchronously on the click (blank), then point it at the stream
 // once the launch call actually succeeds. If launch fails, close it again
 // rather than leaving a blank tab behind.
+function openStreamTicket(sys, hash) {
+  const win = window.open("", "_blank");
+  fetch(`${API}/stream/ticket`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
+    body: JSON.stringify({ sys }) })
+    .then((r) => r.json())
+    .then((d) => {
+      if (!d?.url) throw new Error(d?.error || "no stream");
+      const url = d.url + (hash || "");
+      if (win) win.location.href = url;
+      else location.href = url;
+    })
+    .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't open the stream — ${e?.message || "server unavailable"}`); });
+}
 function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   if (nowPlaying && !confirm(`${nowPlaying.who} is currently playing ${nowPlaying.name}. Launch ${gameName} and take over?`)) return;
   const win = window.open("", "_blank");
@@ -2793,13 +3030,25 @@ function partyToggleMute() { voiceSetMuted(!PARTY.muted); }
 // its floating bubble. No-op in a plain browser.
 function partyNotifyApp(active, muted) {
   try {
+    // The background call engine has no Flutter bridge. It reports mute and
+    // leave straight to the foreground service that owns this page.
+    if (window.AndroidParty) {
+      if (!active) window.AndroidParty.leave();
+      else window.AndroidParty.muted(!!muted);
+      return;
+    }
     // Listeners don't transmit, so don't ask Android for a microphone-type
     // foreground service (which would be rejected when the mic isn't in use).
     const onCall = !!active && !PARTY.watcher;
     window.SSNotify?.postMessage(JSON.stringify({ party: onCall, muted: !!muted,
-      cid: CID, origin: location.origin }));
+      cid: CID, origin: location.origin, notifyKey: notifySecret(),
+      partyId: PARTY.id || null, watcher: !!PARTY.watcher }));
   } catch { /* */ }
 }
+window.__sswRejoinParty = (id, watcher) => {
+  if (!id || PARTY.id === id) return;
+  partyJoin(id).then(() => partyJoinCall(!!watcher)).catch(() => {});
+};
 window.__sswPartyAction = (action) => {
   if (action === "mute") { PARTY.muted = true; if (PARTY.micTrack) PARTY.micTrack.enabled = false; partyRenderUI(); }
   else if (action === "unmute") { PARTY.muted = false; if (PARTY.micTrack) PARTY.micTrack.enabled = true; partyRenderUI(); }
@@ -2810,18 +3059,61 @@ function partyStartPing() {
   PARTY.pingT = setInterval(() => {
     if (!PARTY.alive || !PARTY.id) return;
     fetch(`${API}/party/ping`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-      body: JSON.stringify({ id: PARTY.id, cid: CID, muted: PARTY.muted }) }).catch(() => {});
+      body: JSON.stringify({ id: PARTY.id, cid: CID, muted: PARTY.muted }) })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => {
+        if (!d || !PARTY.alive) return;
+        const mine = (d.members || []).some((m) => m.cid === CID);
+        if (!mine && PARTY.id) {
+          partyPost("/party", { id: PARTY.id, cid: CID, who: partyWho(), muted: PARTY.muted, watcher: PARTY.watcher })
+            .then(partyAdopt).catch(() => {});
+        }
+      }).catch(() => {});
   }, 10000);
+}
+async function partyResume() {
+  if (!PARTY.alive || !PARTY.id) return;
+  try {
+    const d = await partyPost("/party", { id: PARTY.id, cid: CID, who: partyWho(), muted: PARTY.muted, watcher: PARTY.watcher });
+    partyAdopt(d);
+  } catch (e) {
+    if (String(e?.message || "").includes("no party")) {
+      for (const [, pc] of PARTY.pcs) { try { pc.close(); } catch { /* */ } }
+      PARTY.pcs.clear();
+      PARTY.alive = false; clearTimeout(PARTY.pollT); clearInterval(PARTY.pingT);
+      PARTY.id = null; PARTY.members = []; PARTY.owner = null;
+      partyNotifyApp(false, false);
+      partyRenderUI();
+      return;
+    }
+  }
+  for (const [cid, pc] of [...PARTY.pcs]) {
+    if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected" || pc.iceConnectionState === "failed") {
+      try { pc.close(); } catch { /* */ }
+      PARTY.pcs.delete(cid);
+      document.getElementById("party-audio-" + cid)?.remove();
+    }
+  }
+  partyReconcile();
 }
 function partySendSig(to, payload) {
   if (!PARTY.id) return;
   fetch(`${API}/party/sig`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
     body: JSON.stringify({ id: PARTY.id, from: CID, to, payload }) }).catch(() => {});
 }
+function partyPeerDead(pc) {
+  return !pc || pc.connectionState === "failed" || pc.connectionState === "closed" || pc.iceConnectionState === "failed";
+}
 function partyPeerFor(cid) {
   let pc = PARTY.pcs.get(cid);
+  if (pc && partyPeerDead(pc)) {
+    try { pc.close(); } catch { /* */ }
+    PARTY.pcs.delete(cid);
+    pc = null;
+  }
   if (pc) return pc;
   pc = new RTCPeerConnection({ iceServers: iceServers() });
+  pc._pendingIce = [];
   pc.onicecandidate = (e) => { if (e.candidate) partySendSig(cid, { ice: e.candidate.toJSON?.() || e.candidate }); };
   pc.ontrack = (e) => {
     let a = document.getElementById("party-audio-" + cid);
@@ -2830,8 +3122,14 @@ function partyPeerFor(cid) {
     a.play?.().catch(() => {});
   };
   if (PARTY.micTrack && !PARTY.watcher) pc.addTrack(PARTY.micTrack, new MediaStream([PARTY.micTrack]));
+  else pc.addTransceiver("audio", { direction: "recvonly" });
   PARTY.pcs.set(cid, pc);
   return pc;
+}
+async function partyFlushIce(pc) {
+  if (!pc?.remoteDescription || !pc._pendingIce?.length) return;
+  const pending = pc._pendingIce.splice(0);
+  for (const ice of pending) { try { await pc.addIceCandidate(ice); } catch { /* */ } }
 }
 async function partyOffer(cid) {
   const pc = partyPeerFor(cid);
@@ -2845,21 +3143,39 @@ async function partyHandleSig(m) {
   const p = m.payload || {};
   if (p.sdp) {
     if (p.sdp.type === "offer") {
-      if (pc.signalingState !== "stable") { try { await pc.setLocalDescription(await pc.createAnswer()); } catch { /* */ } }
-      try { await pc.setRemoteDescription(p.sdp); } catch { return; }
+      // Both sides can offer at once. Rollback instead of answering with no
+      // remote description, which used to throw and consume the offer for good.
+      if (pc.signalingState === "have-local-offer") {
+        try { await pc.setLocalDescription({ type: "rollback" }); } catch { /* */ }
+      }
+      try { await pc.setRemoteDescription(p.sdp); }
+      catch {
+        try { pc.close(); } catch { /* */ }
+        PARTY.pcs.delete(m.from);
+        return;
+      }
+      await partyFlushIce(pc);
       const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
       partySendSig(m.from, { sdp: pc.localDescription });
     } else if (p.sdp.type === "answer" && pc.signalingState === "have-local-offer") {
       try { await pc.setRemoteDescription(p.sdp); } catch { /* */ }
+      await partyFlushIce(pc);
     }
     return;
   }
-  if (p.ice) { try { if (pc.remoteDescription) await pc.addIceCandidate(p.ice); } catch { /* */ } }
+  if (p.ice) {
+    if (!pc.remoteDescription) { (pc._pendingIce ||= []).push(p.ice); return; }
+    try { await pc.addIceCandidate(p.ice); } catch { /* */ }
+  }
 }
 function partyReconcile() {
   const ids = new Set(PARTY.members.map((m) => m.cid));
-  for (const [cid, pc] of PARTY.pcs) {
-    if (!ids.has(cid)) { try { pc.close(); } catch { /* */ } PARTY.pcs.delete(cid); document.getElementById("party-audio-" + cid)?.remove(); }
+  for (const [cid, pc] of [...PARTY.pcs]) {
+    if (!ids.has(cid) || partyPeerDead(pc)) {
+      try { pc.close(); } catch { /* */ }
+      PARTY.pcs.delete(cid);
+      document.getElementById("party-audio-" + cid)?.remove();
+    }
   }
   if (!PARTY.local && !PARTY.watcher) return;   // not on the call yet
   for (const m of PARTY.members) {
@@ -2873,7 +3189,7 @@ async function partyPollLoop() {
     const d = await fetch(`${API}/party/sig?id=${encodeURIComponent(PARTY.id)}&cid=${encodeURIComponent(CID)}&after=${PARTY.after}`,
       { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
     if (d) {
-      PARTY.after = d.after || PARTY.after;
+      if (Number.isFinite(d.after)) PARTY.after = d.after;
       PARTY.members = d.members || [];
       PARTY.owner = d.owner || PARTY.owner; PARTY.name = d.name || PARTY.name;
       for (const m of (d.msgs || [])) await partyHandleSig(m);
@@ -3894,7 +4210,8 @@ async function routePlayGame(sys, romParam, resume = false) {
     // ?ejs-webgl=enabled.
     (!IN_APP && requestedWebgl !== "enabled") ? { webgl2Enabled: "disabled" } : {},
     vf === "crt" ? { shader: "crt-aperture.glslp" }
-      : vf === "smooth" ? { shader: "bicubic.glslp" } : {});
+      : vf === "smooth" ? { shader: "bicubic.glslp" } : {},
+    gfxCoreOptions(sys));
   window.EJS_color = "#1fe6ff";
   window.EJS_gameID = gameIdNum(sys, file || romName);
   // Our own WebRTC netplay — EmulatorJS 4.2.3 lockstep is broken ("control syncing").
@@ -4039,6 +4356,7 @@ async function routePlayGame(sys, romParam, resume = false) {
       // otherwise friends see "Play too" while the host is still waiting for P2.
       netplay: !!window.__npRoom || !!window.__inNetplay,
       room: window.__npRoom || null,
+      notifyKey: notifySecret(),
     }),
   }).then((r) => r.json()).then(handlePingReply).catch(() => {});
   window.__playPing = ping;
@@ -4103,6 +4421,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     ctrlBtn.onclick = () => controlsPanel(core, sys);
     raBtn.hidden = false;
     raBtn.onclick = () => { moreMenu.hidden = true; raPanel(); };
+    raPrepare(sys, file);
     gfxBtn.hidden = false;
     gfxBtn.onclick = () => { moreMenu.hidden = true; gfxPanel(sys); };
     chatBtn.hidden = false;
@@ -4336,14 +4655,17 @@ function handlePingReply(d) {
   if (!d || !Array.isArray(d.invites)) return;
   for (const inv of d.invites) {
     if (!inv || !inv.id || _seenInv.has(inv.id)) continue;
+    // An invite that arrives while one is already on screen used to be marked
+    // seen and then dropped, so the second "Join room" never appeared.
+    if (document.getElementById("invite-overlay")) return;
     _seenInv.add(inv.id);
     showInvite(inv);
     break;
   }
 }
 function ackInvite(id) {
-  fetch(`${API}/play/invite/ack`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ id }) }).catch(() => {});
+  fetch(`${API}/play/invite/ack`, { method: "POST", headers: { "content-type": "application/json", ...authHdr(), ...notifyHdr() },
+    body: JSON.stringify({ id, cid: CID, key: notifySecret() }) }).catch(() => {});
 }
 function showInvite(inv) {
   if (document.getElementById("invite-overlay")) return;
@@ -4405,7 +4727,7 @@ function presenceTick() {
   if (window.__emuUp) return;
   fetch(`${API}/play/ping`, {
     method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ cid: CID, who: AUTH.user?.display || prefs().netplayName || null, idle: true }),
+    body: JSON.stringify({ cid: CID, who: AUTH.user?.display || prefs().netplayName || null, idle: true, notifyKey: notifySecret() }),
   }).then((r) => r.json()).then(handlePingReply).catch(() => {});
 }
 let _inviteGameTick = 0;
@@ -4415,7 +4737,7 @@ function invitePoll() {
   // fetch+parse that can drop a frame. Slow it down during play; the native
   // wrapper does its own background polling.
   if (window.__emuUp && (_inviteGameTick++ % 4) !== 0) return;
-  fetch(`${API}/play/invites?cid=${encodeURIComponent(CID)}`, { headers: authHdr(), cache: "no-store" })
+  fetch(`${API}/play/invites?cid=${encodeURIComponent(CID)}`, { headers: { ...authHdr(), ...notifyHdr() }, cache: "no-store" })
     .then((r) => r.json()).then((d) => handlePingReply({ invites: d.invites || [] })).catch(() => {});
 }
 setInterval(presenceTick, 20000);
@@ -4432,6 +4754,7 @@ document.addEventListener("visibilitychange", () => {
   presenceTick();
   invitePoll();
   npResumeAfterBackground();
+  partyResume().catch(() => {});
 });
 window.addEventListener("pageshow", () => {
   if (window.__emuUp) {
@@ -5712,7 +6035,7 @@ function raSettingsForm() {
   return el("div", {},
     el("label", { className: "set-row" }, en,
       el("div", {}, el("div", { textContent: "RetroAchievements" }),
-        el("div", { className: "hint", textContent: "Show achievement popups while you play" }))),
+        el("div", { className: "hint", textContent: "List this game's achievements while you play" }))),
     el("label", { className: "set-row" }, user, el("div", {}, el("div", { textContent: "RA username" }))),
     el("label", { className: "set-row" }, key,
       el("div", {}, el("div", { textContent: "RA web API key" }),
@@ -5741,11 +6064,39 @@ async function raTest(btn, status) {
     btn.disabled = false;
   }
 }
+let raGame = null;
+async function raPrepare(sys, file) {
+  raGame = null;
+  const p = prefs();
+  if (!p.raEnabled || !p.raUser || !p.raKey || !file || sys === "upload") return;
+  try {
+    const md = await fetch(`${API}/rom/md5?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(file)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
+    if (!md?.md5) return;
+    const idRes = await fetch(`https://retroachievements.org/dorequest.php?r=gameid&m=${md.md5}`, { cache: "no-store" }).then((r) => r.json());
+    const gameId = idRes?.GameID || idRes?.gameId;
+    if (!gameId) { toast("RetroAchievements has no set for this ROM"); return; }
+    const info = await fetch(`https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?g=${encodeURIComponent(gameId)}&u=${encodeURIComponent(p.raUser)}&y=${encodeURIComponent(p.raKey)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
+    const ach = Object.values(info?.Achievements || {});
+    raGame = { title: info?.Title || "", earned: ach.filter((a) => a.DateEarned).length, total: ach.length, ach };
+    if (raGame.total) toast(`${raGame.earned} of ${raGame.total} achievements`);
+  } catch { /* the hash or the site was unreachable */ }
+}
+function raList() {
+  if (!raGame?.ach?.length) {
+    return el("p", { className: "hint", textContent: "Turn achievements on and start a game. This list is what RetroAchievements already knows for that ROM. This emulator cannot submit a new unlock." });
+  }
+  return el("div", { className: "ra-list" },
+    el("div", { className: "hint", style: "margin-bottom:8px", textContent: `${raGame.title} · ${raGame.earned} of ${raGame.total}` }),
+    ...raGame.ach.slice(0, 60).map((a) => el("div", { className: "ra-row" + (a.DateEarned ? " earned" : "") },
+      el("strong", { textContent: a.Title || "Achievement" }),
+      el("span", { className: "hint", textContent: `${a.Points || 0} pts${a.DateEarned ? " · unlocked" : ""}` }))));
+}
 function raPanel() {
   const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } },
     el("div", { className: "help-card" },
       el("h3", { textContent: "RetroAchievements" }),
       raSettingsForm(),
+      raList(),
       el("button", { className: "btn btn-primary", style: "width:100%;margin-top:12px", textContent: "Done", onclick: () => o.remove() })));
   uiRoot().append(o);
 }
@@ -6083,6 +6434,36 @@ async function surpriseMe(sysId) {
   location.hash = `#/play/${s.id}/${g.file.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+function searchEdit(a, b) {
+  if (a === b) return 0;
+  if (!a || !b || Math.abs(a.length - b.length) > 2) return 3;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const c = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1));
+      cur[j] = c;
+      if (c < rowMin) rowMin = c;
+    }
+    if (rowMin > 2) return 3;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function searchTermScore(name, term) {
+  const n = String(name || "").toLowerCase();
+  if (n.includes(term)) return 0;
+  if (term.length < 4) return 9;
+  const max = term.length >= 7 ? 2 : 1;
+  let best = 9;
+  for (const w of n.split(/[^a-z0-9]+/)) {
+    if (!w || Math.abs(w.length - term.length) > max) continue;
+    const d = searchEdit(w, term);
+    if (d < best) best = d;
+  }
+  return best <= max ? best : 9;
+}
 async function searchRows(q, limit = 600) {
   if (SELF_HOSTED) {
     const r = await fetch(`${API}/search?q=${encodeURIComponent(q)}&limit=${limit}`).then((x) => x.json()).catch(() => null);
@@ -6090,8 +6471,18 @@ async function searchRows(q, limit = 600) {
   }
   const rows = await getSearch();
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return rows.filter((x) => terms.every((t) => x[0].toLowerCase().includes(t)))
-    .sort((a, b) => b[4] - a[4] || a[0].localeCompare(b[0])).slice(0, limit);
+  const exact = rows.filter((x) => terms.every((t) => x[0].toLowerCase().includes(t)));
+  const pool = exact.length >= 8 ? exact.map((r) => [0, r]) : rows.flatMap((r) => {
+    let score = 0;
+    for (const t of terms) {
+      const s = searchTermScore(r[0], t);
+      if (s > 2) return [];
+      score += s;
+    }
+    return [[score, r]];
+  });
+  pool.sort((a, b) => a[0] - b[0] || (b[1][4] || 0) - (a[1][4] || 0) || a[1][0].localeCompare(b[1][0]));
+  return pool.slice(0, limit).map((x) => x[1]);
 }
 async function routeSearch(qRaw) {
   const token = ++state.render;
@@ -6141,7 +6532,16 @@ function setNav(name) {
   $("#drawer").hidden = true;
 }
 const _scrollY = {};
+function bootPartyEngine() {
+  const q = new URLSearchParams(location.search);
+  const id = q.get("partyEngine");
+  const view = document.getElementById("view");
+  if (view) view.textContent = "Voice party is running in the background.";
+  if (!id) return;
+  partyJoin(id).then(() => partyJoinCall(q.get("watcher") === "1")).catch(() => {});
+}
 async function router() {
+  if (new URLSearchParams(location.search).get("partyEngine")) { bootPartyEngine(); return; }
   const parts = parseHash();
   const [a, b] = parts;
   // an emulator is live and we're navigating away from it -> hard reset (kills audio/RAF)
@@ -6158,6 +6558,10 @@ async function router() {
     const _join = new URLSearchParams(location.search).get("join");
     if (_join && a === "play" && b && parts.length > 2) {
       LS.set("joinNp", { sys: b, file: parts.slice(2).join("/"), room: _join, t: Date.now() });
+      const party = new URLSearchParams(location.search).get("party");
+      if (party && /^[0-9a-f]{4,32}$/i.test(party) && !PARTY.id) {
+        partyJoin(party).then(() => partyJoinCall(true)).catch(() => {});
+      }
       try { history.replaceState(null, "", location.pathname + location.hash); } catch { /* */ }
     }
   }

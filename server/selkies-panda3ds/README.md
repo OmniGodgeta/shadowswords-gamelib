@@ -37,7 +37,7 @@ docker run --name selkies-panda3ds -d --restart unless-stopped --shm-size=2g \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
-  -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v "<path to your own aes_keys.txt>:/home/ubuntu/.local/share/Alber/sysdata/aes_keys.txt:ro" \
   -v ~/Games/roms/n3ds:/home/ubuntu/Games/n3ds:ro \
   selkies-panda3ds:test

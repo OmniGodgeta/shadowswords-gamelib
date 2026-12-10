@@ -39,7 +39,7 @@ docker run --name selkies-azahar -d --restart unless-stopped --shm-size=2g \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
-  -e SELKIES_BASIC_AUTH_PASSWORD=Allo1234 \
+  -e SELKIES_BASIC_AUTH_PASSWORD=<in stream-auth.json> \
   -v ~/Games/roms/n3ds:/home/ubuntu/Games/n3ds:ro \
   selkies-azahar:test
 ```
