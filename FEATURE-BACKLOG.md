@@ -250,3 +250,33 @@ to it), a `tailscale serve` URL, and a separate config volume instead of
 sharing the host desktop's PCSX2 config. See the README for the full list.
 The same container shape should generalize to Dolphin/Xemu/Cemu/Switch —
 untried so far, PS2 was the one proven end-to-end.
+
+## Roadmap: Big Screen mode through ES-DE (owner request, 2026-12-11)
+
+Add a Big Screen option in Play that streams ES-DE on this Linux PC as a
+controller-driven launcher for the installed emulators. This is roadmap work,
+not part of the catalog / launch-feedback / controller-setup delivery.
+
+- Phone support is required: responsive launch controls, portrait/landscape
+  handling, readable menus, a touch-input plan and Bluetooth/USB controllers.
+- Start with a dedicated streamed session so navigating ES-DE does not take
+  over the owner's working desktop. Reuse the existing tailnet-only streaming
+  and authentication; never expose a public desktop.
+- Check which existing ES-DE systems and emulator commands can work in that
+  session. The host already has `~/ES-DE/custom_systems/es_systems.xml` and
+  `es_find_rules.xml`; do not reinstall or replace that library blindly.
+- Closing a game should return to ES-DE. Leaving Big Screen should terminate
+  that session's game and launcher, with explicit quit confirmation.
+- Define single-session ownership, Watch / Player 2 behaviour, audio, controller
+  handoff and touch navigation before implementation. Verify on a real phone.
+
+## Follow-up: PS3 blank stream tab / unexpected stopped message (2026-12-11)
+
+Owner observed a PS3 launch opening a blank tab, followed by “Emulator stopped”
+on returning to the progress popup. Keep this open until the user-facing flow
+is verified independently of automated tests. Test cancellation, old-tab close,
+newer session takeover, popup navigation, audio startup and real-phone behaviour.
+Automated stop requests overlapped the owner's testing in this session, so their
+observed symptom is not proof of a remaining RPCS3 boot failure. New browser stop
+requests must carry the launch ID and must not stop a newer game. Avoid concurrent
+live emulator tests while the owner is testing.

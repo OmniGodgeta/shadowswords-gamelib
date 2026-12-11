@@ -1656,3 +1656,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     scroll-behavior: auto !important;
   }
 }
+
+/* Stream setup and launch feedback use the existing cabinet palette. */
+.stream-dialog {
+  width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
+  overflow: auto; padding: clamp(20px, 4vw, 32px); border: 1px solid var(--line-2);
+  border-radius: var(--radius); background: var(--bg-1); color: var(--text);
+}
+.stream-dialog::backdrop { background: rgba(0,0,0,.8); }
+.stream-dialog h2 { font-size: 24px; line-height: 1.25; margin: 0 0 16px; overflow-wrap: anywhere; }
+.stream-dialog h3 { font-size: 18px; margin: 24px 0 8px; }
+.stream-dialog .stream-phase { color: var(--cyan); }
+.stream-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.stream-dialog button { min-height: 44px; }
+.stream-dialog button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.stream-dialog button:disabled { opacity: .55; cursor: wait; }
+.stream-instructions { padding-left: 22px; }
+.stream-instructions li { margin-bottom: 10px; }
+.stream-pad { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 8px; }
+.stream-pad .hint { overflow-wrap: anywhere; }
+.stream-pad-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.stream-pad-button { padding: 5px 9px; border: 1px solid var(--line); border-radius: 5px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.stream-pad-button.active { background: var(--cyan); color: var(--bg); border-color: var(--cyan); font-weight: 700; }

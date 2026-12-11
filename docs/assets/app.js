@@ -2634,6 +2634,69 @@ const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "xbox360", name: "Xbox 360", icon: "🎮" },
   { id: "ps3", name: "PlayStation 3", icon: "🎮" },
 ] : [];
+async function streamRequest(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const r = await fetch(`${API}${url}`, { ...options, signal: controller.signal, cache: "no-store" });
+    const text = await r.text();
+    let data; try { data = JSON.parse(text); } catch { data = {}; }
+    if (!r.ok) throw new Error(data.error || (r.status === 401 ? "Sign in before starting this game." : `The stream service returned HTTP ${r.status}. Try again.`));
+    return data;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("The home server took too long to respond. Check your connection and try again.");
+    throw e;
+  } finally { clearTimeout(timeout); }
+}
+function streamDialog(title) {
+  const heading = el("h2", { textContent: title });
+  const dialog = el("dialog", { className: "stream-dialog", ariaLabel: title }, heading);
+  uiRoot().append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  dialog.showModal();
+  return dialog;
+}
+function streamControllerSetup(sys) {
+  const returnFocus = document.activeElement;
+  const dialog = streamDialog("Controller setup");
+  const status = el("p", { role: "status", ariaLive: "polite", textContent: "Connect a controller, then press a button to wake it." });
+  const devices = el("div", { className: "stream-pads" });
+  const isPS = sys === "ps3" || sys === "ps2";
+  const labels = [isPS ? "Cross" : "A", isPS ? "Circle" : "B", isPS ? "Square" : "X", isPS ? "Triangle" : "Y", "L1 / LB", "R1 / RB", "L2 / LT", "R2 / RT", "Select / Back", "Start", "Left stick", "Right stick", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Guide"];
+  dialog.append(el("p", { className: "hint", textContent: "First check that this browser receives your buttons and sticks. This check does not verify the emulator's mappings." }), status, devices,
+    el("h3", { textContent: "Then check the stream" }),
+    el("ol", { className: "stream-instructions" },
+      el("li", { textContent: "Open a game stream. In its side menu, enable Gamepad Input if it is off." }),
+      el("li", { textContent: "For a second player, use Join as Player 2 on the console page. Browser device slots and stream player slots are separate." }),
+      el("li", { textContent: sys === "ps3" ? "If the game does not respond, open RPCS3 Pads and select the matching SDL controller for that player. Test its buttons before saving." : "If the game does not respond, check the emulator's controller settings and bind the matching controller to Player 1." })),
+    el("p", { className: "hint", textContent: "On a phone, pair a Bluetooth or USB controller first. Keyboard or touch controls inside each emulator may need separate setup." }),
+    el("button", { className: "btn btn-primary", type: "button", textContent: "Done", onclick: () => dialog.close() }));
+  let frame, last = 0, signature = "", stateMessage = "";
+  const tick = time => {
+    if (!dialog.isConnected || !dialog.open) return;
+    if (time - last > 100) {
+      last = time;
+      let pads = [];
+      try { pads = Array.from(navigator.getGamepads?.() || []).filter(Boolean); }
+      catch { stateMessage = "Controller access is unavailable in this browser. Use a current browser over HTTPS."; }
+      const message = stateMessage || (!navigator.getGamepads ? "This browser does not support controller testing." : pads.length ? `${pads.length} controller${pads.length === 1 ? "" : "s"} detected. Press buttons and move both sticks below.` : "No controller detected yet. Connect one and press a button; keep this window focused.");
+      if (status.textContent !== message) status.textContent = message;
+      const next = JSON.stringify(pads.map(p => [p.index, p.id, p.mapping, p.buttons.map(b => [b.pressed, Math.round(b.value * 100)]), p.axes.map(a => a.toFixed(2))]));
+      if (next !== signature) {
+        signature = next;
+        devices.replaceChildren(...pads.map(p => el("section", { className: "stream-pad" },
+          el("h3", { textContent: `Browser controller ${p.index + 1}` }),
+          el("p", { className: "hint", textContent: p.id }),
+          p.mapping !== "standard" ? el("p", { className: "hint", textContent: "This device uses a nonstandard mapping. Button numbers below need checking in the emulator." }) : null,
+          el("div", { className: "stream-pad-buttons" }, ...p.buttons.map((b,i) => el("span", { className: "stream-pad-button" + (b.pressed ? " active" : ""), textContent: `${p.mapping === "standard" ? labels[i] || `Button ${i + 1}` : `Button ${i + 1}`}: ${Math.round(b.value * 100)}%` }))),
+          el("p", { textContent: `Axes: ${p.axes.map((a,i) => `${i + 1}: ${a.toFixed(2)}`).join(" · ") || "none"}` }))));
+      }
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  dialog.addEventListener("close", () => { cancelAnimationFrame(frame); returnFocus?.focus?.(); }, { once: true });
+}
 async function routeStream(sys) {
   const token = ++state.render;
   const cfg = STREAM_SYSTEMS.find((s) => s.id === sys);
@@ -2641,7 +2704,14 @@ async function routeStream(sys) {
   document.title = `${cfg.name} — RetroVerse`;
   spinner();
   let data = { games: [], url: null, nowPlaying: null };
-  try { data = await fetch(`${API}/stream/${sys}/list`).then((r) => r.json()); } catch { /* offline */ }
+  try { data = await streamRequest(`/stream/${sys}/list`); }
+  catch (e) {
+    if (token !== state.render) return;
+    view.replaceChildren(el("section", { className: "pane center" }, el("h1", { textContent: cfg.name }),
+      el("p", { role: "alert", textContent: e.message || "The library could not be reached. Check the home server." }),
+      el("button", { className: "btn btn-primary", textContent: "Try again", onclick: () => routeStream(sys) })));
+    return;
+  }
   if (token !== state.render) return;
   const list = el("div", { className: "tile-grid" });
   const draw = (q) => {
@@ -2649,7 +2719,7 @@ async function routeStream(sys) {
     const games = data.games.filter((g) => !ql || g.name.toLowerCase().includes(ql));
     list.replaceChildren(...games.map((g) => {
       const a = el("a", { className: "tile wide", href: "javascript:void 0" },
-        coverArt({ name: g.name, sys }),
+        coverArt({ name: g.name, sys, img: g.img?.startsWith("/stream/") ? API + g.img : g.img }),
         el("div", { className: "tile-cap" }, el("div", { className: "t", textContent: g.name }),
           el("div", { className: "s", textContent: "Play on shadow" })));
       a.onclick = (e) => { e.preventDefault(); launchStream(sys, g.file, data.url, g.name, cfg.name, data.nowPlaying); };
@@ -2671,6 +2741,7 @@ async function routeStream(sys) {
     { label: "👁 Watch", onClick: (e) => { e.preventDefault(); openStreamTicket(sys, "#shared"); } },
     { label: "🎮 Join as Player 2", onClick: (e) => { e.preventDefault(); openStreamTicket(sys, "#player2"); } },
   ] : [];
+  shareActions.push({ label: "Controller setup", onClick: e => { e.preventDefault(); streamControllerSetup(sys); } });
   frag.append(hero({
     kicker: "Streamed", title: cfg.name,
     desc: `${data.games.length.toLocaleString()} games, read straight off shadow's own drive — nothing to download. ` +
@@ -2683,6 +2754,7 @@ async function routeStream(sys) {
       np ? el("div", { className: "note" },
         el("b", { textContent: "🎮 Currently running: " }), `${np.name} — started by ${np.who}. `,
         "Picking a game below takes over this session — or use Watch / Join as Player 2 above to join instead.") : null,
+      Object.values(data.excluded || {}).some(Boolean) ? el("p", { className: "hint", textContent: `${Object.values(data.excluded).reduce((a,b) => a + b, 0)} entries hidden: ${data.excluded.packages || 0} installers or add-ons, ${data.excluded.images || 0} disc images needing preparation, ${data.excluded.duplicates || 0} duplicate ${data.excluded.duplicates === 1 ? "copy" : "copies"}, ${data.excluded.unreadable || 0} incomplete or unreadable dumps. Game files have not been deleted.` }) : null,
       search, list)));
   view.replaceChildren(frag);
   draw("");
@@ -2701,39 +2773,100 @@ function openStreamTicket(sys, hash) {
       const url = d.url + (hash || "");
       if (win) win.location.href = url;
       else location.href = url;
-      watchStreamWindow(sys, win);
+      watchStreamWindow(sys, win, d.job);
     })
     .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't open the stream — ${e?.message || "server unavailable"}`); });
 }
 function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   if (nowPlaying && !confirm(`${nowPlaying.who} is currently playing ${nowPlaying.name}. Launch ${gameName} and take over?`)) return;
+  // Reserve the stream window during the click, before any network request.
   const win = window.open("", "_blank");
-  if (win) { try { win.document.title = `Launching ${gameName}…`; } catch { /* cross-origin-safe no-op */ } }
-  toast(`Launching ${gameName} on ${sysName}…`);
-  const who = AUTH.user?.display || prefs().netplayName || "Someone";
-  fetch(`${API}/stream/launch`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ sys, file, who }) })
-    .then((r) => r.json())
-    .then((d) => {
-      if (!d?.ok || !d.url) throw new Error(d?.error || "launch failed");
-      if (win) win.location.href = d.url;
-      else location.href = d.url; // popup was blocked anyway — fall back to same-tab
-      watchStreamWindow(sys, win);
-    })
-    .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't launch — ${e?.message || "server unavailable"}`); });
+  try {
+    if (win) { win.document.title = `Starting ${gameName}…`; win.document.body.textContent = `Starting ${gameName}… Keep this window open.`; }
+  } catch { /* the popup may already belong to another origin */ }
+  const dialog = streamDialog(`${gameName} — ${sysName}`);
+  const phase = el("h3", { className: "stream-phase", textContent: "Checking game files" });
+  const message = el("p", { role: "status", ariaLive: "polite", textContent: "Contacting the home server…" });
+  const actions = el("div", { className: "stream-actions" });
+  const quit = el("button", { className: "btn", textContent: "Cancel launch", type: "button" });
+  const done = el("button", { className: "btn", textContent: "Close progress", type: "button", hidden: true, onclick: () => dialog.close() });
+  const retry = el("button", { className: "btn btn-primary", textContent: "Try again", type: "button", hidden: true,
+    onclick: () => { dialog.close(); launchStream(sys, file, url, gameName, sysName, null); } });
+  const session = { cancelled: false, opened: false, closed: false, job: null };
+  const stop = async () => {
+    if (session.cancelled) return;
+    session.cancelled = true; quit.disabled = true;
+    try { win?.close(); } catch { /* already closed */ }
+    phase.textContent = "Quitting game"; message.textContent = "Waiting for the emulator to stop…";
+    try {
+      // Wait for an in-flight launch request to return its job before cancelling.
+      await session.request;
+      if (!session.job) throw new Error("The launch was not confirmed. Refresh the console page before trying again.");
+      await streamRequest("/stream/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sys, job: session.job }) });
+      for (let i = 0; i < 12; i++) {
+        const state = await streamRequest(session.job ? `/stream/job?id=${encodeURIComponent(session.job)}` : `/stream/status?sys=${encodeURIComponent(sys)}`);
+        if (state.stopped === true || state.phase === "stopped") { phase.textContent = "Emulator stopped"; message.textContent = "The game is no longer running on the host."; done.hidden = false; return; }
+        if (state.phase === "replaced" || (state.phase === "failed" && !state.stopping)) throw new Error(state.message);
+        await new Promise(r => setTimeout(r, 1000));
+      }
+      throw new Error("Stop has not been confirmed. Check the console status before starting another game.");
+    } catch (e) { phase.textContent = "Stop not confirmed"; message.textContent = e.message; done.hidden = false; session.cancelled = false; quit.disabled = false; quit.textContent = "Try quitting again"; }
+  };
+  quit.onclick = stop;
+  dialog.addEventListener("cancel", e => { if (!session.opened) { e.preventDefault(); stop(); } });
+  dialog.addEventListener("close", () => { session.closed = true; }, { once: true });
+  actions.append(quit, el("button", { className: "btn", type: "button", textContent: "Controller setup", onclick: () => streamControllerSetup(sys) }), retry, done);
+  dialog.append(phase, message, el("p", { className: "hint", textContent: "The stream opens once the emulator starts. First-time PS3 launches may take several minutes to prepare graphics. If the game never appears, quit and try another title." }), actions);
+  const fail = e => {
+    if (session.cancelled) return;
+    try { win?.close(); } catch { /* already closed */ }
+    phase.textContent = "Game did not start"; message.textContent = e.message || "The home server could not start the game.";
+    message.setAttribute("role", "alert"); quit.hidden = true; retry.hidden = false; done.hidden = false;
+  };
+  session.request = streamRequest("/stream/launch", { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
+    body: JSON.stringify({ sys, file, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true }) });
+  (async () => {
+    const result = await session.request;
+    if (!result.job) throw new Error("The launch service did not confirm a session. Refresh the page and try again.");
+    session.job = result.job;
+    if (session.cancelled) return;
+    for (let i = 0; i < 120 && !session.closed && !session.cancelled; i++) {
+      if (win?.closed) { await stop(); return; }
+      const state = await streamRequest(`/stream/job?id=${encodeURIComponent(session.job)}`);
+      if (session.cancelled || session.closed) return;
+      const labels = { checking: "Checking game files", stopping: "Closing previous game", starting: "Starting emulator", running: "Emulator running", failed: "Game did not start", stopped: "Emulator stopped" };
+      phase.textContent = labels[state.phase] || "Starting game";
+      message.textContent = state.message;
+      if (state.phase === "failed" || state.phase === "replaced") throw new Error(state.message);
+      if (state.phase === "stopped") { quit.hidden = true; done.hidden = false; return; }
+      if (state.phase === "running" && !session.opened) {
+        const ticket = await streamRequest("/stream/ticket", { method: "POST", headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify({ sys }) });
+        if (session.cancelled) return;
+        if (!ticket.url) throw new Error("The stream could not be opened. Try again.");
+        session.opened = true; quit.textContent = "Quit game"; done.hidden = false;
+        if (win && !win.closed) win.location.href = ticket.url;
+        else location.href = ticket.url;
+        watchStreamWindow(sys, win, session.job);
+      }
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    if (!session.opened && !session.cancelled && !session.closed) { await stop(); phase.textContent = "Launch timed out"; message.textContent = "The emulator did not become available. Try again after checking the host."; }
+  })().catch(fail);
 }
 // The stream itself is another site (Selkies), so this page can't see the
 // tab close unless it opened that tab. When the tab goes away, tell shadow
 // to quit the emulator. Same-tab opens and the phone app stop it themselves.
-function watchStreamWindow(sys, win) {
-  if (!win) return;
+function watchStreamWindow(sys, win, job) {
+  // Without an ID this tab cannot safely distinguish its game from a newer one.
+  // Legacy Android clients still use the console-wide stop endpoint directly.
+  if (!win || !job) return;
   const key = "__sswStreamWatch_" + sys;
   if (window[key]) clearInterval(window[key]);
   const stop = () => {
     clearInterval(window[key]);
     window[key] = 0;
     fetch(`${API}/stream/stop`, { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ sys }), keepalive: true }).catch(() => {});
+      body: JSON.stringify({ sys, job }), keepalive: true }).catch(() => {});
   };
   if (win.closed) { stop(); return; }
   window[key] = setInterval(() => { if (win.closed) stop(); }, 2000);

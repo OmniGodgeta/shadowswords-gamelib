@@ -1,3 +1,75 @@
+## Session 2026-12-11: prepared catalog, launch feedback and controller setup (3.43)
+
+- User authorized these three features plus committing/pushing the previous
+  boot/quit fixes. No Flutter change or new APK is needed.
+- `server/stream-support.mjs` is a new dependency of the server. Its live copy
+  is `~/stream-support.mjs`, alongside `~/arcade-server.mjs`. Copy both before
+  restarting; service control needs XDG_RUNTIME_DIR=/run/user/1000 and the
+  existing user bus in this shell. Never print process arguments indiscriminately.
+- PS3 play shelf accepts only readable extracted DG discs with PARAM.SFO and
+  EBOOT.BIN; embedded SFO titles and ICON0 artwork replace folder serials.
+  Deduplication uses title serial. ISO/package files remain on disk and are
+  counted as hidden, not represented as directly playable games.
+- Xbox titles derive from cleaned release-directory names, preserving disc
+  numbers; existing site metadata supplies artwork. Dreamcast uses existing
+  metadata names/art and keeps its launch paths intact.
+- `/stream/launch` accepts `async:true` for a job response; legacy callers
+  retain `{ok,url}`. Jobs expose checking/stopping/starting/running/failure,
+  diagnose known boot errors, prevent simultaneous launches and support cancel.
+  `/stream/job?id=…` and `/stream/status?sys=…` contain no stream credentials.
+  Running means a process was observed, not that gameplay was verified.
+- Quit confirms that the wrapped emulator process has gone. Failure to check
+  the host cannot produce a successful stop message. Existing save-flush grace
+  remains. Browser tab-close cleanup and the old Android stop endpoint remain.
+- New browser quits carry their launch ID. Stale jobs cannot stop a newer
+  session; a replacement is reported to the older progress dialog. A missing
+  launch confirmation cannot fall back to a console-wide browser quit. The
+  old Android contract remains available. A concurrent owner test exposed
+  this race during verification; no more console-wide live tests were run.
+- RPCS3 Cubeb hit an intermittent PulseAudio latency assertion. The installed
+  FAudio backend was selected with an original config backup; two later process
+  starts succeeded. The owner's PS3 blank-tab/stopped report remains a roadmap
+  item and must not be represented as fully resolved by this test pass.
+- Owner also requested phone-compatible streamed ES-DE Big Screen mode as a
+  future roadmap item, explicitly outside this implementation.
+- Controller setup uses Gamepad API locally, labels standard buttons, shows
+  axes, handles connect/disconnect, and stops polling on dialog close. It does
+  not claim to configure or validate the emulator. No physical pad is available.
+- Automated fixtures cover malformed SFOs, hidden installers/images/incomplete
+  dumps, duplicate serials, Xbox disc naming, failure messages, helper-shell
+  false positives, and simulated controller connect/input/disconnect/cleanup.
+
+## Session 2026-12-10: actual stream boot and quit tests
+
+- Crazy Taxi (NA), launched from the Dreamcast site shelf, initially failed
+  with `Cannot stat`: its CHD is an absolute symlink. Preserved the original
+  Flycast container as stopped `selkies-flycast-before-path-fix`, snapshotted
+  `selkies-flycast:boot-path-fix`, and recreated with the original config plus
+  a read-only bind of the actual Sega Dreamcast directory at the same absolute
+  path. No emulator rebuild/download. See `server/selkies-flycast/README.md`.
+  Retest reached the in-game VMU prompt. Closing the stream stopped Flycast.
+- Halo 3 launched from the Xbox 360 site shelf, rendered its opening video,
+  and reached the main menu. Closing the stream stopped Xenia.
+- LittleBigPlanet (BCES00141 extracted disc dump) exposed an incomplete PS3
+  firmware install: `vsh.self` existed but `dev_flash/sys/external` was empty.
+  Reinstalled the existing 4.91 PUP through RPCS3, verified `liblv2.sprx`,
+  completed system-module compilation and disabled the first-run welcome.
+- RPCS3's command line is `/opt/AppDir/AppRun.wrapped`, not `rpcs3`.
+  The old matcher did NOT quit it; the leftover instance blocked relaunch.
+  Updated stop/relaunch/fullscreen matcher in the repo server, checked syntax,
+  copied to `~/arcade-server.mjs` and restarted `arcade-server.service` using
+  the user bus. LittleBigPlanet then rendered its opening movie through
+  NVIDIA Vulkan. Closing the stream removed the wrapped process and cleared
+  `nowPlaying`. See `server/selkies-rpcs3/README.md`.
+- These are boot/close tests, not full gameplay or physical-controller tests.
+  No app changes, new release, commits or pushes in this testing pass.
+- Catalog follow-ups: stream shelves use raw filenames/serials, PS3 includes
+  installers/DLC, duplicate dumps, raw ISOs, and a misplaced PS4 package.
+  Existing site features already include favorites, saves, curated collections,
+  surprise-me, party chat, spectator and Player 2 links; do not propose those
+  as entirely new features. Stream-specific metadata, preflight/readiness,
+  compatibility records and controller setup are the most useful next work.
+
 ## Session 2026-12-10 (night): more streams and the open sting (3.40)
 
 - Dreamcast, Naomi, Naomi 2, Naomi GD-ROM and Atomiswave share one Flycast

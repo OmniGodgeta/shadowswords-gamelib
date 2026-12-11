@@ -52,6 +52,11 @@ It's a standalone file on `shadow`, run as `arcade-server.service` (systemd
 --user). It serves `docs/` + ROMs + the dynamic API (`/play/stats`, `/thumb/`,
 `/gamevideo/`, `/emulatorjs/`, `/music/`, `/jellyfin/`, `/auth/`, …).
 
+- The server imports `stream-support.mjs`. Keep `server/stream-support.mjs`
+  copied beside the live server at `~/stream-support.mjs` when deploying.
+  Syntax-check both modules before restarting. `node --test
+  tools/stream-support.test.mjs tools/stream-controller.test.mjs` exercises
+  catalog filtering, failure diagnostics, process matching and controller UI.
 - Edits there are **live-only** — nothing in git records them. If you change it,
   note it in `CHANGELOG.md` and `systemctl --user restart arcade-server.service`.
 - Some frontend behaviour is mirrored in both places (playable-system list,

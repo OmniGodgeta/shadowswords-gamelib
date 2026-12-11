@@ -15,6 +15,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { streamCatalog, streamFailure, streamProcessPresent, ownsStreamSession } from "./stream-support.mjs";
 
 const PORT = 8710;
 const HOST = "127.0.0.1";
@@ -1245,45 +1246,23 @@ const STREAM_SYSTEMS = {
     exts: new Set([".iso", ".pkg"]),
     folderMarker: "PS3_GAME",
     url: RPCS3_URL,
-    killPattern: "rpcs3",
-    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/rpcs3-extracted/AppRun '${p}' >/tmp/rpcs3-launch.log 2>&1 & disown; ${fullscreenForcer('rpcs3')}`,
+    // This AppImage rewrites argv[0] to AppRun.wrapped; "rpcs3" never
+    // matches the real process, leaving it alive and locking the next boot.
+    killPattern: "/opt/AppDir/AppRun.wrapped",
+    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/rpcs3-extracted/AppRun '${p}' >/tmp/rpcs3-launch.log 2>&1 & disown; ${fullscreenForcer('/opt/AppDir/AppRun.wrapped')}`,
   },
 };
-function listStreamGames(sys) {
+const streamCatalogCache = new Map();
+function catalogFor(sys) {
   const cfg = STREAM_SYSTEMS[sys];
-  if (!cfg) return [];
-  const out = [];
-  const walk = (dir, rel, depth) => {
-    if (depth > 3) return; // real discs aren't nested deep; cap runaway recursion
-    let entries;
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-    for (const e of entries) {
-      const full = path.join(dir, e.name);
-      const relPath = rel ? rel + "/" + e.name : e.name;
-      // WiiU-style "loadiine" dumps are a folder (code/content/meta), not a
-      // single disc file — cfg.folderMarker names the tell (a subfolder that
-      // must exist, e.g. "code"). Treat the whole folder as one game and
-      // don't recurse into it (its code/content/meta subfolders aren't games
-      // of their own).
-      if (e.isDirectory() && cfg.folderMarker &&
-          fs.existsSync(path.join(full, cfg.folderMarker))) {
-        out.push({ name: e.name, file: relPath });
-        continue;
-      }
-      if (e.isDirectory()) walk(full, relPath, depth + 1);
-      else if (cfg.exts.has(path.extname(e.name).toLowerCase())) {
-        // Some Xbox dumps use the redundant "<name>.xiso.iso" convention
-        // (the ".xiso" marks the disc image format, not part of the title).
-        const name = e.name.replace(/\.[^.]+$/, "").replace(/\.xiso$/i, "");
-        out.push({ name, file: relPath });
-      }
-    }
-  };
-  walk(cfg.hostRoot, "", 0);
-  for (const extra of cfg.extraRoots || []) walk(extra.hostRoot, extra.prefix, 0);
-  out.sort((a, b) => a.name.localeCompare(b.name));
-  return out;
+  if (!cfg) return { games: [], excluded: {} };
+  const cached = streamCatalogCache.get(sys);
+  if (cached && Date.now() - cached.at < 30000) return cached.data;
+  const data = streamCatalog(sys, cfg, SITE);
+  streamCatalogCache.set(sys, { at: Date.now(), data });
+  return data;
 }
+function listStreamGames(sys) { return catalogFor(sys).games; }
 // One emulator instance per system — a second person launching a different
 // game silently kicks the first. Not a lock (nothing stops it happening
 // anyway, same as before), just visibility: the frontend shows who/what is
@@ -1294,54 +1273,92 @@ function serveStreamList(req, res, sys) {
   if (!cfg) { res.writeHead(404, CORS).end("unknown stream system"); return; }
   // Keyed by container, not sys — gc and wii share one Dolphin instance, so
   // "what's running" has to reflect the shared emulator, not either id alone.
-  jsonRes(res, 200, { games: listStreamGames(sys), nowPlaying: streamNowPlaying[cfg.container] || null });
+  jsonRes(res, 200, { ...catalogFor(sys), nowPlaying: streamNowPlaying[cfg.container] || null });
 }
-function launchStreamGame(req, res, sys, body) {
+const streamJobs = new Map();
+const latestStreamJob = new Map();
+const dockerCall = args => new Promise(resolve => execFile("docker", args, { timeout: 10000, maxBuffer: 128 * 1024 }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
+const streamDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function jobState(job, phase, message) { job.phase = phase; job.message = message; job.updated = Date.now(); }
+function publicJob(job) { return { id: job.id, sys: job.sys, name: job.name, phase: job.phase, message: job.message, updated: job.updated, stopped: job.stopped === true, stopping: streamSlot(STREAM_SYSTEMS[job.sys].container).stopping }; }
+function monitorStreamJob(job, cfg) {
+  const logs = { dreamcast: "/tmp/flycast-launch.log", naomi: "/tmp/flycast-launch.log", naomi2: "/tmp/flycast-launch.log", naomigd: "/tmp/flycast-launch.log", atomiswave: "/tmp/flycast-launch.log", xbox360: "/tmp/xenia-launch.log", ps3: "/home/ubuntu/.cache/rpcs3/RPCS3.log" };
+  const check = async () => {
+    if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
+    const process = await dockerCall(["exec", cfg.container, "pgrep", "-fa", cfg.killPattern]);
+    if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
+    const present = streamProcessPresent(process.stdout, cfg.killPattern);
+    const log = logs[job.sys] ? await dockerCall(["exec", cfg.container, "tail", "-c", "20000", logs[job.sys]]) : { stdout: "" };
+    if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
+    const startupLog = job.sys === "ps3" ? await dockerCall(["exec", cfg.container, "tail", "-c", "8000", "/tmp/rpcs3-launch.log"]) : { stdout: "" };
+    if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
+    const failure = streamFailure(log.stdout + "\n" + startupLog.stdout);
+    if (failure || (!present && Date.now() - job.spawned > 8000)) {
+      jobState(job, "failed", failure || "The emulator exited before the game could start. Try again or check this game's compatibility.");
+      delete streamNowPlaying[cfg.container];
+      requestStreamStop(job.sys, "failed launch", job.id);
+      // Preserve the useful failure message while the stop completes.
+      job.failed = true;
+      return;
+    }
+    if (present) jobState(job, "running", "Emulator running. Check the stream for the game screen; first boots may compile shaders.");
+    if (Date.now() - job.spawned < 120000) setTimeout(check, 2000).unref?.();
+  };
+  setTimeout(check, 1000).unref?.();
+}
+async function launchStreamGame(req, res, sys, body) {
   const cfg = STREAM_SYSTEMS[sys];
-  if (!cfg) { res.writeHead(404, CORS).end("unknown stream system"); return; }
-  // Hold the idle-stop watcher until this launch's viewer connects, so it
-  // doesn't quit the emulator during the few seconds the phone takes to open
-  // the stream.
-  streamArmLaunch(cfg.container);
-  const rel = String(body?.file || "");
-  // Same traversal guard as serveRom. Apostrophes are allowed (real titles
-  // have them: "Pokemon Let's Go Eevee") — escaped below instead of refused.
-  if (!rel || rel.includes("..") || rel.startsWith("/")) {
-    res.writeHead(400, CORS).end("bad file"); return;
+  if (!cfg) { jsonRes(res, 404, { error: "Unknown console." }); return; }
+  const game = listStreamGames(sys).find(g => g.file === String(body?.file || ""));
+  if (!game) { jsonRes(res, 400, { error: "This entry is not a prepared, readable game in this console's catalog. Refresh the library." }); return; }
+  const previous = latestStreamJob.get(cfg.container);
+  if (streamNowPlaying[cfg.container] && !body?.takeover) {
+    jsonRes(res, 409, { error: "A game is already running. Refresh this console page to watch it or confirm taking over." }); return;
   }
-  // A "Decompressed/…" path lives in one of cfg.extraRoots, not hostRoot.
-  const extra = (cfg.extraRoots || []).find((r) => rel.startsWith(r.prefix + "/"));
-  const sub = extra ? rel.slice(extra.prefix.length + 1) : rel;
-  const full = (extra ? extra.hostRoot : cfg.hostRoot) + "/" + sub;
-  try { fs.accessSync(full); } catch { res.writeHead(404, CORS).end("not found"); return; }
-  let containerPath = (extra ? extra.containerRoot : cfg.containerRoot) + "/" + sub;
-  // Folder-based dumps (WiiU loadiine-style) resolve to the actual launch
-  // file inside; every other system's hook is absent and this is a no-op.
-  if (cfg.resolveLaunchPath) containerPath = cfg.resolveLaunchPath(containerPath, full);
-  // Kill (its own separate docker exec, not concatenated with the launch
-  // command — see the STREAM_SYSTEMS comment for why that matters), then
-  // launch. Exit code from pkill is ignored — "nothing was running" is a
-  // normal outcome, not an error.
-  // Ask the running emulator to quit (SIGTERM) and give it 3 s to flush saves
-  // and caches before SIGKILL. A straight -9 killed Cemu mid-write and left
-  // Mario Kart 8's shader cache "corrupted (incomplete file table)", which
-  // hung the game on its loading spinner on every later boot (2026-10-02).
-  execFile("docker", ["exec", cfg.container, "pkill", "-TERM", "-f", cfg.killPattern], { timeout: 8000 }, () => {
-  setTimeout(() => {
-  execFile("docker", ["exec", cfg.container, "pkill", "-9", "-f", cfg.killPattern], { timeout: 8000 }, () => {
-  setTimeout(() => {
-  // Every cfg.launch wraps the path in '...' inside `bash -c`; close the
-  // quote, emit an escaped ', reopen — the standard POSIX-safe form.
-  const shellPath = containerPath.replace(/'/g, `'\\''`);
-  execFile("docker", ["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)], { timeout: 10000 }, (err) => {
-    if (err) { res.writeHead(500, CORS).end("launch failed: " + err.message); return; }
-    streamNowPlaying[cfg.container] = { name: full.split("/").pop().replace(/\.[^.]+$/, ""), who: String(body?.who || "").slice(0, 40) || "Someone", since: now() };
-    jsonRes(res, 200, { ok: true, url: issueStreamTicket(sys) });
-  });
-  }, 1200); // give the killed process a moment to actually release the display/audio device
-  });
-  }, 3000);
-  });
+  if (previous && ["checking", "stopping", "starting"].includes(previous.phase) && !previous.cancelled) {
+    jsonRes(res, 409, { error: "A game is already starting on this console. Wait for it to finish or cancel that launch." }); return;
+  }
+  const id = crypto.randomBytes(12).toString("hex");
+  const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false };
+  if (previous && previous.phase === "running") {
+    previous.cancelled = true;
+    jobState(previous, "replaced", "Another game was started on this console. This session has ended.");
+  }
+  streamJobs.set(id, job); latestStreamJob.set(cfg.container, job);
+  for (const [key, value] of streamJobs) if (Date.now() - value.updated > 600000 || streamJobs.size > 200) streamJobs.delete(key);
+  const asyncResponse = body?.async === true;
+  if (asyncResponse) jsonRes(res, 202, { ok: true, job: id });
+  const fail = (message, status = 503) => { jobState(job, "failed", message); if (!asyncResponse && !res.writableEnded) jsonRes(res, status, { error: message }); };
+  try {
+    const extra = (cfg.extraRoots || []).find(r => game.file.startsWith(r.prefix + "/"));
+    const sub = extra ? game.file.slice(extra.prefix.length + 1) : game.file;
+    const full = path.join(extra ? extra.hostRoot : cfg.hostRoot, sub);
+    let containerPath = (extra ? extra.containerRoot : cfg.containerRoot) + "/" + sub;
+    if (cfg.resolveLaunchPath) containerPath = cfg.resolveLaunchPath(containerPath, full);
+    const readable = await dockerCall(["exec", cfg.container, "test", "-r", containerPath]);
+    if (readable.error) { fail("The emulator cannot read this game. Check the ROM drive and the console's container mounts."); return; }
+    if (sys === "ps3") {
+      const firmware = await dockerCall(["exec", cfg.container, "test", "-r", "/home/ubuntu/.config/rpcs3/dev_flash/sys/external/liblv2.sprx"]);
+      if (firmware.error) { fail("PS3 firmware is incomplete. Repair the firmware installation on the host."); return; }
+    }
+    if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
+    streamArmLaunch(cfg.container);
+    jobState(job, "stopping", "Closing the previous game and allowing saves to finish…");
+    await dockerCall(["exec", cfg.container, "pkill", "-TERM", "-f", cfg.killPattern]);
+    await streamDelay(3000);
+    await dockerCall(["exec", cfg.container, "pkill", "-KILL", "-f", cfg.killPattern]);
+    await streamDelay(1200);
+    if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
+    jobState(job, "starting", "Starting the emulator…");
+    const shellPath = containerPath.replace(/'/g, `'\\''`);
+    const started = await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
+    if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
+    if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
+    job.spawned = Date.now();
+    streamNowPlaying[cfg.container] = { name: game.name, who: String(body?.who || "").slice(0, 40) || "Someone", since: now() };
+    monitorStreamJob(job, cfg);
+    if (!asyncResponse) jsonRes(res, 200, { ok: true, url: issueStreamTicket(sys), job: id });
+  } catch { fail("The launch could not be completed. Refresh the library and try again."); }
 }
 
 // The desktop session autostarts every emulator, and a launched game used to
@@ -1370,9 +1387,9 @@ function streamArmLaunch(container) {
   s.stopping = false;
   s.quiesced = false;
 }
-function requestStreamStop(sys, why) {
+function requestStreamStop(sys, why, expectedJob) {
   const cfg = STREAM_SYSTEMS[sys];
-  if (!cfg) return false;
+  if (!cfg || !ownsStreamSession(expectedJob, latestStreamJob.get(cfg.container))) return false;
   stopStreamEmulator(cfg, why || "viewer left");
   return true;
 }
@@ -1405,11 +1422,28 @@ function stopStreamEmulator(cfg, why) {
   if (s.stopping) return;
   s.stopping = true;
   s.quiesced = true;
+  const job = latestStreamJob.get(cfg.container);
+  if (job) {
+    job.cancelled = true;
+    job.stopped = false;
+    if (job.phase !== "failed") jobState(job, "stopping", "Quitting the emulator…");
+  }
   console.log(`stream idle: stopping ${cfg.container} (${why})`);
   execFile("docker", ["exec", cfg.container, "pkill", "-TERM", "-f", cfg.killPattern], { timeout: 8000 }, () => {
     setTimeout(() => {
-      execFile("docker", ["exec", cfg.container, "pkill", "-KILL", "-f", cfg.killPattern], { timeout: 8000 }, () => {
+      execFile("docker", ["exec", cfg.container, "pkill", "-KILL", "-f", cfg.killPattern], { timeout: 8000 }, async () => {
+        const result = await dockerCall(["exec", cfg.container, "pgrep", "-fa", cfg.killPattern]);
+        const unconfirmed = result.error && result.error.code !== 1;
+        if (unconfirmed || streamProcessPresent(result.stdout, cfg.killPattern)) {
+          if (job) jobState(job, "failed", "The emulator stop could not be confirmed. Try quitting again or check the host.");
+          s.stopping = false;
+          return;
+        }
         delete streamNowPlaying[cfg.container];
+        if (job) {
+          job.stopped = true;
+          if (!job.failed && job.phase !== "failed") jobState(job, "stopped", "Emulator stopped.");
+        }
         s.stopping = false;
         s.idleSince = 0;
         s.sawViewer = false;
@@ -2246,6 +2280,26 @@ const server = http.createServer(async (req, res) => {
     if (P === "/iptv/index.m3u" && (req.method === "GET" || req.method === "HEAD")) { serveIptv(req, res); return; }
     const strList = P.match(/^\/stream\/([^/]+)\/list$/);
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
+    if (P === "/stream/job" && req.method === "GET") {
+      const job = streamJobs.get(u0.searchParams.get("id"));
+      if (!job) { jsonRes(res, 404, { error: "This launch has expired. Refresh the library." }); return; }
+      jsonRes(res, 200, publicJob(job)); return;
+    }
+    if (P === "/stream/status" && req.method === "GET") {
+      const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];
+      if (!cfg) { jsonRes(res, 404, { error: "Unknown console." }); return; }
+      const job = latestStreamJob.get(cfg.container);
+      jsonRes(res, 200, job ? publicJob(job) : { phase: streamNowPlaying[cfg.container] ? "running" : "stopped", message: streamNowPlaying[cfg.container] ? "Emulator running." : "Emulator stopped." }); return;
+    }
+    if (P === "/stream/art" && req.method === "GET") {
+      const sys = u0.searchParams.get("sys"), file = u0.searchParams.get("file");
+      if (sys !== "ps3" || !listStreamGames(sys).some(g => g.file === file)) { res.writeHead(404, CORS).end(); return; }
+      try {
+        const art = fs.readFileSync(path.join(STREAM_SYSTEMS.ps3.hostRoot, file, "PS3_GAME", "ICON0.PNG"));
+        res.writeHead(200, { ...CORS, "content-type": "image/png", "cache-control": "public, max-age=3600" }).end(art);
+      } catch { res.writeHead(404, CORS).end(); }
+      return;
+    }
     if (P === "/stream/open" && req.method === "GET") {
       const t = u0.searchParams.get("t") || "";
       const rec = STREAM_TICKETS.get(t);
@@ -2261,7 +2315,7 @@ const server = http.createServer(async (req, res) => {
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
         const url = issueStreamTicket(String(body.sys || ""));
         if (!url) { jsonRes(res, 404, { error: "unknown system" }); return; }
-        jsonRes(res, 200, { url });
+        jsonRes(res, 200, { url, job: latestStreamJob.get(STREAM_SYSTEMS[String(body.sys)].container)?.id || null });
       }).catch(() => res.writeHead(400, CORS).end("bad body"));
       return;
     }
@@ -2272,7 +2326,8 @@ const server = http.createServer(async (req, res) => {
         let body = {};
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
         const sys = String(body.sys || "");
-        if (!requestStreamStop(sys, "viewer left")) { jsonRes(res, 404, { error: "unknown system" }); return; }
+        if (!STREAM_SYSTEMS[sys]) { jsonRes(res, 404, { error: "Unknown console." }); return; }
+        if (!requestStreamStop(sys, "viewer left", body.job)) { jsonRes(res, 409, { error: "A newer game has replaced this session. It has not been stopped." }); return; }
         jsonRes(res, 200, { ok: true });
       }).catch(() => res.writeHead(400, CORS).end("bad body"));
       return;

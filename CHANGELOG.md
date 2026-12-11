@@ -1,6 +1,28 @@
 # Changelog
 
+## 3.43
+- Stream shelves use existing metadata and artwork. Prepared PS3 disc dumps
+  use their own titles and icons; duplicate serials, packages, unprepared ISOs
+  and incomplete dumps stay off the play shelf without deleting files. Xbox
+  release directories supply readable names, with separate disc numbers.
+- Starting a stream now shows file checks, previous-game shutdown, emulator
+  startup and actionable errors. A confirmed process opens the stream; this
+  is not advertised as a verified game boot. Cancel and Quit game confirm
+  that the emulator process has stopped. Concurrent starts are rejected.
+- Controller setup shows locally detected pads, live buttons and axes, with
+  standard PlayStation/Xbox labels and a separate emulator-mapping checklist.
+  Physical controller input through the emulator still needs an operator test.
+- Includes the Dreamcast ROM-symlink mount repair, complete RPCS3 firmware
+  reinstall and wrapped-process quit fix from the actual boot tests below.
+- `ssw-v3.43`, both `?v=3.43`. The server now imports `stream-support.mjs`:
+  copy both server files to the live location before restarting the service.
+
 ## 3.40
+- **Boot-test corrections (2026-12-10):** Dreamcast's absolute ROM
+  symlink targets need an additional read-only container mount. RPCS3's
+  incomplete 4.91 firmware install was repaired from the existing PUP;
+  its quit matcher now targets `AppRun.wrapped`, which is the actual
+  command line used by this AppImage. The server fix is active locally.
 - **A three-second open.** The site shows the RetroVerse mark and “Grab a
   beer and play.” once each visit, then gets out of the way. A tap skips it.
   The phone app plays the same sting every time it opens, and the site stays
