@@ -1,3 +1,24 @@
+## Session 2026-12-10 (night): more streams and the open sting (3.40)
+
+- Dreamcast, Naomi, Naomi 2, Naomi GD-ROM and Atomiswave share one Flycast
+  container (`selkies-flycast`, tailnet :8726, host `127.0.0.1:8091`).
+  Xbox 360 is Xenia Canary (`selkies-xenia`, :8734 / `127.0.0.1:8099`).
+  PS3 is RPCS3 (`selkies-rpcs3`, :8735 / `127.0.0.1:8101`). No browser core
+  exists for these. Vita was skipped: the folder is a Vita3K prefix, not
+  a set of games the site can launch.
+- The Selkies desktop's OpenGL is llvmpipe. Flycast must use Vulkan
+  (`pvr.rend = 4` in `emu.cfg`); that path sees the RTX 5070. Xenia also
+  uses that Vulkan device, but the AppImage needs `libsdl3-0` and the
+  extract must be world-readable (`portable.txt` is otherwise EACCES).
+- PS3 firmware from `PS3UPDAT491.PUP` is installed in the container
+  (`dev_flash/vsh/module/vsh.self`). RPCS3 noted 4.93 is newer than this
+  4.91 file. The welcome window can appear on the first stream; it is not
+  a failed launch.
+- The site sting is `#intro` (logo plus "Grab a beer and play."), once a
+  session, skipped in the app, on `/player.html`, and on a direct game
+  link. The app plays its own 3 second sting on every cold start, then the
+  old first-run help card only if it has never been seen.
+
 ## Session 2026-12-10 (later): stream quit and Amiga 500 (3.39)
 
 - The six Selkies containers were **missing** (`docker ps -a` had none).

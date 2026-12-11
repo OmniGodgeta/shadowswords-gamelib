@@ -51,6 +51,47 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 [hidden] { display: none !important; }
 ::selection { background: var(--pink); color: #fff; }
 
+/* Opening sting. Three seconds, once a session. The app plays its own and
+   skips this one. A direct game link skips it too. */
+#intro {
+  position: fixed; inset: 0; z-index: 10000;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(520px 280px at 50% 42%, rgba(224,122,61,.18), transparent 70%),
+    #0c0b09;
+  cursor: pointer;
+}
+html.intro-skip #intro { display: none; }
+.intro-card { width: min(560px, 86vw); text-align: center; }
+.intro-rule {
+  height: 2px; width: 0; margin: 0 auto 22px;
+  background: linear-gradient(90deg, transparent, #e4b15a, #e07a3d, transparent);
+  animation: intro-rule .7s ease forwards;
+}
+.intro-logo {
+  width: min(440px, 78vw); height: auto; margin: 0 auto;
+  opacity: 0; transform: translateY(10px);
+  animation: intro-logo .8s ease .35s forwards;
+}
+.intro-line {
+  margin: 22px 0 0;
+  color: #f6f1e7;
+  font-size: clamp(18px, 2.4vw, 26px);
+  letter-spacing: -.02em;
+  opacity: 0;
+  animation: intro-line .7s ease 1.15s forwards;
+}
+#intro.intro-out { animation: intro-away .45s ease forwards; }
+@keyframes intro-rule { to { width: min(220px, 40vw); } }
+@keyframes intro-logo { to { opacity: 1; transform: none; } }
+@keyframes intro-line { to { opacity: 1; } }
+@keyframes intro-away { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .intro-rule, .intro-logo, .intro-line { animation: none; opacity: 1; transform: none; }
+  .intro-rule { width: min(220px, 40vw); }
+  #intro.intro-out { animation: none; opacity: 0; }
+}
+
 /* faint CRT scanlines + phosphor tint */
 .scanlines {
   position: fixed; inset: 0; z-index: 100; pointer-events: none;

@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.40
+- **A three-second open.** The site shows the RetroVerse mark and “Grab a
+  beer and play.” once each visit, then gets out of the way. A tap skips it.
+  The phone app plays the same sting every time it opens, and the site stays
+  quiet inside the app so it does not play twice. A game you open directly
+  does not wait on it.
+- **Dreamcast, Naomi, Naomi 2, Naomi GD-ROM and Atomiswave stream through
+  Flycast.** Xbox 360 streams through Xenia Canary’s Linux build. PlayStation
+  3 streams through RPCS3. None of these have a browser core. Vita’s folder
+  is an installed Vita3K prefix, not a set of game files the site can launch.
+  `ssw-v3.40`, `?v=3.40`. Restart `arcade-server.service`. New containers:
+  `selkies-flycast` (:8726), `selkies-xenia` (:8734), `selkies-rpcs3` (:8735).
+  Flycast is set to Vulkan, because the streamed desktop's OpenGL is
+  software. Xenia needs `libsdl3-0`. PS3 firmware 4.91 is installed in the
+  container; RPCS3 knows a 4.93 update exists.
+
 ## 3.39
 - **Closing a streamed console stops the emulator on this machine.** The
   library page tells the server when its stream tab closes. The phone app

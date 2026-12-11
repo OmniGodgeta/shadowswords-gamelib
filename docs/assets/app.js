@@ -2626,6 +2626,13 @@ const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "wiiu", name: "Wii U", icon: "🎮" },
   { id: "n3ds", name: "Nintendo 3DS", icon: "🎮" },
   { id: "switch", name: "Nintendo Switch", icon: "🎮" },
+  { id: "dreamcast", name: "Dreamcast", icon: "🎮" },
+  { id: "naomi", name: "Naomi", icon: "🎮" },
+  { id: "naomi2", name: "Naomi 2", icon: "🎮" },
+  { id: "naomigd", name: "Naomi GD-ROM", icon: "🎮" },
+  { id: "atomiswave", name: "Atomiswave", icon: "🎮" },
+  { id: "xbox360", name: "Xbox 360", icon: "🎮" },
+  { id: "ps3", name: "PlayStation 3", icon: "🎮" },
 ] : [];
 async function routeStream(sys) {
   const token = ++state.render;

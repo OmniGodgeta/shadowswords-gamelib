@@ -131,6 +131,9 @@ page stays un-isolated so YouTube embeds keep working). The hard-blocked
 list (no WASM core on the stable CDN): PS2/3/4/5, Vita, GC/Wii/WiiU,
 Switch/3DS, Xbox/360, Dreamcast/NAOMI/Model2-3, Atari800, X68000, MSX.
 Saturn's core exists, but this library has no Saturn ROMs.
+Dreamcast, Naomi, Atomiswave, Xbox 360 and PS3 stream (`selkies-flycast`
+on :8726, `selkies-xenia` on :8734, `selkies-rpcs3` on :8735). Vita is an
+installed Vita3K prefix, not a folder of launchable game files.
 Closing a streamed game posts `/stream/stop`; the idle watcher is the
 backstop (about 12s with no viewer) and it kills an autostarted emulator
 that comes back after that quit.

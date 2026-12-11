@@ -951,6 +951,9 @@ const CEMU_URL = "https://retroverse.tail51f9d6.ts.net:8725/";
 const PANDA3DS_URL = "https://retroverse.tail51f9d6.ts.net:8727/";
 // 8728/8729 belong to other tailnet services on this host, not RetroVerse.
 const CITRON_URL = "https://retroverse.tail51f9d6.ts.net:8731/";
+const FLYCAST_URL = "https://retroverse.tail51f9d6.ts.net:8726/";
+const XENIA_URL = "https://retroverse.tail51f9d6.ts.net:8734/";
+const RPCS3_URL = "https://retroverse.tail51f9d6.ts.net:8735/";
 const STREAM_ORIGIN = "https://retroverse.tail51f9d6.ts.net";
 const STREAM_TICKETS = new Map();
 function streamCreds() {
@@ -1033,6 +1036,16 @@ const fullscreenForcer = (killPattern) =>
 // dlopen("libudev.so.1") reuses it once it's preloaded. Dolphin's AppImage
 // is "sharun"-packed, and sharun drops LD_PRELOAD unless
 // SHARUN_ALLOW_LD_PRELOAD=1 (its --help says so). Harmless for the rest.
+// Flycast reads dc_boot.bin / naomi.zip from its data dir. The host BIOS
+// folder is mounted read-only at /opt/dc-bios; copy once per launch so a
+// read-only drive still boots. Dreamcast, Naomi and Atomiswave share this.
+const flycastLaunch = (p) =>
+  "mkdir -p /home/ubuntu/.local/share/flycast/data /home/ubuntu/.config/flycast && " +
+  "cp -n /opt/dc-bios/dc_boot.bin /opt/dc-bios/dc_flash.bin /opt/dc-bios/naomi.zip /opt/dc-bios/naomi2.zip /opt/dc-bios/awbios.zip /home/ubuntu/.local/share/flycast/data/ 2>/dev/null; " +
+  "touch /home/ubuntu/.config/flycast/emu.cfg && " +
+  "grep -q '^pvr.rend' /home/ubuntu/.config/flycast/emu.cfg && sed -i 's/^pvr.rend.*/pvr.rend = 4/' /home/ubuntu/.config/flycast/emu.cfg || printf '\\n[config]\\npvr.rend = 4\\n' >> /home/ubuntu/.config/flycast/emu.cfg; " +
+  "DISPLAY=:20 HOME=/home/ubuntu XDG_DATA_HOME=/home/ubuntu/.local/share XDG_CONFIG_HOME=/home/ubuntu/.config " +
+  `nohup /opt/flycast-extracted/AppRun '${p}' >/tmp/flycast-launch.log 2>&1 & disown; ${fullscreenForcer("flycast")}`;
 const SESSION_ENV =
   "export SHARUN_ALLOW_LD_PRELOAD=1 " +
   "LD_PRELOAD=/usr/lib/x86_64-linux-gnu/selkies_input_interposer.so:/usr/lib/x86_64-linux-gnu/libudev.so.1.0.0-fake " +
@@ -1161,6 +1174,79 @@ const STREAM_SYSTEMS = {
     // so this matches the real emulator (and nothing else in the container).
     killPattern: "citron.exe",
     launch: (p) => `DISPLAY=:20 nohup wine /opt/citron/citron.exe -f -g 'Z:${p}' >/tmp/citron-launch.log 2>&1 & disown; ${fullscreenForcer('citron.exe')}`,
+  },
+  // One Flycast for every Sega board it plays. Launching Naomi quits a
+  // Dreamcast game, same as Wii quitting GameCube.
+  dreamcast: {
+    container: "selkies-flycast",
+    hostPort: 8091,
+    containerRoot: "/home/ubuntu/Games/dreamcast",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "dreamcast"),
+    exts: new Set([".chd", ".cdi", ".gdi", ".cue"]),
+    url: FLYCAST_URL,
+    killPattern: "flycast",
+    launch: flycastLaunch,
+  },
+  naomi: {
+    container: "selkies-flycast",
+    hostPort: 8091,
+    containerRoot: "/home/ubuntu/Games/naomi",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "naomi"),
+    exts: new Set([".zip", ".chd", ".7z"]),
+    url: FLYCAST_URL,
+    killPattern: "flycast",
+    launch: flycastLaunch,
+  },
+  naomi2: {
+    container: "selkies-flycast",
+    hostPort: 8091,
+    containerRoot: "/home/ubuntu/Games/naomi2",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "naomi2"),
+    exts: new Set([".zip", ".chd", ".7z"]),
+    url: FLYCAST_URL,
+    killPattern: "flycast",
+    launch: flycastLaunch,
+  },
+  naomigd: {
+    container: "selkies-flycast",
+    hostPort: 8091,
+    containerRoot: "/home/ubuntu/Games/naomigd",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "naomigd"),
+    exts: new Set([".zip", ".chd", ".7z"]),
+    url: FLYCAST_URL,
+    killPattern: "flycast",
+    launch: flycastLaunch,
+  },
+  atomiswave: {
+    container: "selkies-flycast",
+    hostPort: 8091,
+    containerRoot: "/home/ubuntu/Games/atomiswave",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "atomiswave"),
+    exts: new Set([".chd", ".zip"]),
+    url: FLYCAST_URL,
+    killPattern: "flycast",
+    launch: flycastLaunch,
+  },
+  xbox360: {
+    container: "selkies-xenia",
+    hostPort: 8099,
+    containerRoot: "/home/ubuntu/Games/xbox360",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "xbox360"),
+    exts: new Set([".iso"]),
+    url: XENIA_URL,
+    killPattern: "xenia",
+    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/xenia-extracted/AppRun '${p}' >/tmp/xenia-launch.log 2>&1 & disown; ${fullscreenForcer('xenia')}`,
+  },
+  ps3: {
+    container: "selkies-rpcs3",
+    hostPort: 8101,
+    containerRoot: "/home/ubuntu/Games/ps3",
+    hostRoot: path.join(os.homedir(), "Games", "roms", "ps3"),
+    exts: new Set([".iso", ".pkg"]),
+    folderMarker: "PS3_GAME",
+    url: RPCS3_URL,
+    killPattern: "rpcs3",
+    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/rpcs3-extracted/AppRun '${p}' >/tmp/rpcs3-launch.log 2>&1 & disown; ${fullscreenForcer('rpcs3')}`,
   },
 };
 function listStreamGames(sys) {
