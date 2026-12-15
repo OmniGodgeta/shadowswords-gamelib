@@ -7,10 +7,11 @@ const party = () => ({ members: new Map([
   ['watcher', { cid: 'watcher', who: 'Watcher', watcher: true }],
 ]), turns: [] });
 
-test('only joined watchers may request a turn and duplicate requests keep their queue slot', () => {
+test('any party member may ask to play and duplicate requests keep their queue slot', () => {
   const p = party();
   assert.match(requestPartyTurn(p, { cid: 'missing', who: 'Guest' }).error, /join the party/);
-  assert.match(requestPartyTurn(p, { cid: 'player', who: 'Player' }).error, /only a watcher/);
+  assert.equal(requestPartyTurn(p, { cid: 'player', who: 'Player' }, 500, () => 'zzzz').created, true);
+  cancelPartyTurn(p, 'player', 600);
   const first = requestPartyTurn(p, { cid: 'watcher', who: 'Watcher' }, 1000, () => 'abcd');
   const duplicate = requestPartyTurn(p, { cid: 'watcher', who: 'Watcher' }, 2000, () => 'efgh');
   assert.equal(first.created, true);

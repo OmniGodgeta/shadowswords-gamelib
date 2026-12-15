@@ -3537,7 +3537,7 @@ function initChatFab() {
 // a call alive with the app closed. The web side is a small mesh: each member
 // peers with every other member. The lower CID is always the offerer so both
 // sides agree who negotiates without glare.
-const PARTY = { id: null, name: "", owner: null, members: [], turns: [], pcs: new Map(),
+const PARTY = { id: null, name: "", owner: null, members: [], turns: [], stream: null, seats: [], pcs: new Map(),
   local: null, micTrack: null, alive: false, pollT: 0, pingT: 0, after: 0, muted: false, watcher: false, streamAccess: null };
 let _partyCallBox = null;
 const partyWho = () => AUTH.user?.display || prefs().netplayName || "Guest";
@@ -3577,6 +3577,7 @@ function partyAdopt(d) {
   PARTY.id = d.id; PARTY.name = d.name || PARTY.name; PARTY.owner = d.owner || PARTY.owner;
   PARTY.members = d.members || [];
   PARTY.turns = d.turns || [];
+  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
   if (!PARTY.alive) { PARTY.alive = true; partyPollLoop(); partyStartPing(); }
   partyRemember();
   partyRenderUI();
@@ -3613,15 +3614,18 @@ function partyStreamAccess() {
 }
 async function partyTurnAction(action, targetCid = "") {
   if (!PARTY.id) return;
-  const access = ["accept", "decline"].includes(action) ? partyStreamAccess() : null;
-  if (["accept", "decline"].includes(action) && !access) throw new Error("Only the owner of a secure stream can approve a turn.");
+  const ownerAction = ["accept", "decline", "takeback"].includes(action);
+  const access = ownerAction ? partyStreamAccess() : null;
+  if (ownerAction && !access) throw new Error("Only the person who started the game can do that.");
   const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, who: partyWho(), action, targetCid },
     access ? { authorization: `Bearer ${access.token}` } : {});
   PARTY.turns = d.turns || [];
+  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
   partyRenderUI();
-  if (action === "request") toast("Turn requested — the current player keeps control");
-  else if (action === "cancel") toast("Turn request cancelled");
-  else toast(action === "accept" ? "Turn handed off. You still own the session." : "Turn request declined");
+  if (action === "request") toast("Asked to play — you'll get your own controller seat if they say yes");
+  else if (action === "cancel") toast("Request cancelled");
+  else if (action === "takeback") toast("Seat taken back — they can still watch");
+  else toast(action === "accept" ? `They're in as Player ${d.slot || "2"}` : "Request declined");
 }
 async function partyJoinCall(watcher) {
   if (!PARTY.id) { await partyCreateStart(); return; }
@@ -3629,6 +3633,8 @@ async function partyJoinCall(watcher) {
     try {
       const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, action: "cancel" });
       PARTY.turns = d.turns || [];
+      if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
     } catch { /* expiry still removes the request */ }
   }
   PARTY.watcher = !!watcher;
@@ -3678,7 +3684,7 @@ async function partyLeave() {
   await partyLeaveCall();
   if (PARTY.id) { try { await partyPost("/party/leave", { id: PARTY.id, cid: CID }); } catch { /* */ } }
   PARTY.alive = false; clearTimeout(PARTY.pollT); clearInterval(PARTY.pingT);
-  PARTY.id = null; PARTY.members = []; PARTY.owner = null; PARTY.after = 0;
+  PARTY.id = null; PARTY.members = []; PARTY.owner = null; PARTY.stream = null; PARTY.seats = []; PARTY.turns = []; PARTY.after = 0;
   partyRemember();
   toast("Left the party");
   partyRenderUI();
@@ -3723,6 +3729,9 @@ function partyStartPing() {
         if (!d || !PARTY.alive) return;
         PARTY.members = d.members || PARTY.members;
         PARTY.turns = d.turns || [];
+      if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+        if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
         partyRenderUI();
         const mine = (d.members || []).some((m) => m.cid === CID);
         if (!mine && PARTY.id) {
@@ -3742,7 +3751,7 @@ async function partyResume() {
       for (const [, pc] of PARTY.pcs) { try { pc.close(); } catch { /* */ } }
       PARTY.pcs.clear();
       PARTY.alive = false; clearTimeout(PARTY.pollT); clearInterval(PARTY.pingT);
-      PARTY.id = null; PARTY.members = []; PARTY.owner = null;
+      PARTY.id = null; PARTY.members = []; PARTY.owner = null; PARTY.stream = null; PARTY.seats = []; PARTY.turns = [];
       partyRemember();
       partyNotifyApp(false, false);
       partyRenderUI();
@@ -3915,6 +3924,8 @@ async function partyPollLoop() {
       if (Number.isFinite(d.after)) PARTY.after = d.after;
       PARTY.members = d.members || [];
       PARTY.turns = d.turns || [];
+      if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
       PARTY.owner = d.owner || PARTY.owner; PARTY.name = d.name || PARTY.name;
       for (const m of (d.msgs || [])) await partyHandleSig(m);
       partyReconcile();
@@ -3942,27 +3953,45 @@ function renderPartyCall(box) {
         el("span", { className: "live-dot" }),
         el("strong", { textContent: (m.who || "Someone") + (m.cid === CID ? " (you)" : "") }),
         m.watcher ? el("span", { className: "hint", textContent: "listening" }) : el("span", { className: "hint", textContent: m.muted ? "🔇" : "🎙" })))));
-    const myTurn = PARTY.turns.find((turn) => turn.cid === CID);
-    if (PARTY.watcher) {
-      kids.push(el("button", { className: "btn btn-ghost sm", textContent: myTurn ? "Cancel turn request" : "Request a turn",
-        title: "Requesting a turn does not interrupt the current player",
-        onclick: () => partyTurnAction(myTurn ? "cancel" : "request").catch((e) => toast(`Turn request failed: ${e.message}`)) }));
-      if (myTurn) {
-        const position = PARTY.turns.findIndex((turn) => turn.cid === CID) + 1;
-        kids.push(el("p", { className: "hint", textContent: `You are #${position} in the turn queue. The current player keeps control.` }));
+    // Streamed console seats: whoever started the game is Player 1; each
+    // friend they let in gets their own controller seat (2-4).
+    const st = PARTY.stream;
+    if (st) {
+      const access = partyStreamAccess();
+      const isOwner = !!access && access.job === st.job;
+      const seats = PARTY.seats || [];
+      const mySeat = seats.find((x) => x.cid === CID);
+      const myTurn = PARTY.turns.find((turn) => turn.cid === CID);
+      kids.push(el("p", { className: "hint", textContent: `🎮 ${st.name || "A game"} is streaming · Player 1: ${isOwner ? "you" : (st.ownerWho || "host")}` }));
+      for (const seat of seats) {
+        const row = el("div", { className: "party-member hint" }, el("span", { textContent: `Player ${seat.slot}: ${seat.cid === CID ? "you" : seat.who}` }));
+        if (isOwner) row.append(el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Take back",
+          title: "They go back to watching and the seat is freed",
+          onclick: () => partyTurnAction("takeback", seat.cid).catch((e) => toast(`Couldn't take the seat back: ${e.message}`)) }));
+        kids.push(row);
       }
-    } else if (PARTY.turns.length) {
-      kids.push(el("p", { className: "hint", textContent: `${PARTY.turns.length} turn request${PARTY.turns.length === 1 ? "" : "s"} waiting` }));
-      const streamAccess = partyStreamAccess();
-      for (const turn of PARTY.turns) {
-        const request = el("div", { className: "party-member hint" }, el("span", { textContent: `${turn.who || "A watcher"} requested a turn` }));
-        if (streamAccess) {
-          request.append(el("button", { className: "btn btn-primary sm", type: "button", textContent: "Accept",
-            onclick: () => partyTurnAction("accept", turn.cid).catch(e => toast(`Couldn't hand off control: ${e.message}`)) }));
-          request.append(el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Decline",
-            onclick: () => partyTurnAction("decline", turn.cid).catch(e => toast(`Couldn't decline: ${e.message}`)) }));
+      if (isOwner) {
+        for (const turn of PARTY.turns) {
+          const request = el("div", { className: "party-member hint" }, el("span", { textContent: `${turn.who || "A friend"} wants to play` }));
+          request.append(el("button", { className: "btn btn-primary sm", type: "button", textContent: "Let them play",
+            onclick: () => partyTurnAction("accept", turn.cid).catch((e) => toast(`Couldn't add them: ${e.message}`)) }));
+          request.append(el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Not now",
+            onclick: () => partyTurnAction("decline", turn.cid).catch((e) => toast(`Couldn't decline: ${e.message}`)) }));
+          kids.push(request);
         }
-        kids.push(request);
+      } else if (st.ownerCid !== CID) {
+        if (mySeat) {
+          kids.push(el("button", { className: "btn btn-primary sm", type: "button", textContent: `🎮 Play as Player ${mySeat.slot}`,
+            title: "Opens the stream with your controller seat (use your own controller)",
+            onclick: () => openStreamTicket(st.sys) }));
+        } else {
+          kids.push(el("button", { className: "btn btn-ghost sm", type: "button", textContent: "👀 Watch",
+            onclick: () => openStreamTicket(st.sys) }));
+          kids.push(el("button", { className: "btn btn-primary sm", type: "button", textContent: myTurn ? "Cancel request" : "🙋 Ask to play",
+            title: "The host decides; you'd get your own controller seat",
+            onclick: () => partyTurnAction(myTurn ? "cancel" : "request").catch((e) => toast(`Couldn't ask: ${e.message}`)) }));
+          if (myTurn) kids.push(el("p", { className: "hint", textContent: "Waiting for the host to let you in." }));
+        }
       }
     }
     if (!inCall) {

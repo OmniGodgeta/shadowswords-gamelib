@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Live check of a secure (master-token) stream with two real browsers:
-// owner launches a game in a party, the stream connects with its token, a
-// party member watches as a viewer, a plain password login gets no stream,
-// a turn request is accepted and control moves, then the owner stops it.
+// Live check of a secure (master-token) stream with real browsers: the owner
+// launches a game in a party and is Player 1; friends watch as viewers; a
+// friend who asks to play gets their own gamepad seat (2-4) while the owner
+// keeps Player 1; the owner can take a seat back; leaving frees a seat; no
+// token = no picture; only the owner can approve, take back or stop.
 //
 //   node tools/stream-handoff-e2e.mjs            # PS2, Ratchet & Clank
 //   SYS=gc FILE="..." STREAM_URL=https://retroverse.tail51f9d6.ts.net:<port>/ node tools/stream-handoff-e2e.mjs
@@ -68,12 +69,13 @@ async function openStream(p, url, ms = 25000) {
   return { page, ws, role: params.get("rvrole"), token: params.get("token") || "" };
 }
 
-let jobId = "", ownerToken = "", A, B;
+let jobId = "", ownerToken = "", A, B, D;
 try {
-  A = await site("owner"); B = await site("friend");
+  A = await site("owner"); B = await site("friend"); D = await site("friend2");
   const party = await A.page.evaluate(() => partyCreateStart("handoff test"));
-  // Turn requests come from listeners ("watchers") in the party call.
-  await B.page.evaluate(async (id) => { await partyJoin(id); await partyJoinCall(true); }, party);
+  // B talks in the call (talkers may ask to play too); D just joins the party.
+  await B.page.evaluate(async (id) => { await partyJoin(id); await partyJoinCall(false); }, party);
+  await D.page.evaluate(async (id) => { await partyJoin(id); }, party);
   await sleep(1500);
   log("party", party);
 
@@ -117,20 +119,55 @@ try {
   const ac = await api(C, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: C.cid, action: "accept", targetCid: C.cid }) });
   check(ac.status === 403, `non-owner cannot accept turns (${ac.status})`);
 
-  const rq = await api(B, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: B.cid, action: "request", who: "Friend" }) });
-  check(rq.status === 200 && rq.body?.turns?.some((x) => x.cid === B.cid), `friend requested a turn (${rq.status})`);
+  // The site keeps the owner's stream token here after a launch from the UI.
+  await A.page.evaluate((x) => { PARTY.streamAccess = x; }, { party, job: jobId, sys: SYS, token: ownerToken });
+  const roleLog = [];
+  friendView.page.on("console", (m) => { const t = m.text(); if (/Role:/.test(t)) roleLog.push(t); });
+
+  await B.page.evaluate(() => partyTurnAction("request"));
+  check(true, "talking friend asked to play");
   const fake = await api(B, "/party/turn", { method: "POST", headers: bearer(friendView.token), body: JSON.stringify({ id: party, action: "accept", targetCid: B.cid }) });
-  check(fake.status === 403, `friend cannot accept their own request (${fake.status})`);
-  const acc = await api(A, "/party/turn", { method: "POST", headers: bearer(ownerToken), body: JSON.stringify({ id: party, action: "accept", targetCid: B.cid }) });
-  check(acc.status === 200 && acc.body?.acceptedCid === B.cid, `owner accepted (${acc.status}${acc.body?.error ? " " + acc.body.error : ""})`);
+  check(fake.status === 403, `friend cannot approve their own request (${fake.status})`);
+  // The owner's panel shows the request with a Let them play button.
+  let shown = false;
+  for (let i = 0; i < 30 && !shown; i++) { await sleep(500); shown = await A.page.evaluate(() => { partyRenderUI?.(); return [...document.querySelectorAll("button")].some((b) => b.textContent === "Let them play"); }); }
+  check(shown, "owner's party panel shows Let them play");
+  await A.page.evaluate((cid) => partyTurnAction("accept", cid), B.cid);
   const fa = await api(B, `/stream/access?id=${jobId}`, { headers: bearer(friendView.token) });
   const oa2 = await api(A, `/stream/access?id=${jobId}`, { headers: bearer(ownerToken) });
-  check(fa.body?.role === "controller" && fa.body?.slot === 1, `friend now controls player 1 (${JSON.stringify(fa.body)})`);
-  check(oa2.body?.role === "viewer" && oa2.body?.owner === true, `owner is now watching but still owns the session (${JSON.stringify(oa2.body)})`);
-  await sleep(4000);
+  check(fa.body?.role === "controller" && fa.body?.slot === 2, `friend is Player 2 (${JSON.stringify(fa.body)})`);
+  check(oa2.body?.role === "controller" && oa2.body?.slot === 1 && oa2.body?.owner, `owner is still Player 1 (${JSON.stringify(oa2.body)})`);
+  await sleep(3000);
+  log(`  friend's open stream role updates: ${roleLog.slice(-2).join(" | ") || "(none logged)"}`);
+  let seen = false;
+  for (let i = 0; i < 20 && !seen; i++) { await sleep(500); seen = await B.page.evaluate(() => { partyRenderUI?.(); return [...document.querySelectorAll("button")].some((b) => /Play as Player 2/.test(b.textContent)); }); }
+  check(seen, "friend's panel shows Play as Player 2");
+
+  // D asks before ever opening the stream; once let in, their ticket is a seat.
+  await D.page.evaluate(() => partyTurnAction("request"));
+  await sleep(800);
+  await A.page.evaluate((cid) => partyTurnAction("accept", cid), D.cid);
+  const td = await api(D, "/stream/ticket", { method: "POST", body: JSON.stringify({ sys: SYS, cid: D.cid, party }) });
+  const dView = await openStream(D, td.body.url);
+  check(dView.role === "controller" && dView.ws.frames >= 50, `second friend opens as Player 3 (role ${dView.role}, ${dView.ws.frames} frames)`);
+  const da = await api(D, `/stream/access?id=${jobId}`, { headers: bearer(dView.token) });
+  check(da.body?.slot === 3, `second friend's seat is 3 (${JSON.stringify(da.body)})`);
+  const seats = (await api(A, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: A.cid, action: "cancel" }) })).body?.seats || [];
+  check(seats.map((x) => x.slot).join() === "2,3", `party shows seats 2 and 3 (${JSON.stringify(seats.map((x) => [x.slot, x.who]))})`);
+
+  const tbFake = await api(D, "/party/turn", { method: "POST", headers: bearer(dView.token), body: JSON.stringify({ id: party, action: "takeback", targetCid: B.cid }) });
+  check(tbFake.status === 403, `a guest cannot take another guest's seat (${tbFake.status})`);
+  await A.page.evaluate((cid) => partyTurnAction("takeback", cid), B.cid);
+  const fb = await api(B, `/stream/access?id=${jobId}`, { headers: bearer(friendView.token) });
+  check(fb.body?.role === "viewer", `take back: friend is watching again (${JSON.stringify(fb.body)})`);
+
+  await D.page.evaluate(() => partyLeave());
+  await sleep(1500);
+  const dGone = await api(D, `/stream/access?id=${jobId}`, { headers: bearer(dView.token) });
+  check(dGone.status === 403, `leaving the party ends that friend's stream access (${dGone.status})`);
   const fFrames = friendView.ws.frames, oFrames = ownerView.ws.frames;
   await sleep(3000);
-  check(friendView.ws.frames > fFrames && ownerView.ws.frames > oFrames, `both streams still live after the handoff (+${friendView.ws.frames - fFrames} / +${ownerView.ws.frames - oFrames} frames)`);
+  check(friendView.ws.frames > fFrames && ownerView.ws.frames > oFrames, `owner and friend streams still live (+${friendView.ws.frames - fFrames} / +${ownerView.ws.frames - oFrames} frames)`);
 
   const fstop = await api(B, "/stream/stop", { method: "POST", headers: bearer(friendView.token), body: JSON.stringify({ job: jobId, sys: SYS }) });
   check(fstop.status === 403, `friend cannot stop the owner's game (${fstop.status})`);

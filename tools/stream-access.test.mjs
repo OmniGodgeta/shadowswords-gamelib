@@ -52,3 +52,26 @@ test('handoff only targets an existing viewer and revocation invalidates every t
   assert.equal(access.identify(viewer.token), null);
   assert.equal(access.table('job-a'), null);
 });
+
+test('guests get gamepad seats 2-4, owner keeps player 1, take-back and drop free a seat', () => {
+  const access = new StreamAccess();
+  const { token: owner } = access.create({ job: 'job-s', sys: 'ps2', ownerCid: 'host', partyId: 'p1' });
+  const guests = ['a', 'b', 'c', 'd'].map(cid => access.viewer('job-s', cid, true));
+  assert.equal(access.seat('job-s', 'host').error, 'not a guest in this session');
+  assert.equal(access.seat('job-s', 'a').slot, 2);
+  assert.equal(access.seat('job-s', 'a').slot, 2, 'seating twice keeps the seat');
+  assert.equal(access.seat('job-s', 'b').slot, 3);
+  const third = access.seat('job-s', 'c');
+  assert.equal(third.slot, 4);
+  assert.deepEqual(third.roles[owner], { role: 'controller', slot: 1, mk_control: true });
+  assert.deepEqual(third.roles[guests[2].token], { role: 'controller', slot: 4, mk_control: false });
+  assert.match(access.seat('job-s', 'd').error, /All 4/);
+  assert.deepEqual(access.seats('job-s'), [{ cid: 'a', slot: 2 }, { cid: 'b', slot: 3 }, { cid: 'c', slot: 4 }]);
+  assert.ok(access.unseat('job-s', 'b'));
+  assert.equal(access.unseat('job-s', 'host'), null);
+  assert.equal(access.seat('job-s', 'd').slot, 3, 'the freed seat is reused');
+  assert.equal(access.drop('job-s', 'host'), false);
+  assert.equal(access.drop('job-s', 'a'), true);
+  assert.equal(access.identify(guests[0].token), null);
+  assert.equal(access.seat('job-s', 'b').slot, 2);
+});

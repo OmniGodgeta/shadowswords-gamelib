@@ -656,7 +656,7 @@ function pruneParties() {
   const memberCut = now() - 3 * 60 * 1000;
   const partyCut = now() - 30 * 60 * 1000;  // empty and idle -> forget the room
   for (const [id, p] of PARTY) {
-    for (const [cid, m] of p.members) if (m.at < memberCut) { p.members.delete(cid); markLive(); }
+    for (const [cid, m] of p.members) if (m.at < memberCut) { void partyDropFromStream(p, cid).catch(() => {}); p.members.delete(cid); markLive(); }
     if (!p.members.size && p.at < partyCut) { PARTY.delete(id); markLive(); }
   }
 }
@@ -1458,6 +1458,28 @@ function monitorStreamJob(job, cfg) {
     if (Date.now() - job.spawned < 120000) setTimeout(check, 2000).unref?.();
   };
   setTimeout(check, 1000).unref?.();
+}
+// The party's live secure stream (if any) and who holds which seat, sent
+// with every party update so the panel can show Ask to play / Take back.
+function partyStreamJob(p) {
+  if (!p) return null;
+  for (const job of streamJobs.values()) {
+    if (job.secure && job.phase === "running" && !job.cancelled && job.partyId === p.id
+      && latestStreamJob.get(STREAM_SYSTEMS[job.sys]?.container) === job && STREAM_ACCESS.get(job.id)) return job;
+  }
+  return null;
+}
+function partyStreamInfo(p) {
+  const job = partyStreamJob(p);
+  if (!job) return { stream: null, seats: [] };
+  const session = STREAM_ACCESS.get(job.id);
+  const who = (cid) => p.members.get(cid)?.who || "Guest";
+  return { stream: { sys: job.sys, name: job.name, job: job.id, ownerCid: session.ownerCid, ownerWho: who(session.ownerCid) },
+    seats: STREAM_ACCESS.seats(job.id).map((x) => ({ ...x, who: who(x.cid) })) };
+}
+async function partyDropFromStream(p, cid) {
+  const job = partyStreamJob(p);
+  if (job && STREAM_ACCESS.drop(job.id, cid)) await applySelkiesTokenTable(job.sys, STREAM_ACCESS.table(job.id));
 }
 async function launchStreamGame(req, res, sys, body) {
   const cfg = STREAM_SYSTEMS[sys];
@@ -2343,7 +2365,7 @@ const server = http.createServer(async (req, res) => {
       p.at = now();
       markLive();
       prunePartyTurns(p);
-      jsonRes(res, 200, { id, name: p.name, owner: p.owner, members: [...p.members.values()], turns: p.turns }); return;
+      jsonRes(res, 200, { id, name: p.name, owner: p.owner, members: [...p.members.values()], turns: p.turns, ...partyStreamInfo(p) }); return;
     }
     if (P === "/party/ping" && req.method === "POST") {
       let b = {};
@@ -2358,13 +2380,17 @@ const server = http.createServer(async (req, res) => {
       if (m) { m.at = now(); if (typeof b.muted === "boolean") m.muted = b.muted; }
       p.at = now();
       prunePartyTurns(p);
-      jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, members: [...p.members.values()], turns: p.turns }); return;
+      jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, members: [...p.members.values()], turns: p.turns, ...partyStreamInfo(p) }); return;
     }
     if (P === "/party/leave" && req.method === "POST") {
       let b = {};
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       const p = PARTY.get(b.id);
-      if (p) { const cid = String(b.cid || ""); p.members.delete(cid); cancelPartyTurn(p, cid); if (!p.members.size) PARTY.delete(p.id); markLive(); }
+      if (p) {
+        const cid = String(b.cid || "");
+        await partyDropFromStream(p, cid).catch(() => {});
+        p.members.delete(cid); cancelPartyTurn(p, cid); if (!p.members.size) PARTY.delete(p.id); markLive();
+      }
       jsonRes(res, 200, { ok: true }); return;
     }
     if (P === "/party/turn" && req.method === "POST") {
@@ -2374,6 +2400,23 @@ const server = http.createServer(async (req, res) => {
       const p = PARTY.get(b.id);
       if (!p) { jsonRes(res, 404, { error: "no party" }); return; }
       const cid = String(b.cid || "");
+      if (b.action === "takeback") {
+        const ownerAccess = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+        const job = partyStreamJob(p);
+        if (!ownerAccess?.member.owner || !job || ownerAccess.session.job !== job.id) {
+          jsonRes(res, 403, { error: "Only the owner of this party's active stream can take a seat back." }); return;
+        }
+        const before = STREAM_ACCESS.table(job.id);
+        const result = STREAM_ACCESS.unseat(job.id, b.targetCid);
+        if (!result) { jsonRes(res, 409, { error: "That person is not playing right now." }); return; }
+        const applied = await applySelkiesTokenTable(job.sys, result.roles);
+        if (!applied.ok) {
+          STREAM_ACCESS.restore(job.id, before);
+          jsonRes(res, 503, { error: "The stream could not take the seat back. Try again." }); return;
+        }
+        p.at = now(); markLive();
+        jsonRes(res, 200, { ok: true, action: "takeback", turns: p.turns, ...partyStreamInfo(p) }); return;
+      }
       if (b.action === "accept" || b.action === "decline") {
         const ownerAccess = STREAM_ACCESS.identify(streamTokenFromRequest(req));
         const job = [...streamJobs.values()].find(x => x.secure && x.phase === "running" && x.partyId === p.id
@@ -2386,25 +2429,37 @@ const server = http.createServer(async (req, res) => {
           sessionOwnerCid: ownerAccess.session.ownerCid, targetCid: b.targetCid, action: b.action });
         if (result.error) { jsonRes(res, 403, { error: result.error }); return; }
         if (b.action === "accept") {
+          // Accepting gives the guest their own gamepad seat (2-4); the
+          // owner keeps Player 1. They need not have opened the stream yet:
+          // their next Watch/Play ticket carries the seat.
           const before = STREAM_ACCESS.table(job.id);
-          const transition = STREAM_ACCESS.handoff(job.id, result.acceptedCid);
-          if (!transition) { p.turns = turnsBefore; jsonRes(res, 409, { error: "That viewer has not opened this stream yet." }); return; }
-          const applied = await applySelkiesTokenTable(job.sys, transition.roles);
-          if (!applied.ok) {
-            STREAM_ACCESS.restore(job.id, before); p.turns = turnsBefore; markLive();
-            jsonRes(res, 503, { error: "The stream could not transfer control. The current player keeps control." }); return;
+          const created = !STREAM_ACCESS.members(job.id).includes(String(result.acceptedCid));
+          if (!STREAM_ACCESS.viewer(job.id, result.acceptedCid, true)) { p.turns = turnsBefore; jsonRes(res, 409, { error: "That person cannot join this stream." }); return; }
+          const seated = STREAM_ACCESS.seat(job.id, result.acceptedCid);
+          if (seated.error) {
+            if (created) STREAM_ACCESS.removeViewer(job.id, result.acceptedCid);
+            p.turns = turnsBefore; jsonRes(res, 409, { error: seated.error }); return;
           }
+          const applied = await applySelkiesTokenTable(job.sys, seated.roles);
+          if (!applied.ok) {
+            STREAM_ACCESS.restore(job.id, before);
+            if (created) STREAM_ACCESS.removeViewer(job.id, result.acceptedCid);
+            else STREAM_ACCESS.unseat(job.id, result.acceptedCid);
+            p.turns = turnsBefore; markLive();
+            jsonRes(res, 503, { error: "The stream could not add that player. Try again." }); return;
+          }
+          result.slot = seated.slot;
         }
         prunePartyTurns(p); p.at = now(); markLive();
-        jsonRes(res, 200, { ok: true, action: b.action, acceptedCid: result.acceptedCid || null,
-          declinedCid: result.declinedCid || null, turns: p.turns }); return;
+        jsonRes(res, 200, { ok: true, action: b.action, acceptedCid: result.acceptedCid || null, slot: result.slot || null,
+          declinedCid: result.declinedCid || null, turns: p.turns, ...partyStreamInfo(p) }); return;
       }
       const result = b.action === "request"
         ? requestPartyTurn(p, { cid, who: b.who })
         : b.action === "cancel" ? (cancelPartyTurn(p, cid), { ok: true }) : { error: "unknown action" };
       if (result.error) { jsonRes(res, 403, { error: result.error }); return; }
       prunePartyTurns(p); p.at = now(); markLive();
-      jsonRes(res, 200, { turns: p.turns }); return;
+      jsonRes(res, 200, { turns: p.turns, ...partyStreamInfo(p) }); return;
     }
     if (P === "/party/sig" && req.method === "POST") {
       let b = {};
@@ -2430,7 +2485,7 @@ const server = http.createServer(async (req, res) => {
       const msgs = p.msgs.filter((x) => x.n > after && x.from !== cid && (!x.to || x.to === cid));
       prunePartyTurns(p);
       jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, after: p.n,
-        members: [...p.members.values()], turns: p.turns, msgs }); return;
+        members: [...p.members.values()], turns: p.turns, msgs, ...partyStreamInfo(p) }); return;
     }
 
     // ---- lounge chat (one shared room, in memory) ----

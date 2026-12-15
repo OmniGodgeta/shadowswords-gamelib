@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.122
+Playing together on a streamed console, built for 1-4 remote players with
+their own controllers.
+- Whoever starts the game is Player 1. A friend taps **Ask to play**; the
+  host taps **Let them play** and the friend gets their own gamepad seat
+  (Player 2, 3 or 4). Everyone plays at once; nobody gives up Player 1.
+- Guests get the gamepad only; keyboard/mouse of the console desktop stays
+  with the host.
+- The host has **Take back** beside each seated player (back to watching,
+  seat freed). A friend who leaves the party, or drops out for 3 minutes,
+  loses their seat and stream access.
+- Anyone in the party may ask, talking or listening (it used to be listeners
+  only). A friend can be let in before opening the stream; their **Play as
+  Player N** button opens it with the seat.
+- Party updates carry the live stream and its seats (`stream`, `seats`).
+- `tools/stream-handoff-e2e.mjs` covers seats 2-3, take back, leave and
+  owner-only actions.
+
 ## Server (2026-12-15, Phase 3 start)
 - Secure (master-token) streams: `tools/selkies-secure-migrate.py`
   migrate/rollback/status. PS2 is the first migrated container (old one kept

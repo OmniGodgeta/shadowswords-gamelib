@@ -455,11 +455,11 @@ must be recreated exactly in any token migration.
 **Secure mode live (2026-12-15):** all 10 containers migrated
 (`tools/selkies-secure-migrate.py`). `tools/stream-handoff-e2e.mjs` passes
 15/15 live on PS2 and Big Screen (owner, viewer, no-token, outsider, request,
-accept, control moves, owner-only stop). Still open: a real phone as the
-friend taking a turn; whether people talking in the call (not just
-listeners) may request turns (today only listeners can); a "take control
-back" button for the owner; whether a turn should give keyboard/mouse
-(`mk_control`) or the gamepad only.
+accept, control moves, owner-only stop). Owner decisions 2026-12-15: 1-4
+remote players with their own controllers -> seats, not a passed
+controller. 3.122: Ask to play (anyone in the party) -> Let them play ->
+own gamepad seat 2-4, gamepad only; host keeps Player 1 + keyboard/mouse;
+Take back. Still open: a real phone as the seated friend.
 **Dependencies:** RV-01 ownership protection; Big Screen uses the same rules.
 **Done when:** two real clients can join, hand off and leave without killing
 another person's session, duplicating voice or silently restarting the game.

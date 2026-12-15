@@ -12,8 +12,9 @@ export function prunePartyTurns(party, at = Date.now()) {
 export function requestPartyTurn(party, { cid, who }, at = Date.now(), makeId = () => crypto.randomBytes(4).toString('hex')) {
   prunePartyTurns(party, at);
   const member = party.members?.get(String(cid || ''));
+  // Anyone in the party may ask to play (talking or listening); the stream
+  // owner decides. Guests play on their own controllers in seats 2-4.
   if (!member) return { error: 'join the party before requesting a turn' };
-  if (!member.watcher) return { error: 'only a watcher can request a turn' };
   const existing = party.turns.find((turn) => turn.cid === member.cid);
   if (existing) return { turn: existing, created: false };
   const turn = { id: makeId(), cid: member.cid, who: String(member.who || who || 'Guest').slice(0, 40),
@@ -34,7 +35,7 @@ export function resolvePartyTurn(party, { hostCid, sessionOwnerCid, targetCid, a
   if (!hostCid || String(hostCid) !== String(sessionOwnerCid || '')) return { error: 'only the stream owner can resolve a turn request' };
   if (!['accept', 'decline'].includes(action)) return { error: 'unknown action' };
   const member = party.members?.get(String(targetCid || ''));
-  if (!member || !member.watcher) return { error: 'that watcher is no longer in the party' };
+  if (!member) return { error: 'that person is no longer in the party' };
   const index = party.turns.findIndex(turn => turn.cid === member.cid);
   if (index < 0) return { error: 'that turn request has expired or was cancelled' };
   const [turn] = party.turns.splice(index, 1);

@@ -64,6 +64,51 @@ export class StreamAccess {
       roles: this.table(job) };
   }
 
+  // Seats: the owner is Player 1 (keyboard/mouse too). Each guest the owner
+  // lets in gets the lowest free gamepad slot 2-4, gamepad only, so up to
+  // four remote players with their own controllers play at once.
+  seat(job, cid) {
+    const session = this.#sessions.get(job);
+    const member = session?.members.get(String(cid || ''));
+    if (!session || !member || member.owner) return { error: 'not a guest in this session' };
+    if (member.role === 'controller') return { slot: member.slot, roles: this.table(job) };
+    const used = new Set([...session.members.values()].filter(m => m.role === 'controller').map(m => m.slot));
+    const slot = [2, 3, 4].find(n => !used.has(n));
+    if (!slot) return { error: 'All 4 player seats are taken' };
+    member.role = 'controller'; member.slot = slot; member.mk_control = false;
+    return { slot, roles: this.table(job) };
+  }
+
+  unseat(job, cid) {
+    const session = this.#sessions.get(job);
+    const member = session?.members.get(String(cid || ''));
+    if (!session || !member || member.owner || member.role !== 'controller') return null;
+    member.role = 'viewer'; member.slot = null; member.mk_control = false;
+    return { roles: this.table(job) };
+  }
+
+  // Remove a guest entirely (they left the party); their token stops working.
+  drop(job, cid) {
+    const session = this.#sessions.get(job);
+    const member = session?.members.get(String(cid || ''));
+    if (!session || !member || member.owner) return false;
+    session.members.delete(member.cid);
+    this.#tokens.delete(member.token);
+    return true;
+  }
+
+  seats(job) {
+    const session = this.#sessions.get(job);
+    if (!session) return [];
+    return [...session.members.values()].filter(m => !m.owner && m.role === 'controller')
+      .map(m => ({ cid: m.cid, slot: m.slot })).sort((a, b) => a.slot - b.slot);
+  }
+
+  members(job) {
+    const session = this.#sessions.get(job);
+    return session ? [...session.members.keys()] : [];
+  }
+
   restore(job, table) {
     const session = this.#sessions.get(job);
     if (!session || !table || typeof table !== 'object') return false;
