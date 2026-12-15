@@ -19,9 +19,11 @@ The service worker caches the app shell. If you change `docs/assets/app.js` or
 2. Bump **both** `?v=` query strings in `docs/index.html` (the `style.css` link
    and the `app.js` script — keep them equal to each other).
 3. Add a `CHANGELOG.md` entry.
-4. `git commit && git push`
-5. `./deploy.sh` (pushes to the public mirror; the self-hosted copy is already
-   live — see §2).
+4. `git commit && git push` (the self-hosted copy is already live — see §2).
+
+**Every agent session ends with a commit and push.** Dec 2026: three agents in a
+row left ~70 site versions (3.44–3.115) uncommitted for days. Commit as you go;
+never stop with work only on disk.
 
 Skip the bump and users keep running the old bundle until a second reload, or
 forever in the installed PWA / Android WebView.
@@ -33,23 +35,28 @@ The site version (`## [X.Y.Z]` in CHANGELOG), the SW `VERSION`, and the `?v=`
 number are three different counters. Keep the SW `VERSION` and `?v=` in lockstep;
 the CHANGELOG number moves independently.
 
-## 2. Two deploy targets, different behaviour
+## 2. One deploy target: self-hosted, tailnet-only
 
 | Target | URL | How it updates |
 |---|---|---|
-| **Self-hosted (primary)** | `https://retroverse.tail51f9d6.ts.net/` | `~/arcade-server.mjs` serves `docs/` **live**. Editing a file in `docs/` IS the deploy. `python3 build.py` alone refreshes the data. |
-| **Public mirror (browse-only)** | `https://omnigodgeta.github.io/shadowswords-gamelib/` | `./deploy.sh` runs `build.py` then force-pushes `docs/` to the `gh-pages` branch. ~30–60s GitHub Pages build lag after. |
+| **Self-hosted (only)** | `https://retroverse.tail51f9d6.ts.net/` | `~/arcade-server.mjs` serves `docs/` **live**. Editing a file in `docs/` IS the deploy. `python3 build.py` alone refreshes the data. |
 
-`main` = source only. `docs/data/` and `docs/media/` are gitignored (build
-output); `deploy.sh` copies the real files into its staging dir regardless.
+The public GitHub Pages mirror was **retired 2026-12-15** (owner's choice):
+the `gh-pages` branch is deleted and `deploy.sh` now refuses to run. Don't
+recreate it. (GitHub's API would not switch the Pages setting off; with no
+source branch it serves 404.)
 
-Test on the self-hosted URL — it has everything (ROMs, stats, clip server,
-Jellyfin). The mirror has no dynamic backend.
+`main` = source only. `docs/data/`, `docs/media/` and
+`docs/assets/stream-covers/` are gitignored (build output / box art; the repo
+is public).
 
-## 3. `~/arcade-server.mjs` is NOT in this repo
+## 3. `~/arcade-server.mjs` is a deployed copy of `server/arcade-server.mjs`
 
-It's a standalone file on `shadow`, run as `arcade-server.service` (systemd
---user). It serves `docs/` + ROMs + the dynamic API (`/play/stats`, `/thumb/`,
+Run as `arcade-server.service` (systemd --user). Deploy = copy
+`server/{arcade-server,party-turns,stream-access,stream-support}.mjs` to `~/`,
+`node --check`, restart the unit **only if RetroVerse is running**. RetroVerse
+stays **off at boot** (units disabled, containers `--restart no`); the owner
+starts/stops it from Super+Space (`~/.local/bin/retroverse-menu-control`). It serves `docs/` + ROMs + the dynamic API (`/play/stats`, `/thumb/`,
 `/gamevideo/`, `/emulatorjs/`, `/music/`, `/jellyfin/`, `/auth/`, …).
 
 - The server imports `stream-support.mjs`. Keep `server/stream-support.mjs`
@@ -66,8 +73,7 @@ It's a standalone file on `shadow`, run as `arcade-server.service` (systemd
 
 The owner's call (copyright, 2026-09-08). `tailscale serve` (tailnet-only) is
 live; `tailscale funnel` (public) is not. Don't re-suggest Funnel unless the
-owner raises it. The mirror is browse-only by design — Play/Movies need the
-tailnet.
+owner raises it. There is no public mirror any more (§2).
 
 ## 5. Frozen contracts with the Android app (`~/Work/shadowswords`)
 
@@ -322,9 +328,8 @@ or EmulatorJS `:8712` lockstep.
 **Build & test commands:**
 
 ```bash
-# RetroVerse web (after changes)
+# RetroVerse web (after changes): docs/ is live; just commit + push
 cd /home/shadowswords/Work/shadowswords-gamelib
-./deploy.sh
 
 # RetroVerse app (after changes)
 cd /home/shadowswords/Work/shadowswords

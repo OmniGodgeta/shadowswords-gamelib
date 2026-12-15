@@ -30,7 +30,7 @@ way rather than trusting whatever the new AppImage's own reported hash is.
 ## What's running
 
 ```
-docker run --name selkies-cemu -d --restart unless-stopped --shm-size=2g \
+docker run --name selkies-cemu -d --restart no --shm-size=2g \
   -p 8094:8080 \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \

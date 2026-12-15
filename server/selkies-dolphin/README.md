@@ -18,7 +18,7 @@ scheme as PS2.
 ## What's running
 
 ```
-docker run --name selkies-dolphin -d --restart unless-stopped --shm-size=2g \
+docker run --name selkies-dolphin -d --restart no --shm-size=2g \
   -p 8092:8080 \
   --gpus all --runtime nvidia \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \

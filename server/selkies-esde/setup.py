@@ -94,7 +94,7 @@ if inspect.returncode:
         secret.write(f'SELKIES_BASIC_AUTH_USER={auth["user"]}\nSELKIES_BASIC_AUTH_PASSWORD={auth["pass"]}\n')
         secret.flush()
         subprocess.run(['docker', 'run', '-d', '--name', 'selkies-esde',
-            '--restart', 'unless-stopped', '--shm-size', '1g', '--gpus', 'all',
+            '--restart', 'no', '--shm-size', '1g', '--gpus', 'all',
             '--runtime', 'nvidia', '-p', '127.0.0.1:8102:8080',
             '--env-file', secret.name, '-e', 'SELKIES_ENABLE_HTTPS=true',
             '-e', 'SELKIES_COMMAND_ENABLED=false',

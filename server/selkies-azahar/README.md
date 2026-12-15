@@ -34,7 +34,7 @@ steps" for that reasoning; Azahar cleared the bar Switch's "Eden" didn't.
 ## What's running
 
 ```
-docker run --name selkies-azahar -d --restart unless-stopped --shm-size=2g \
+docker run --name selkies-azahar -d --restart no --shm-size=2g \
   -p 8095:8080 \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \

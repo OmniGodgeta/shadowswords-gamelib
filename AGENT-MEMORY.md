@@ -403,9 +403,9 @@
 
 - The six Selkies containers were **missing** (`docker ps -a` had none).
   Images were still there. Recreate from each `server/selkies-*/README.md`
-  `docker run`, then `systemctl --user enable --now selkies-start.service`
-  so a reboot waits for the NTFS drive before `docker start`. Do not rely
-  on Docker's own restart alone: it fires before the ROM drive mounts.
+  `docker run` (superseded 2026-12-15: RetroVerse stays off at boot. Use
+  `--restart no`, keep `selkies-start.service` disabled, and start everything
+  from Super+Space -> Start Retroverse, i.e. `retroverse-menu-control start`).
 - Closing the stream tab (`watchStreamWindow`) or leaving the phone app
   (`POST /stream/stop`, app 1.6.18) quits the emulator. A leftover TCP
   connection from Tailscale used to keep the viewer count above zero, so

@@ -10,6 +10,9 @@
 Description=RetroVerse — start Selkies emulator streams once the ROM drive is mounted
 After=default.target
 
+# Kept DISABLED (2026-12-15): RetroVerse stays off at boot by owner choice.
+# Start it from Super+Space -> Start Retroverse (retroverse-menu-control).
+
 [Service]
 Type=oneshot
 # Up to 10 min for the drive (it mounts when the desktop session comes up).

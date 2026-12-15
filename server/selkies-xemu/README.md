@@ -23,7 +23,7 @@ is full of SEO-spam repos impersonating real projects (see the PS2 README's
 ## What's running
 
 ```
-docker run --name selkies-xemu -d --restart unless-stopped --shm-size=2g \
+docker run --name selkies-xemu -d --restart no --shm-size=2g \
   -p 8093:8080 \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \

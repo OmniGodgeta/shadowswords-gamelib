@@ -32,7 +32,7 @@ something Azahar never got close to for the exact same file.
 ## What's running
 
 ```
-docker run --name selkies-panda3ds -d --restart unless-stopped --shm-size=2g \
+docker run --name selkies-panda3ds -d --restart no --shm-size=2g \
   -p 8097:8080 \
   --gpus all --runtime nvidia \
   -e NVIDIA_DRIVER_CAPABILITIES=all \

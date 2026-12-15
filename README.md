@@ -26,9 +26,8 @@ Dark 10-foot UI, hash-routed vanilla JS, no frontend build step.
 
 | URL | Serves | Notes |
 |-----|--------|-------|
-| `https://retroverse.tail51f9d6.ts.net/` | the arcade + ROMs (same origin) | **primary.** tailnet always; public if Funnel is on |
+| `https://retroverse.tail51f9d6.ts.net/` | the arcade + ROMs (same origin) | **only** site. Tailnet-only (Funnel stays off; public mirror retired 2026-12-15) |
 | `https://retroverse.tail51f9d6.ts.net:8443/` | Jellyfin (movies) | ditto |
-| `https://omnigodgeta.github.io/shadowswords-gamelib/` | public mirror (browse only) | Play needs Funnel; Movies needs Funnel |
 
 The Android app (`~/Work/shadowswords`, another repo) is a WebView wrapper
 pointed at the tailnet URL.
@@ -44,16 +43,15 @@ pointed at the tailnet URL.
 One-time Tailscale enable (per node): `login.tailscale.com/f/serve?node=nbPLc1nrhS11CNTRL`
 and `.../f/funnel?node=nbPLc1nrhS11CNTRL`.
 
-## Rebuild + deploy
+## Rebuild
 
 ```sh
 cd ~/Work/shadowswords-gamelib
 python3 build.py     # regenerate docs/data + docs/media from ~/Games/roms + ~/ES-DE
-./deploy.sh          # runs build.py, then force-pushes docs/ to the gh-pages branch
 ```
 
 The self-hosted copy needs no deploy — `arcade-server` serves `docs/` live, so
-`python3 build.py` alone refreshes it. `deploy.sh` is only for the public mirror.
+`python3 build.py` alone refreshes it. `deploy.sh` is retired (no public mirror).
 
 `build.py` enumerates every directory in `~/Games/roms/` as a console, walks it
 (2 levels, dedups format/region/disc variants, folder-of-few-files = one game),
@@ -62,7 +60,7 @@ and pulls console logos from `~/ES-DE/themes/cathode-es-de/_inc/systems/logos/`.
 Needs `python3` + ImageMagick.
 
 `docs/data/` and `docs/media/` are **gitignored** — they're build output, not
-source. `main` holds source; `gh-pages` holds the built site.
+source. `main` holds source only.
 
 ## Frontend config
 

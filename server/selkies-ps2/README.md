@@ -21,7 +21,7 @@ whatever's running first — the picker shows who/what is currently running.
 ## What's running
 
 ```
-docker run --name selkies-ps2 -d --restart unless-stopped --shm-size=2g \
+docker run --name selkies-ps2 -d --restart no --shm-size=2g \
   -p 8090:8080 \
   --gpus all --runtime nvidia \
   -e SELKIES_BASIC_AUTH_USER=ShadowSwords \
