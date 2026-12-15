@@ -38,13 +38,14 @@ function syncEjsMenuBar() {
   bar.classList.toggle("ejs_menu_bar_hidden", !topVisible);
 }
 let _toastT;
-function toast(msg) {
+function toast(msg, ms = 3200) {
   let t = document.getElementById("toast");
   const root = uiRoot();
   if (!t) t = el("div", { id: "toast" });
   if (t.parentNode !== root) root.append(t);
+  t.onclick = null; t.style.cursor = ""; t.style.pointerEvents = "";
   t.textContent = msg; t.classList.add("show");
-  clearTimeout(_toastT); _toastT = setTimeout(() => t.classList.remove("show"), 3200);
+  clearTimeout(_toastT); _toastT = setTimeout(() => t.classList.remove("show"), ms);
 }
 
 /* ---- config --------------------------------------------------------- */
@@ -3577,7 +3578,7 @@ function partyAdopt(d) {
   PARTY.id = d.id; PARTY.name = d.name || PARTY.name; PARTY.owner = d.owner || PARTY.owner;
   PARTY.members = d.members || [];
   PARTY.turns = d.turns || [];
-  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+  if ("stream" in d) partyStreamUpdate(d);
   if (!PARTY.alive) { PARTY.alive = true; partyPollLoop(); partyStartPing(); }
   partyRemember();
   partyRenderUI();
@@ -3606,6 +3607,34 @@ async function partyJoin(id) {
   partyAdopt(d);
   toast("Joined the party");
 }
+// Seat state from any party response. The panel only exists while the party
+// chat is open, so requests and seat changes also pop a notice (and the
+// owner's request notice opens the panel when tapped).
+function partyStreamUpdate(d) {
+  const prevSeat = (PARTY.seats || []).find((x) => x.cid === CID)?.slot || null;
+  PARTY.stream = d.stream || null; PARTY.seats = d.seats || [];
+  const seat = PARTY.seats.find((x) => x.cid === CID)?.slot || null;
+  const st = PARTY.stream, access = partyStreamAccess();
+  const isOwner = !!st && !!access && access.job === st.job;
+  PARTY._seenTurns ||= new Set();
+  if (isOwner) {
+    for (const turn of PARTY.turns || []) {
+      if (PARTY._seenTurns.has(turn.id)) continue;
+      PARTY._seenTurns.add(turn.id);
+      partyNotice(`🙋 ${turn.who || "A friend"} wants to play — tap to answer`);
+    }
+  }
+  if (st && seat && seat !== prevSeat) partyNotice(`🎮 You're Player ${seat} — tap to open the game`);
+  else if (st && prevSeat && !seat) toast("The host took your seat back — you can still watch");
+  if (partyChatPanel?.isConnected) partyRenderUI();
+}
+function partyNotice(text) {
+  toast(text, 9000);
+  const t = document.getElementById("toast");
+  if (!t) return;
+  t.style.cursor = "pointer"; t.style.pointerEvents = "auto";
+  t.onclick = () => { t.onclick = null; if (!partyChatPanel?.isConnected) openPartyChat(); };
+}
 function partyStreamAccess() {
   if (PARTY.streamAccess?.party === PARTY.id && PARTY.streamAccess.token) return PARTY.streamAccess;
   const saved = LS.get("stream-owner-access", null);
@@ -3620,7 +3649,7 @@ async function partyTurnAction(action, targetCid = "") {
   const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, who: partyWho(), action, targetCid },
     access ? { authorization: `Bearer ${access.token}` } : {});
   PARTY.turns = d.turns || [];
-  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+  if ("stream" in d) partyStreamUpdate(d);
   partyRenderUI();
   if (action === "request") toast("Asked to play — you'll get your own controller seat if they say yes");
   else if (action === "cancel") toast("Request cancelled");
@@ -3633,8 +3662,8 @@ async function partyJoinCall(watcher) {
     try {
       const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, action: "cancel" });
       PARTY.turns = d.turns || [];
-      if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
-  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+      if ("stream" in d) partyStreamUpdate(d);
+  if ("stream" in d) partyStreamUpdate(d);
     } catch { /* expiry still removes the request */ }
   }
   PARTY.watcher = !!watcher;
@@ -3729,9 +3758,9 @@ function partyStartPing() {
         if (!d || !PARTY.alive) return;
         PARTY.members = d.members || PARTY.members;
         PARTY.turns = d.turns || [];
-      if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
-        if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
-  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+      if ("stream" in d) partyStreamUpdate(d);
+        if ("stream" in d) partyStreamUpdate(d);
+  if ("stream" in d) partyStreamUpdate(d);
         partyRenderUI();
         const mine = (d.members || []).some((m) => m.cid === CID);
         if (!mine && PARTY.id) {
@@ -3924,8 +3953,8 @@ async function partyPollLoop() {
       if (Number.isFinite(d.after)) PARTY.after = d.after;
       PARTY.members = d.members || [];
       PARTY.turns = d.turns || [];
-      if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
-  if ("stream" in d) { PARTY.stream = d.stream || null; PARTY.seats = d.seats || []; }
+      if ("stream" in d) partyStreamUpdate(d);
+  if ("stream" in d) partyStreamUpdate(d);
       PARTY.owner = d.owner || PARTY.owner; PARTY.name = d.name || PARTY.name;
       for (const m of (d.msgs || [])) await partyHandleSig(m);
       partyReconcile();

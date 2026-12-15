@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.123
+- Seats are Selkies viewers holding a gamepad slot, not extra controllers.
+  A second controller connection bumped the first off (live PS2: the host
+  dropped when Player 2 joined). A viewer may drive exactly its own slot,
+  and seat changes now apply live with no reconnect.
+- The host gets a tappable "🙋 <name> wants to play" notice that opens the
+  party panel; a friend gets "🎮 You're Player N" (and a notice if their seat
+  is taken back). Party notices stay 9 s; other toasts unchanged.
+- Overlay: a viewer with a seat is a player (`rvrole=player`). Installed in
+  selkies-ps2; the other containers get it from
+  `python3 server/stream-client/install.py` while running.
+- Live test 27/27 on PS2.
+
 ## 3.122
 Playing together on a streamed console, built for 1-4 remote players with
 their own controllers.

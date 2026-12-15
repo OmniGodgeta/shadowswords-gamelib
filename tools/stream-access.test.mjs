@@ -64,7 +64,7 @@ test('guests get gamepad seats 2-4, owner keeps player 1, take-back and drop fre
   const third = access.seat('job-s', 'c');
   assert.equal(third.slot, 4);
   assert.deepEqual(third.roles[owner], { role: 'controller', slot: 1, mk_control: true });
-  assert.deepEqual(third.roles[guests[2].token], { role: 'controller', slot: 4, mk_control: false });
+  assert.deepEqual(third.roles[guests[2].token], { role: 'viewer', slot: 4, mk_control: false });
   assert.match(access.seat('job-s', 'd').error, /All 4/);
   assert.deepEqual(access.seats('job-s'), [{ cid: 'a', slot: 2 }, { cid: 'b', slot: 3 }, { cid: 'c', slot: 4 }]);
   assert.ok(access.unseat('job-s', 'b'));

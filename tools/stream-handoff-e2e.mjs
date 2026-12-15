@@ -49,13 +49,14 @@ const bearer = (t) => ({ authorization: `Bearer ${t}` });
 // Open a stream link in its own page; report whether the Selkies websocket
 // connected and carried data, plus the final URL's role/token fragment.
 async function openStream(p, url, ms = 25000) {
+  const tag = p.name;
   const page = await p.ctx.newPage();
   const ws = { opened: 0, frames: 0, closed: 0 };
   page.on("websocket", (w) => {
     ws.opened++;
-    if (process.env.DEBUG) log(`  ws open ${w.url().replace(/token=[^&]+/, "token=…")}`);
+    if (process.env.DEBUG) log(`  [${tag}] ws open ${w.url().replace(/token=[^&]+/, "token=…")}`);
     w.on("framereceived", () => ws.frames++);
-    w.on("close", () => { ws.closed++; if (process.env.DEBUG) log("  ws closed"); });
+    w.on("close", () => { ws.closed++; if (process.env.DEBUG) log(`  [${tag}] ws closed`); });
   });
   if (process.env.DEBUG) {
     page.on("console", (m) => { if (/error|token|auth|denied|401|403|websocket/i.test(m.text())) log(`  console[${m.type()}] ${m.text().replace(/[A-Za-z0-9_-]{40,}/g, "…").slice(0, 200)}`); });
@@ -129,18 +130,28 @@ try {
   const fake = await api(B, "/party/turn", { method: "POST", headers: bearer(friendView.token), body: JSON.stringify({ id: party, action: "accept", targetCid: B.cid }) });
   check(fake.status === 403, `friend cannot approve their own request (${fake.status})`);
   // The owner's panel shows the request with a Let them play button.
+  let notice = "";
+  for (let i = 0; i < 30 && !/wants to play/.test(notice); i++) { await sleep(500); notice = await A.page.evaluate(() => document.getElementById("toast")?.textContent || ""); }
+  check(/wants to play/.test(notice), `owner gets a notice (${notice})`);
+  // Tapping the notice opens the party panel with the request.
+  await A.page.evaluate(() => document.getElementById("toast")?.click());
   let shown = false;
-  for (let i = 0; i < 30 && !shown; i++) { await sleep(500); shown = await A.page.evaluate(() => { partyRenderUI?.(); return [...document.querySelectorAll("button")].some((b) => b.textContent === "Let them play"); }); }
+  for (let i = 0; i < 10 && !shown; i++) { await sleep(300); shown = await A.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Let them play")); }
   check(shown, "owner's party panel shows Let them play");
+  if (!shown || process.env.DEBUG) log("  owner panel state:", JSON.stringify(await A.page.evaluate(() => ({ stream: PARTY.stream, seats: PARTY.seats, turns: PARTY.turns.length, access: !!partyStreamAccess(), panel: !!document.querySelector(".party-call-members"), btns: [...document.querySelectorAll("button")].map((b) => b.textContent).filter((t) => /play|Watch|Ask|Take/i.test(t)) }))).slice(0, 400));
   await A.page.evaluate((cid) => partyTurnAction("accept", cid), B.cid);
   const fa = await api(B, `/stream/access?id=${jobId}`, { headers: bearer(friendView.token) });
   const oa2 = await api(A, `/stream/access?id=${jobId}`, { headers: bearer(ownerToken) });
-  check(fa.body?.role === "controller" && fa.body?.slot === 2, `friend is Player 2 (${JSON.stringify(fa.body)})`);
+  check(fa.body?.role === "viewer" && fa.body?.slot === 2, `friend is Player 2 (gamepad slot 2) (${JSON.stringify(fa.body)})`);
   check(oa2.body?.role === "controller" && oa2.body?.slot === 1 && oa2.body?.owner, `owner is still Player 1 (${JSON.stringify(oa2.body)})`);
   await sleep(3000);
   log(`  friend's open stream role updates: ${roleLog.slice(-2).join(" | ") || "(none logged)"}`);
   let seen = false;
-  for (let i = 0; i < 20 && !seen; i++) { await sleep(500); seen = await B.page.evaluate(() => { partyRenderUI?.(); return [...document.querySelectorAll("button")].some((b) => /Play as Player 2/.test(b.textContent)); }); }
+  let bNotice = "";
+  for (let i = 0; i < 30 && !/Player 2/.test(bNotice); i++) { await sleep(500); bNotice = await B.page.evaluate(() => document.getElementById("toast")?.textContent || ""); }
+  check(/You're Player 2/.test(bNotice), `friend gets a notice (${bNotice})`);
+  await B.page.evaluate(() => { if (!partyChatPanel?.isConnected) openPartyChat(); });
+  for (let i = 0; i < 10 && !seen; i++) { await sleep(300); seen = await B.page.evaluate(() => [...document.querySelectorAll("button")].some((b) => /Play as Player 2/.test(b.textContent))); }
   check(seen, "friend's panel shows Play as Player 2");
 
   // D asks before ever opening the stream; once let in, their ticket is a seat.
@@ -149,7 +160,7 @@ try {
   await A.page.evaluate((cid) => partyTurnAction("accept", cid), D.cid);
   const td = await api(D, "/stream/ticket", { method: "POST", body: JSON.stringify({ sys: SYS, cid: D.cid, party }) });
   const dView = await openStream(D, td.body.url);
-  check(dView.role === "controller" && dView.ws.frames >= 50, `second friend opens as Player 3 (role ${dView.role}, ${dView.ws.frames} frames)`);
+  check(dView.role === "player" && dView.ws.frames >= 50, `second friend opens as Player 3 (role ${dView.role}, ${dView.ws.frames} frames)`);
   const da = await api(D, `/stream/access?id=${jobId}`, { headers: bearer(dView.token) });
   check(da.body?.slot === 3, `second friend's seat is 3 (${JSON.stringify(da.body)})`);
   const seats = (await api(A, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: A.cid, action: "cancel" }) })).body?.seats || [];
@@ -159,7 +170,7 @@ try {
   check(tbFake.status === 403, `a guest cannot take another guest's seat (${tbFake.status})`);
   await A.page.evaluate((cid) => partyTurnAction("takeback", cid), B.cid);
   const fb = await api(B, `/stream/access?id=${jobId}`, { headers: bearer(friendView.token) });
-  check(fb.body?.role === "viewer", `take back: friend is watching again (${JSON.stringify(fb.body)})`);
+  check(fb.body?.role === "viewer" && fb.body?.slot == null, `take back: friend is watching again (${JSON.stringify(fb.body)})`);
 
   await D.page.evaluate(() => partyLeave());
   await sleep(1500);

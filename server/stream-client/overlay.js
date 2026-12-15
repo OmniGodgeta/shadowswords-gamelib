@@ -17,7 +17,7 @@
       if (!response.ok) { window.removeEventListener('message', capture); return; }
       const access = await response.json();
       owner = access.owner === true;
-      player = access.role === 'controller' && !owner;
+      player = (access.role === 'controller' || access.slot != null) && !owner;
     } catch { window.removeEventListener('message', capture); return; }
   }
   const bar = document.createElement('nav');

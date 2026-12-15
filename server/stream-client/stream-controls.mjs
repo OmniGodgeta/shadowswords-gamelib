@@ -16,7 +16,7 @@ export function streamContext(href) {
   const token = fragmentData.get('token') || '';
   const role = fragmentData.get('rvrole') || '';
   const owner = token ? role === 'owner' : !fragment;
-  const player = token ? role === 'controller' && !owner : /^#player[234]$/.test(fragment);
+  const player = token ? (role === 'controller' || role === 'player') && !owner : /^#player[234]$/.test(fragment);
   return {job, sys, fragment, token, role, owner, player, returnPath: `/#/stream/${sys}`};
 }
 
