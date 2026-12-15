@@ -14,6 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { streamCatalog, streamFailure, streamOpenFailure, streamProcessPresent, ownsStreamSession, launchHoldFromJobPoll, attachStreamChecks, streamSummary, searchStreamCatalogs } from "./stream-support.mjs";
@@ -137,7 +138,28 @@ const CORS = {
   "access-control-allow-methods": "GET, HEAD, POST, PUT, DELETE, OPTIONS",
 };
 
+// Text assets are compressed once per file version and kept in memory. Phones
+// on mobile data reach this PC through a Tailscale relay, and the 450 KB
+// script plus 90 KB stylesheet went out uncompressed and uncached on every
+// reload (10-15 s page loads).
+const COMPRESSIBLE = new Set([".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt", ".webmanifest"]);
+const ZCACHE = new Map();
+function compressedBody(full, st, enc) {
+  const key = `${enc}:${full}:${st.mtimeMs}:${st.size}`;
+  let body = ZCACHE.get(key);
+  if (!body) {
+    const raw = fs.readFileSync(full);
+    body = enc === "br"
+      ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } })
+      : zlib.gzipSync(raw, { level: 6 });
+    for (const k of ZCACHE.keys()) if (k.startsWith(`${enc}:${full}:`)) ZCACHE.delete(k);
+    if (ZCACHE.size > 200) ZCACHE.clear();
+    ZCACHE.set(key, body);
+  }
+  return body;
+}
 function serveStatic(req, res, urlPath) {
+  const versioned = /[?&]v=[\w.-]+/.test(urlPath);
   let rel = decodeURIComponent(urlPath).replace(/\?.*$/, "");
   if (rel === "/" || rel === "") rel = "/index.html";
   const isolated = rel === "/player.html";
@@ -148,9 +170,16 @@ function serveStatic(req, res, urlPath) {
   fs.stat(full, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404).end("not found"); return; }
     const ext = path.extname(full).toLowerCase();
+    const accept = String(req.headers["accept-encoding"] || "");
+    const enc = COMPRESSIBLE.has(ext) && st.size > 1024
+      ? (/\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : "") : "";
+    let body = null;
+    if (enc) { try { body = compressedBody(full, st, enc); } catch { body = null; } }
     res.writeHead(200, {
       "content-type": MIME[ext] || "application/octet-stream",
-      "content-length": st.size,
+      "content-length": body ? body.length : st.size,
+      ...(body ? { "content-encoding": enc } : {}),
+      ...(COMPRESSIBLE.has(ext) ? { vary: "Accept-Encoding" } : {}),
       ...(isolated ? {
         "cross-origin-opener-policy": "same-origin",
         "cross-origin-embedder-policy": "credentialless",
@@ -159,10 +188,13 @@ function serveStatic(req, res, urlPath) {
         ? "public, max-age=86400"                 // box art: content-stable, cache hard
         : rel.startsWith("/data/")
           ? "public, max-age=300, must-revalidate" // browse data: a rebuild should land fast
-          : "no-store",                            // html/js/css: always fresh
+          : versioned && rel.startsWith("/assets/")
+            ? "public, max-age=31536000, immutable" // app.js?v=3.124: a new version is a new URL
+            : "no-store",                            // index.html, sw.js, unversioned: always fresh
     });
     if (req.method === "HEAD") return res.end();
-    fs.createReadStream(full).pipe(res);
+    if (body) res.end(body);
+    else fs.createReadStream(full).pipe(res);
   });
 }
 

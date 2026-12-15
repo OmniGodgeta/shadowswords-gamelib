@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.124-3.125
+- Party panel: a Party code box with Join (there was no way to type a code).
+- In the Android app the party's Play/Watch button did nothing: the app's
+  window.open shim got an empty URL. It now opens the real stream URL.
+- Server: text assets compressed (brotli/gzip, cached per file version);
+  versioned `/assets/*?v=` cached immutably. app.js 452 KB -> 118 KB.
+  Phone on mobile data was reloading ~550 KB uncompressed through a
+  Tailscale DERP relay (10-15 s loads). index.html and sw.js stay no-store.
+- Removed duplicated party-update lines.
+- Open: "New version ready" keeps coming back on the phone; search bar
+  stays on top and blocks navigation; phone seat test (Play as Player 2)
+  not finished.
+
 ## 3.123
 - Seats are Selkies viewers holding a gamepad slot, not extra controllers.
   A second controller connection bumped the first off (live PS2: the host

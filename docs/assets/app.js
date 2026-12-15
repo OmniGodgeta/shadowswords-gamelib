@@ -3096,7 +3096,12 @@ async function routeStreamGame(sys, file) {
 // once the launch call actually succeeds. If launch fails, close it again
 // rather than leaving a blank tab behind.
 function openStreamTicket(sys, hash) {
-  const win = window.open("", "_blank");
+  // The Android app replaces window.open and hands the URL to the phone's
+  // browser, so an empty pre-opened tab sends it nothing (the party's Play
+  // button then did nothing). There, fetch the ticket first and open the
+  // real URL, like "Open game stream" does. No popup blocker in the app.
+  const inApp = typeof IN_APP !== "undefined" && IN_APP;
+  const win = inApp ? null : window.open("", "_blank");
   fetch(`${API}/stream/ticket`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
     body: JSON.stringify({ sys, party: PARTY.id, cid: CID }) })
     .then((r) => r.json())
@@ -3104,6 +3109,7 @@ function openStreamTicket(sys, hash) {
       if (!d?.url) throw new Error(d?.error || "no stream");
       const url = d.url + (hash || "");
       if (win) win.location.href = url;
+      else if (inApp) { window.open(url, "_blank"); toast("Opening the game stream…"); }
       else location.href = url;
       // Watching or joining a controller slot does not own the host game.
       if (!hash) watchStreamWindow(sys, win, d.job);
@@ -3663,7 +3669,6 @@ async function partyJoinCall(watcher) {
       const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, action: "cancel" });
       PARTY.turns = d.turns || [];
       if ("stream" in d) partyStreamUpdate(d);
-  if ("stream" in d) partyStreamUpdate(d);
     } catch { /* expiry still removes the request */ }
   }
   PARTY.watcher = !!watcher;
@@ -3758,9 +3763,7 @@ function partyStartPing() {
         if (!d || !PARTY.alive) return;
         PARTY.members = d.members || PARTY.members;
         PARTY.turns = d.turns || [];
-      if ("stream" in d) partyStreamUpdate(d);
         if ("stream" in d) partyStreamUpdate(d);
-  if ("stream" in d) partyStreamUpdate(d);
         partyRenderUI();
         const mine = (d.members || []).some((m) => m.cid === CID);
         if (!mine && PARTY.id) {
@@ -3954,7 +3957,6 @@ async function partyPollLoop() {
       PARTY.members = d.members || [];
       PARTY.turns = d.turns || [];
       if ("stream" in d) partyStreamUpdate(d);
-  if ("stream" in d) partyStreamUpdate(d);
       PARTY.owner = d.owner || PARTY.owner; PARTY.name = d.name || PARTY.name;
       for (const m of (d.msgs || [])) await partyHandleSig(m);
       partyReconcile();
@@ -3970,7 +3972,15 @@ function renderPartyCall(box) {
   if (!PARTY.id) {
     kids.push(el("button", { className: "btn btn-primary sm", textContent: "Start a voice party",
       onclick: () => partyCreateStart().catch((e) => toast(`Couldn't start: ${e.message}`)) }));
-    kids.push(el("p", { className: "hint", textContent: "Calls stay up while this page is open (and on Android, when the app is closed). Join from an invite." }));
+    // Join by typing a code (there used to be no way to; the code shown in a
+    // party is read-only).
+    const code = el("input", { type: "text", placeholder: "Party code", maxLength: 32, autocomplete: "off", spellcheck: false,
+      inputMode: "text", ariaLabel: "Party code", style: "flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--line,#444);background:transparent;color:inherit;font:inherit" });
+    const go = () => partyJoinByCode(code.value.trim().toLowerCase());
+    code.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    kids.push(el("div", { style: "display:flex;gap:6px;align-items:center;margin-top:6px" }, code,
+      el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Join", onclick: go })));
+    kids.push(el("p", { className: "hint", textContent: "Calls stay up while this page is open (and on Android, when the app is closed). Join from an invite or a code." }));
   } else {
     kids.push(el("div", { className: "party-call-code" },
       el("span", { className: "hint", textContent: "Party code" }),
