@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.126
+- Search: the search box covers the whole top bar and phones have no Escape
+  key, so a phone was stuck behind it (results page included). It now has a
+  ✕ close button; Enter also closes the keyboard.
+- "New version ready" self-repair: if the prompt returns within 2 minutes of
+  a Reload tap, the page drops the stuck service worker and the app-shell
+  cache and loads from the server (a phone looped on Reload). A simulated
+  update in Chromium clears with one tap and does not return.
+- `?diag=<room>` now also reports service-worker state (controller, waiting,
+  caches, prompt) and the loaded app.js version.
+
 ## 3.124-3.125
 - Party panel: a Party code box with Join (there was no way to type a code).
 - In the Android app the party's Play/Watch button did nothing: the app's

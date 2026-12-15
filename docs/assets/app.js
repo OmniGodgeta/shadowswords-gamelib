@@ -7777,7 +7777,14 @@ function diagStart(room) {
     const d = { t: Date.now(), ua: navigator.userAgent, inApp: IN_APP, vis: document.visibilityState,
       activated: !!navigator.userActivation?.hasBeenActive, ctx: _micCtx?.state || null,
       party: PARTY.id, local: !!PARTY.local, muted: PARTY.muted, watcher: PARTY.watcher, peers: [], audio: [],
-      toast: document.getElementById("toast")?.textContent || "" };
+      toast: document.getElementById("toast")?.textContent || "",
+      page: document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "", sw: null };
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      d.sw = { controller: !!navigator.serviceWorker?.controller, active: reg?.active?.state || null,
+        waiting: reg?.waiting?.state || null, installing: reg?.installing?.state || null,
+        caches: (await caches.keys()).filter((k) => k.startsWith("ssw-")), prompt: !!document.getElementById("sw-toast") };
+    } catch { /* */ }
     for (const [cid, pc] of PARTY.pcs) {
       const o = { cid: cid.slice(0, 6), state: pc.connectionState, sig: pc.signalingState,
         tx: pc.getTransceivers().map((t) => `${t.direction}/${t.currentDirection}/${t.receiver.track?.readyState}${t.receiver.track?.muted ? "(muted)" : ""}`) };
@@ -7914,8 +7921,13 @@ $("#search-btn").onclick = () => {
   else { sf.hidden = true; qi.blur(); }
 };
 sf.onsubmit = (e) => e.preventDefault();
+// The search form covers the whole top bar (menu, back and search buttons
+// included), and phones have no Escape key: without its own close button a
+// phone was stuck behind it, results page included.
+function closeGameSearch() { sf.hidden = true; qi.blur(); acBox.hidden = true; }
 const acBox = el("div", { className: "ac", hidden: true });
-sf.append(acBox);
+sf.append(el("button", { type: "button", className: "bar-search-close", ariaLabel: "Close search", title: "Close search",
+  textContent: "✕", onclick: closeGameSearch }), acBox);
 let acHits = [], acSel = -1;
 const acRender = () => {
   acBox.replaceChildren(...acHits.map((r, i) => el("div", {
@@ -7936,13 +7948,13 @@ qi.addEventListener("input", debounce(async () => {
   acHits = [...renamed, ...indexed].slice(0, 8); acSel = -1; acRender();
 }, 180));
 qi.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { acBox.hidden = true; sf.hidden = true; qi.blur(); return; }
+  if (e.key === "Escape") { closeGameSearch(); return; }
   if (e.key === "ArrowDown" && acHits.length) { acSel = Math.min(acSel + 1, acHits.length - 1); acRender(); e.preventDefault(); }
   else if (e.key === "ArrowUp" && acHits.length) { acSel = Math.max(acSel - 1, -1); acRender(); e.preventDefault(); }
   else if (e.key === "Enter") {
     const v = qi.value.trim();
     if (acSel >= 0) { location.hash = `#/g/${acHits[acSel][1]}/${acHits[acSel][2]}`; sf.hidden = true; }
-    else if (v.length >= 2) location.hash = `#/q/${encodeURIComponent(v)}`;
+    else if (v.length >= 2) { location.hash = `#/q/${encodeURIComponent(v)}`; qi.blur(); }
     acBox.hidden = true;
   }
 });
@@ -8227,13 +8239,28 @@ if ("serviceWorker" in navigator) {
     };
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (updateClicked) doReload(); });
 
+    // Self-repair: a phone reported tapping Reload, closing the app and
+    // reopening, and getting "New version ready" again every time. If the
+    // prompt returns within 2 minutes of a Reload tap, drop the stuck worker
+    // and the app-shell cache and load straight from the server.
+    const SW_TRIED = "ssw:sw-reload-at";
+    const selfRepair = async () => {
+      try { sessionStorage.removeItem(SW_TRIED); localStorage.removeItem(SW_TRIED); } catch { /* */ }
+      try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch { /* */ }
+      try { for (const k of await caches.keys()) if (k.startsWith("ssw-v")) await caches.delete(k); } catch { /* */ }
+      location.replace(location.pathname + "?_=" + Date.now() + (location.hash || "#/"));
+    };
     const promptUpdate = (worker) => {
       if (!worker || document.getElementById("sw-toast")) return;
+      let tried = 0;
+      try { tried = Number(localStorage.getItem(SW_TRIED) || 0); } catch { /* */ }
+      if (tried && Date.now() - tried < 120000) { selfRepair(); return; }
       const btn = el("button", { textContent: "Reload" });
       const bar = el("i", { className: "sw-bar", hidden: true });
       const t = el("div", { id: "sw-toast" }, el("span", { textContent: "New version ready. " }), btn, bar);
       btn.onclick = () => {
         updateClicked = true;
+        try { localStorage.setItem(SW_TRIED, String(Date.now())); } catch { /* */ }
         btn.disabled = true;
         btn.textContent = "Updating…";
         bar.hidden = false;
@@ -8258,6 +8285,7 @@ if ("serviceWorker" in navigator) {
       if (reg.waiting && navigator.serviceWorker.controller) promptUpdate(reg.waiting);
     };
     checkWaiting();                                   // waiting from a previous visit
+    setTimeout(() => { if (!reg.waiting) { try { localStorage.removeItem(SW_TRIED); } catch { /* */ } } }, 5000);
     reg.addEventListener("updatefound", () => {
       reg.installing?.addEventListener("statechange", checkWaiting);
       checkWaiting();
