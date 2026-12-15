@@ -10,7 +10,10 @@ migrate, per container (it must be stopped):
      emulator settings, the installed RetroVerse overlay, caches).
   2. rename the container to `<name>-legacy` (kept, untouched).
   3. create `<name>` from that image with the SAME env, binds, ports, GPU,
-     shm, user, hostname and restart policy, plus SELKIES_MASTER_TOKEN.
+     shm, user, hostname and restart policy, plus SELKIES_MASTER_TOKEN and
+     SELKIES_ENABLE_BASIC_AUTH=false (the stream needs a session token; the
+     password prompt would block secure links) and SELKIES_COMMAND_ENABLED=
+     false (no shell commands from the stream). Ports bind to 127.0.0.1.
   4. record the token in ~/.local/share/ssw-arcade/selkies-master-tokens.json
      and the container in selkies-secure-systems.json (both 0600).
 rollback removes the new container, renames `-legacy` back and drops it from
@@ -62,7 +65,8 @@ def migrate(name):
         raise SystemExit(f"{name}: running; stop it first (RetroVerse off)")
     if inspect(name + "-legacy"):
         raise SystemExit(f"{name}: {name}-legacy already exists (already migrated?)")
-    env = [e for e in c["Config"]["Env"] if not e.startswith("SELKIES_MASTER_TOKEN=")]
+    env = [e for e in c["Config"]["Env"]
+           if not e.startswith(("SELKIES_MASTER_TOKEN=", "SELKIES_ENABLE_BASIC_AUTH=", "SELKIES_COMMAND_ENABLED="))]
     if not any(e.startswith("SELKIES_BASIC_AUTH_PASSWORD=") for e in env):
         raise SystemExit(f"{name}: no basic-auth password; refusing")
     h, cf = c["HostConfig"], c["Config"]
@@ -89,8 +93,9 @@ def migrate(name):
         args += ["-v", b]
     for cport, binds in (h.get("PortBindings") or {}).items():
         for b in binds:
-            hp = f"{b['HostIp']}:" if b["HostIp"] else ""
-            args += ["-p", f"{hp}{b['HostPort']}:{cport}"]
+            # Tailscale serve reaches every stream on 127.0.0.1; nothing
+            # else should (several used to listen on all interfaces).
+            args += ["-p", f"127.0.0.1:{b['HostPort']}:{cport}"]
     for k in ("Devices", "Tmpfs", "ExtraHosts", "CapAdd", "SecurityOpt", "GroupAdd", "Ulimits", "Sysctls"):
         if h.get(k):
             raise SystemExit(f"{name}: has {k}, not handled; refusing")
@@ -98,7 +103,13 @@ def migrate(name):
         raise SystemExit(f"{name}: privileged, not handled; refusing")
     with tempfile.NamedTemporaryFile("w", delete=False, dir=DATA, prefix=".env-") as f:
         os.chmod(f.name, 0o600)
-        f.write("\n".join(env + [f"SELKIES_MASTER_TOKEN={token}"]) + "\n")
+        # Secure mode gates the stream itself with server-issued session
+        # tokens. Selkies' basic-auth prompt would sit in front of the page
+        # (secure links carry no password), so it is turned off.
+        f.write("\n".join(env + [f"SELKIES_MASTER_TOKEN={token}", "SELKIES_ENABLE_BASIC_AUTH=false",
+                              # RetroVerse never uses Selkies' shell-command channel;
+                              # a friend holding a turn must not get one.
+                              "SELKIES_COMMAND_ENABLED=false"]) + "\n")
         envfile = f.name
     print(f"{name}: rename old -> {name}-legacy, create secure container")
     sh("docker", "rename", name, name + "-legacy")

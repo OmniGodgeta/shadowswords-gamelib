@@ -2639,6 +2639,10 @@ const server = http.createServer(async (req, res) => {
       if (rec.sessionToken) {
         const access = STREAM_ACCESS.identify(rec.sessionToken);
         const role = access.member.owner ? "owner" : access.member.role;
+        // Selkies' client reads its session token from ?token=; the
+        // RetroVerse overlay reads token+role from the fragment. Tokens are
+        // per game session and revoked when it ends.
+        target.searchParams.set("token", rec.sessionToken);
         target.hash = `token=${encodeURIComponent(rec.sessionToken)}&rvrole=${encodeURIComponent(role)}`;
       }
       res.writeHead(302, { Location: rec.sessionToken ? target.toString() : authedStreamUrl(target.toString()), "cache-control": "no-store", ...CORS }).end();

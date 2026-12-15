@@ -5,7 +5,7 @@
 // a turn request is accepted and control moves, then the owner stops it.
 //
 //   node tools/stream-handoff-e2e.mjs            # PS2, Ratchet & Clank
-//   SYS=gc FILE="..." node tools/stream-handoff-e2e.mjs
+//   SYS=gc FILE="..." STREAM_URL=https://retroverse.tail51f9d6.ts.net:<port>/ node tools/stream-handoff-e2e.mjs
 //
 // Needs arcade-server running and the system's container migrated with
 // tools/selkies-secure-migrate.py and started. It launches a real game on
@@ -39,7 +39,7 @@ async function site(name) {
   return { name, ctx, page, cid: await page.evaluate(() => CID) };
 }
 const api = (p, path, opts = {}) => p.page.evaluate(async ({ path, opts }) => {
-  const r = await fetch(API + path, { ...opts, headers: { "content-type": "application/json", ...(opts.headers || {}) } });
+  const r = await fetch(API + path, { ...opts, headers: { "content-type": "application/json", "x-ssw-client": CID, ...(opts.headers || {}) } });
   let body = null; try { body = await r.json(); } catch { /* */ }
   return { status: r.status, body };
 }, { path, opts });
@@ -51,12 +51,15 @@ async function openStream(p, url, ms = 25000) {
   const page = await p.ctx.newPage();
   const ws = { opened: 0, frames: 0, closed: 0 };
   page.on("websocket", (w) => {
-    if (/8080|ts\.net:\d+\//.test(w.url()) || true) {
-      ws.opened++;
-      w.on("framereceived", () => ws.frames++);
-      w.on("close", () => ws.closed++);
-    }
+    ws.opened++;
+    if (process.env.DEBUG) log(`  ws open ${w.url().replace(/token=[^&]+/, "token=…")}`);
+    w.on("framereceived", () => ws.frames++);
+    w.on("close", () => { ws.closed++; if (process.env.DEBUG) log("  ws closed"); });
   });
+  if (process.env.DEBUG) {
+    page.on("console", (m) => { if (/error|token|auth|denied|401|403|websocket/i.test(m.text())) log(`  console[${m.type()}] ${m.text().replace(/[A-Za-z0-9_-]{40,}/g, "…").slice(0, 200)}`); });
+    page.on("response", (r) => { if (r.status() >= 400) log(`  http ${r.status()} ${r.url().slice(0, 120)}`); });
+  }
   await page.goto(url, { waitUntil: "domcontentloaded" }).catch((e) => log("goto error", e.message.slice(0, 120)));
   const start = Date.now();
   while (Date.now() - start < ms && ws.frames < 50) await sleep(500);
@@ -69,7 +72,8 @@ let jobId = "", ownerToken = "", A, B;
 try {
   A = await site("owner"); B = await site("friend");
   const party = await A.page.evaluate(() => partyCreateStart("handoff test"));
-  await B.page.evaluate(async (id) => { await partyJoin(id); }, party);
+  // Turn requests come from listeners ("watchers") in the party call.
+  await B.page.evaluate(async (id) => { await partyJoin(id); await partyJoinCall(true); }, party);
   await sleep(1500);
   log("party", party);
 
@@ -99,8 +103,15 @@ try {
   const friendView = await openStream(B, tk.body.url);
   check(friendView.role === "viewer" && friendView.ws.frames >= 50, `friend watches as viewer (role ${friendView.role}, ${friendView.ws.frames} frames)`);
 
-  // An outsider that is not in the party cannot get a ticket.
+  // An outsider that is not in the party cannot get a ticket, and opening
+  // the console's stream address directly (no token) shows nothing.
   const C = await site("outsider");
+  const cfgUrl = process.env.STREAM_URL || (SYS === "ps2" ? `https://${TS_HOST}:8722/` : "");
+  if (cfgUrl) {
+    const raw = await openStream(C, cfgUrl, 8000);
+    check(raw.ws.frames === 0, `direct stream address without a token gets no picture (${raw.ws.frames} frames)`);
+    await raw.page.close();
+  } else log("  (set STREAM_URL to check the no-token case for this console)");
   const tc = await api(C, "/stream/ticket", { method: "POST", body: JSON.stringify({ sys: SYS, cid: C.cid, party }) });
   check(tc.status === 403, `non-member refused a ticket (${tc.status})`);
   const ac = await api(C, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: C.cid, action: "accept", targetCid: C.cid }) });
