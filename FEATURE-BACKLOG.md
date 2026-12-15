@@ -27,6 +27,21 @@ small first slices below instead of starting several large features at once.
 - Controller detection is local to the browser. Physical-controller input,
   emulator mappings, real-phone behaviour and save integrity need verification.
 
+## Phase 1 — multiplayer you can trust (owner's priority, 2026-12-15)
+
+**Done on this PC (3.116):** `tools/netplay-e2e.mjs` passes exit, host reload,
+link drops, 4 seats (+ full room, rejoin, per-seat input) and a 3-way voice
+party. Eight bugs fixed — see CHANGELOG 3.116.
+
+**Still open, needs the owner:**
+- Run `sudo bash tools/setup-turn.sh` once so the server hands out the TURN
+  relay (it has only ever served STUN). Then check `/np/ice` lists `turn:`.
+- Phone ↔ PC: browser netplay on the phone (Wi-Fi and mobile data), a party
+  call with the phone's mic/speaker, and the Android app backgrounding during
+  a game and a call. Owner can plug the phone into this PC for an adb session.
+- Shared streamed consoles (RV-06) still need the Selkies secure-mode
+  container migration before turn handoff.
+
 ## Next — RV-01: reliable game sessions
 
 **Outcome:** Play opens the selected game; leaving it has a clear, safe result.

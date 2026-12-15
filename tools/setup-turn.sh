@@ -81,16 +81,28 @@ else
   chmod 0644 "$CONF"
 fi
 
+# /etc/turnserver is 0700 (turnserver only), so the ACL above never lets
+# arcade-server (running as the desktop user) reach the file. Hand it the
+# login in a user-owned file instead: ~/.local/share/ssw-arcade/turn.json.
+if [[ -n "${SUDO_USER:-}" ]]; then
+  UHOME="$(getent passwd "${SUDO_USER}" | cut -d: -f6)"
+  LINE="$(grep -m1 '^user=' "$CONF" | cut -d= -f2-)"
+  if [[ -n "${UHOME}" && -n "${LINE}" ]]; then
+    OUT="${UHOME}/.local/share/ssw-arcade/turn.json"
+    install -d -o "${SUDO_USER}" -m 0700 "$(dirname "$OUT")"
+    printf '{"user":"%s","pass":"%s","ip":"%s"}\n' "${LINE%%:*}" "${LINE#*:}" "${TS_IP}" > "$OUT"
+    chown "${SUDO_USER}:" "$OUT"; chmod 0600 "$OUT"
+    echo "Wrote relay login for arcade-server: $OUT"
+  fi
+fi
+
 systemctl enable --now "${UNIT}"
 systemctl restart "${UNIT}"
 systemctl status "${UNIT}" --no-pager | head -n 8
 echo
 echo "Config: $CONF"
-echo "TURN credentials:"
-grep '^user=' "$CONF" || echo "user= (missing)" >&2
+grep -q '^user=' "$CONF" && echo "TURN login: present (not printed)" || echo "user= (missing)" >&2
 echo
 DNS="$(tailscale status --json 2>/dev/null | sed -n 's/.*"DNSName": "\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//')"
-echo "In RetroVerse Settings → Netplay relay use:"
-echo "  URL: turn:${DNS:-$TS_IP}:3478"
-echo "  user/password: from the line above"
-echo "  (both phones need Tailscale online; Diagnostics should show relay=)"
+echo "RetroVerse hands this relay to every player automatically (turn:${DNS:-$TS_IP}:3478)."
+echo "Restart the site: systemctl --user restart arcade-server.service"

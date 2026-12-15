@@ -31,6 +31,12 @@ forever in the installed PWA / Android WebView.
 Run `node tools/smoke-check.mjs` against the self-hosted server after deploy;
 pass a different base URL as its first argument when needed.
 
+**Any netplay / party change:** run `node tools/netplay-e2e.mjs` (needs the
+site running). It drives 2–5 isolated headless Chromium players: Exit, host
+reload, link drops, 4 seats + full room + rejoin + input per seat, and a 3-way
+voice party. It does not prove phone networks or TURN — that still needs a
+real phone. Don't boot unrelated games while working on multiplayer.
+
 The site version (`## [X.Y.Z]` in CHANGELOG), the SW `VERSION`, and the `?v=`
 number are three different counters. Keep the SW `VERSION` and `?v=` in lockstep;
 the CHANGELOG number moves independently.

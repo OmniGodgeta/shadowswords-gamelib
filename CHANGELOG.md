@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.116
+Multiplayer pass. Every item was reproduced with real headless browsers on
+this PC (`node tools/netplay-e2e.mjs`, new) and re-checked after the fix.
+- A reload or the app closing the WebView no longer ends netplay. EmulatorJS
+  fires its "exit" event on page unload, and the site treated that as the
+  player pressing Exit: the host's room record was erased, so a reloaded host
+  opened a new room and Player 2 could never get back in.
+- A reloaded host's offers are numbered from the clock, not from 1. Player 2
+  had already answered an "offer 1" and dropped the new one as a repeat.
+- A host that pressed Exit is no longer listed as joinable on Home (it was
+  for 90 s). Player 2 is told "Player 1 left the game", waits up to 2 minutes
+  for them to come back, then is released to play solo. The guest retry loop
+  used to stop silently after one failed try.
+- A guest whose link is already reconnecting is not torn down by a second
+  rejoin (that cost ~18 s per host return).
+- Players 3–4: re-offering to Player 2 no longer drops them. A rejoining
+  player's "hello" rebuilds their link at once, and their presses are no
+  longer discarded after a rejoin (old press counter). A seat whose device has
+  been silent for 15 s is freed when someone needs it; a 5th player is told
+  the game is full instead of hanging as "Player 2". Labels show the real seat.
+- A guest who reloads or reopens the app gets "Rejoin the game?" when Player
+  1's room is still live (never automatic — that once trapped solo players).
+- Voice party (browser tabs): closing a tab leaves the call at once instead of
+  leaving a ghost member for 3 minutes; a reloaded tab rejoins the call. The
+  Android app keeps its own background call and is unaffected.
+- TURN relay: the coturn config is root-only, so the server never read the
+  relay login and handed out STUN only. `tools/setup-turn.sh` now writes a
+  user-owned `~/.local/share/ssw-arcade/turn.json` that the server prefers
+  (re-run it once with sudo). `ssw-v3.116`.
+
 ## 3.115
 - Exit lets the emulator write its save again. Marking the emulator stopped
   on the way out had skipped that write. A netplay signal after Exit no

@@ -1837,11 +1837,24 @@ function notifyKeyMatches(cid, key) {
   const cur = stats().notifyKeys?.[cid];
   return !!(cid && cur && key && cur === key);
 }
+const NP_SEAT_STALE_MS = 15000;   // guests poll every 0.5 s
 function turnIceServers() {
   const stun = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun.cloudflare.com:3478" },
   ];
+  // The coturn config is root-only (0640), and this server runs as the
+  // desktop user, so reading it failed silently and every peer got STUN only
+  // (no relay: phone-on-mobile-data <-> PC often never connected).
+  // tools/setup-turn.sh copies the login to a user-owned file; prefer that.
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(DATA, "turn.json"), "utf8"));
+    if (t && typeof t.user === "string" && typeof t.pass === "string" && t.user && t.pass) {
+      const urls = ["turn:retroverse.tail51f9d6.ts.net:3478"];
+      if (typeof t.ip === "string" && /^[0-9.]+$/.test(t.ip)) urls.push(`turn:${t.ip}:3478`);
+      return [...stun, { urls, username: t.user, credential: t.pass }];
+    }
+  } catch { /* fall back to the coturn config */ }
   try {
     const txt = fs.readFileSync("/etc/turnserver/turnserver.conf", "utf8");
     const user = txt.match(/^user=([^:\s]+):(\S+)\s*$/m);
@@ -1882,7 +1895,10 @@ function playStats(req, res) {
   const roomLive = (room) => {
     if (!room || !NP_SIG.has(room)) return false;
     const r = NP_SIG.get(room);
-    if (r.hostGone && now() - r.hostGone > 90000) return false;
+    // A host that pressed Exit / closed the tab is not joinable. The 90 s
+    // grace kept offering Join on Home for a room nobody could link to.
+    // Reopening the room (reload/background reclaim) clears hostGone.
+    if (r.hostGone) return false;
     return r.at > cutoff;
   };
   const playing = live.filter((x) => x.game);
@@ -2215,13 +2231,21 @@ const server = http.createServer(async (req, res) => {
       if (from && from !== r.host && !r.watch) {
         r.guests ||= [];
         let g = r.guests.find((x) => x.cid === from);
+        // A seat whose device stopped polling (tab killed, phone died) used
+        // to be held forever, so the next person was refused as a 5th
+        // player. Free silent seats only when someone actually needs one.
+        if (!g && r.guests.length >= 3) r.guests = r.guests.filter((x) => now() - (x.at || 0) < NP_SEAT_STALE_MS);
         if (!g && r.guests.length < 3) {
-          g = { cid: from, slot: r.guests.length + 1, at: now() };
+          const used = new Set(r.guests.map((x) => x.slot));
+          const slot = [1, 2, 3].find((n) => !used.has(n));
+          g = { cid: from, slot, at: now() };
           r.guests.push(g);
         }
         if (!g) { jsonRes(res, 200, { ok: false, error: "room full" }); return; }
         g.at = now();
-        if (!r.guest && g) r.guest = g.cid;
+        // Player 2 is whoever holds slot 1, so a replaced Player 2 hands the
+        // primary link to the newcomer instead of the dead device.
+        { const p1 = r.guests.find((x) => x.slot === 1); r.guest = p1 ? p1.cid : ""; }
         if (r.guest === from) r.guestAt = now();
       }
       // A signal is not the host coming back. Exit already said they left;
@@ -2248,6 +2272,7 @@ const server = http.createServer(async (req, res) => {
       r.at = now();
       const guests = r.guests || [];
       const me = guests.find((g) => g.cid === cid);
+      if (me) me.at = now();   // polling is presence; only stale seats get freed
       // Host sees every guest. Player 2 still receives the original untargeted
       // offer. Players 3 and 4, and each spectator, only receive messages
       // addressed to them so one person's answer cannot reset another's link.
@@ -2264,6 +2289,9 @@ const server = http.createServer(async (req, res) => {
       } else msgs = r.msgs.filter((m) => m.n > after);
       jsonRes(res, 200, { host: r.host, guest: r.guest, sys: r.sys, file: r.file, name: r.name,
         party: r.party || null, slot: me ? me.slot : (cid === r.host ? 0 : null),
+        hostGone: r.hostGone ? Math.max(1, now() - r.hostGone) : 0,
+        full: !r.watch && !me && cid !== r.host && guests.length >= 3
+          && guests.every((g) => now() - (g.at || 0) < NP_SEAT_STALE_MS),
         guests: guests.map((g) => ({ cid: g.cid, slot: g.slot })),
         after: r.n, msgs });
       return;

@@ -338,7 +338,7 @@ function npIndicator() {
 function npRoomStatus() {
   if (!NP.room) return "No room";
   if (NP.role === "host" && NP.dc?.readyState === "open") return "Connected · Player 1";
-  if (NP.role === "guest" && NP.dc?.readyState === "open") return "Connected · Player 2";
+  if (NP.role === "guest" && NP.dc?.readyState === "open") return `Connected · Player ${(NP.myP || 1) + 1}`;
   return NP.role === "host" ? "Waiting for Player 2" : "Connecting to room";
 }
 function npCore(p, i, v) {
@@ -447,7 +447,7 @@ function npBindDc(dc) {
     // If video already failed before the channel opened, re-send the mode switch.
     if (NP.videoFailed) try { dc.send(JSON.stringify({ t: "mode", video: false })); } catch { /* */ }
     npHookInput();
-    toast(NP.role === "host" ? "Player 1 linked — Player 2 is connected" : "Linked — you are Player 2");
+    toast(NP.role === "host" ? "Player 1 linked — Player 2 is connected" : `Linked — you are Player ${(NP.myP || 1) + 1}`);
     // The host is the reference. Push its screen to the guest once on link-up,
     // then keep nudging it back in step: without a shared frame clock the two
     // cores drift apart after a few seconds. The guest only ever applies.
@@ -585,7 +585,10 @@ function npSendLocalSdp() {
   if (!d) return;
   // A re-offer can be byte for byte the same as the last one, so the text
   // alone cannot tell a guest which offer is current.
-  NP.offerGen = (NP.offerGen || 0) + 1;
+  // Time-based so a reloaded host's first offer is still newer than anything
+  // the guest answered before the reload. Counting from 1 again made the
+  // guest drop it as "repeated" and the reclaimed room never relinked.
+  NP.offerGen = Math.max((NP.offerGen || 0) + 1, Date.now());
   npSendSig({ sdp: { type: d.type, sdp: d.sdp }, gen: NP.offerGen });
 }
 // A guest rejoin rebuilds its connection but still sees the host's old
@@ -683,7 +686,7 @@ function npShowHostVideo(stream) {
     v.onclick = () => { v.muted = false; v.play?.().catch(() => {}); };
   }
   v.srcObject = stream;
-  v.setAttribute("aria-label", "Player 1 game stream — you are Player 2");
+  v.setAttribute("aria-label", `Player 1 game stream — you are Player ${(NP.myP || 1) + 1}`);
   try { stream.getVideoTracks().forEach((t) => { t.onended = () => showLocalFallback("stall"); }); } catch { /* */ }
   const cv = document.querySelector("#game canvas");
   let fellBack = false;
@@ -726,7 +729,7 @@ function npShowHostVideo(stream) {
   }, 1000);
   NP.vidStallT = stallT;
   const autoUnmute = prefs().npAutoUnmute !== false;
-  v.play?.().then(() => { if (autoUnmute) v.muted = false; toast(autoUnmute ? "You are Player 2 — playing on Player 1's screen" : "Player 2 — tap the screen to unmute"); })
+  v.play?.().then(() => { if (autoUnmute) v.muted = false; toast(autoUnmute ? `You are Player ${(NP.myP || 1) + 1} — playing on Player 1's screen` : `Player ${(NP.myP || 1) + 1} — tap the screen to unmute`); })
     .catch(() => { v.muted = true; v.play?.().catch(() => {}); toast("Tap the screen to unmute"); });
   try { window.EJS_emulator?.setVolume?.(0); } catch { /* */ }
   // Do not hide the local canvas until the remote video has actually begun
@@ -937,7 +940,10 @@ function npUpdatePtt() {
   }
 }
 function npStartPc(isHost) {
-  if (isHost) npCloseExtras();
+  // Re-offering to Player 2 must not drop Players 3 and 4: closing every
+  // extra link here meant one Player 2 hiccup knocked out the whole table.
+  // A fresh hosting session closes extras in npHost() instead.
+  NP.pcAt = Date.now();
   NP.gen++;
   NP.pendingIce = [];
   NP.rxSeq = {};
@@ -958,8 +964,12 @@ function npStartPc(isHost) {
   pc.oniceconnectionstatechange = () => {
     if (NP.pc !== pc) return;
     npLog(`ice ${pc.iceConnectionState}`);
-    if (pc.iceConnectionState === "failed") toast("Netplay link failed — try again");
-    if (pc.iceConnectionState === "disconnected") toast("Netplay connection interrupted — reconnecting");
+    // While Player 1 is known to be away the guest already has the real
+    // reason on screen; these would contradict it.
+    if (!_npHostAwayAt) {
+      if (pc.iceConnectionState === "failed") toast("Netplay link failed — try again");
+      if (pc.iceConnectionState === "disconnected") toast("Netplay connection interrupted — reconnecting");
+    }
   };
   pc.onconnectionstatechange = () => {
     if (NP.pc !== pc) return;
@@ -1020,7 +1030,10 @@ function npCloseExtras() {
 function npOpenExtra(cid, slot) {
   if (!cid || NP.extras.has(cid) || cid === NP.primaryGuest) return;
   const pc = new RTCPeerConnection({ iceServers: iceServers() });
-  const rec = { pc, dc: null, dci: null, pendingIce: [], slot, cid };
+  const rec = { pc, dc: null, dci: null, pendingIce: [], slot, cid, at: Date.now() };
+  // A rejoining Player 3/4 restarts its press counter at 1. The old high
+  // counter for that seat made the host drop every press after a rejoin.
+  for (const k of Object.keys(NP.rxSeq || {})) if (k.startsWith(`${slot}:`)) delete NP.rxSeq[k];
   NP.extras.set(cid, rec);
   pc.onicecandidate = (e) => {
     if (e.candidate) npSendSig({ ice: e.candidate.toJSON?.() || e.candidate }, cid);
@@ -1057,7 +1070,26 @@ async function npHandleSig(m) {
   }
   if (!pc) return;
   const pl = m.payload;
-  if (pl.hello) return;
+  if (pl.hello) {
+    // A guest only says hello from npJoin(), after tearing down its own old
+    // connection, so any link we hold for that device is dead. Rebuild it now
+    // instead of waiting ~15 s for ICE to fail (a returning Player 3/4 was
+    // never re-offered at all: npOpenExtra skips ids it already has).
+    if (NP.role === "host" && m.from) {
+      if (m.from === NP.primaryGuest) {
+        if (Date.now() - (NP.pcAt || 0) > 5000) { npLog("Player 2 is back — re-offering"); npStartPc(true); npIndicator(); }
+      } else {
+        const ex = NP.extras.get(m.from);
+        if (ex && Date.now() - (ex.at || 0) > 5000) {
+          try { ex.pc?.close(); } catch { /* */ }
+          NP.extras.delete(m.from);
+          npLog(`Player ${ex.slot + 1} is back — new link`);
+          npOpenExtra(m.from, ex.slot);
+        }
+      }
+    }
+    return;
+  }
   if (pl.sdp) {
     const desc = pl.sdp;
     const state = pc.signalingState;
@@ -1123,6 +1155,14 @@ function npPoll() {
       // 0 is a real cursor. `d.after || NP.after` kept a stale cursor forever
       // after the host reclaimed the room and the sequence restarted.
       if (Number.isFinite(d.after)) NP.after = d.after;
+      if (NP.role === "host") {
+        // Seats the server freed (device went silent) must not keep a dead
+        // peer connection; a new Player 2 needs a fresh offer right away
+        // instead of waiting for the old link to time out.
+        const live = new Set((d.guests || []).map((g) => g && g.cid));
+        for (const [cid, rec] of NP.extras) if (!live.has(cid)) { try { rec.pc?.close(); } catch { /* */ } NP.extras.delete(cid); npLog(`seat freed ${cid}`); }
+        if (d.guest && NP.primaryGuest && d.guest !== NP.primaryGuest) { npLog("new Player 2 — re-offering"); NP.primaryGuest = d.guest; npStartPc(true); }
+      }
       if (d.guest) NP.primaryGuest = d.guest;
       if (NP.role === "host") for (const g of d.guests || []) if (g && g.slot > 1) npOpenExtra(g.cid, g.slot);
       const msgs = d.msgs || [];
@@ -1152,6 +1192,7 @@ function npPoll() {
     }).finally(() => { if (NP.alive && gen === NP.pollGen && NP.room === room) NP.pollT = setTimeout(npPoll, 500); });
 }
 async function npHost({ sys, file, name, reuse }) {
+  _npRejoinRoom = null; _npHostAwayAt = 0;
   const response = await fetch(`${API}/np/room`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
     body: JSON.stringify({ sys, file, name, cid: CID, reuse: reuse || undefined, party: PARTY.id || null }) });
   let d = null;
@@ -1164,6 +1205,7 @@ async function npHost({ sys, file, name, reuse }) {
   // becoming Player 2. Cleared on an explicit leave (see npForgetHost).
   LS.set("hostNp", { room: d.id, sys, file, t: Date.now() });
   rememberSession({ sys, file, name, room: d.id, np: true, role: "host" });
+  npCloseExtras();
   npStartPc(true);
   npPoll();
   npIndicator();
@@ -1179,18 +1221,7 @@ function npScheduleReconnect() {
   if (!NP.alive || !NP.room) return;
   clearTimeout(NP.reconnectT);
   if (NP.role === "guest") {
-    if (_npReconnect >= 4) { toast("Netplay lost — tap Netplay to rejoin"); return; }
-    _npReconnect++;
-    const room = NP.room;
-    const attempt = _npReconnect;
-    NP.reconnectT = setTimeout(async () => {
-      NP.reconnectT = 0;
-      if (!NP.alive || NP.role !== "guest" || NP.room !== room) return;
-      if (NP.dc && NP.dc.readyState === "open" && NP.pc?.connectionState === "connected") { _npReconnect = 0; return; }
-      npLog(`guest reconnect ${attempt}`);
-      try { await npJoin(room); _npReconnect = 0; toast("Reconnected to P1"); }
-      catch { if (NP.alive && NP.room === room) npScheduleReconnect(); }
-    }, 1500 * attempt);
+    npGuestRejoin(NP.room, 1500);
   } else if (NP.role === "host") {
     NP.reconnectT = setTimeout(() => {
       NP.reconnectT = 0;
@@ -1201,6 +1232,63 @@ function npScheduleReconnect() {
       npIndicator();
     }, 1500);
   }
+}
+// Guest-side rejoin loop. It owns its own room id because a failed npJoin()
+// calls npStop(), which cleared NP.room and NP.alive — the old loop then
+// stopped silently after one try and the guest was never told why.
+// While the server says Player 1 left (hostGone), wait without burning
+// attempts: a host reload/background reclaims the same room within seconds.
+let _npRejoinRoom = null, _npHostAwayAt = 0, _npConnWait = 0;
+function npGuestRejoin(room, delay) {
+  if (!room) return;
+  clearTimeout(NP.reconnectT);
+  _npRejoinRoom = room;
+  NP.reconnectT = setTimeout(async () => {
+    NP.reconnectT = 0;
+    if (_npRejoinRoom !== room || !window.__emuUp || NP.role === "host") return;
+    if (NP.room === room && NP.dc?.readyState === "open" && NP.pc?.connectionState === "connected") { npRejoinDone(); return; }
+    let info = null, status = 0;
+    try {
+      const r = await fetch(`${API}/np/sig?room=${encodeURIComponent(room)}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" });
+      status = r.status; info = await r.json().catch(() => null);
+    } catch { /* network blip: count it as an attempt below */ }
+    if (_npRejoinRoom !== room) return;
+    if (status === 404) { npGuestEnded("Player 1 ended the netplay session. You can keep playing solo."); return; }
+    if (info?.hostGone) {
+      if (!_npHostAwayAt) { _npHostAwayAt = Date.now(); toast("Player 1 left the game — waiting for them to come back…"); }
+      if (Date.now() - _npHostAwayAt > 120000) { npGuestEnded("Player 1 didn't come back. Netplay ended — you can keep playing solo."); return; }
+      npIndicator();
+      npGuestRejoin(room, 3000);
+      return;
+    }
+    _npHostAwayAt = 0;
+    // The guest keeps polling while it waits, so a returning host's new offer
+    // is usually answered on the live connection. Tearing that down with a
+    // fresh npJoin() mid-handshake cost ~18 s (host had to fail + re-offer).
+    if (NP.alive && NP.room === room && NP.role === "guest" && NP.pc?.connectionState === "connecting" && _npConnWait < 6) {
+      _npConnWait++;
+      npGuestRejoin(room, 2000);
+      return;
+    }
+    _npConnWait = 0;
+    if (_npReconnect >= 5) { npGuestEnded("Netplay lost — tap Netplay to rejoin"); return; }
+    _npReconnect++;
+    npLog(`guest reconnect ${_npReconnect}`);
+    try {
+      await npJoin(room);
+      if (_npRejoinRoom !== room) return;
+      npRejoinDone();
+      toast("Reconnected to Player 1");
+    } catch {
+      if (_npRejoinRoom === room) npGuestRejoin(room, 1500 * Math.min(_npReconnect + 1, 4));
+    }
+  }, delay);
+}
+function npRejoinDone() { _npRejoinRoom = null; _npHostAwayAt = 0; _npReconnect = 0; _npConnWait = 0; }
+function npGuestEnded(msg) {
+  npRejoinDone();
+  npLeave();
+  toast(msg);
 }
 function npWaitLinked(ms = 25000) {
   return new Promise((resolve, reject) => {
@@ -1224,6 +1312,7 @@ async function npJoin(room) {
   let info = null;
   try { info = await check.json(); } catch { /* handled below */ }
   if (!check.ok || !info?.sys || !info?.file) throw new Error(info?.error || `Room unavailable (HTTP ${check.status})`);
+  if (info.full) { const e = new Error("This game already has 4 players"); e.full = true; throw e; }
   if (info.host === CID) {
     npLog("join refused: this client owns the room as host");
     try { localStorage.removeItem("ssw:joinNp"); } catch { /* */ }
@@ -1313,6 +1402,7 @@ function npStop() {
   npIndicator();
 }
 function npLeave() {
+  _npRejoinRoom = null; _npHostAwayAt = 0;
   npStop();
   npForgetHost();
   try { localStorage.removeItem("ssw:joinNp"); } catch { /* */ }
@@ -1351,6 +1441,24 @@ function npRecoveryPrompt(sys, file, name, room) {
       }) }),
     el("button", { className: "btn btn-ghost", style: "width:100%;margin:6px 0", textContent: "Continue single player",
       onclick: () => choose(clearHost) }),
+  ));
+  uiRoot().append(o);
+}
+function npGuestRecoveryPrompt(room, slot) {
+  if (document.getElementById("np-recover-overlay")) return;
+  const o = el("div", { id: "np-recover-overlay", className: "np-recover-overlay" });
+  const seat = Number.isInteger(slot) && slot > 0 ? slot + 1 : 2;
+  const solo = () => {
+    o.remove();
+    try { LS.set("lastSession", { ...LS.get("lastSession", {}), np: false, role: null, room: null, t: Date.now() }); } catch { /* */ }
+  };
+  o.append(el("div", { className: "help-card np-recover-card" },
+    el("h3", { textContent: "Rejoin the game?" }),
+    el("p", { className: "hint", textContent: `You were Player ${seat} in Player 1's game, and it is still running.` }),
+    el("button", { className: "btn btn-primary", style: "width:100%;margin:6px 0", textContent: `Rejoin as Player ${seat}`,
+      onclick: () => { o.remove(); autoJoinNetplay(room); } }),
+    el("button", { className: "btn btn-ghost", style: "width:100%;margin:6px 0", textContent: "Play on my own",
+      onclick: solo }),
   ));
   uiRoot().append(o);
 }
@@ -1472,8 +1580,11 @@ async function autoJoinNetplay(wantRoom) {
     } catch (e) {
       lastError = e;
       npLog(`join attempt ${attempt}/6 failed: ${e?.message || e}`);
+      // Full: a seat whose device just dropped frees after 15 s of silence,
+      // which the normal retry back-off (~25 s) covers. Say so meanwhile.
+      if (e?.full && attempt < 6) { toast(`All 4 seats are taken — waiting for a free seat… (${attempt}/5)`); await new Promise((r) => setTimeout(r, 1200 * attempt)); continue; }
       if (attempt < 6) {
-        toast(`Connecting as Player 2… retry ${attempt}/5`);
+        toast(`Connecting… retry ${attempt}/5`);
         await new Promise((resolve) => setTimeout(resolve, 1200 * attempt));
       }
     }
@@ -1485,7 +1596,8 @@ async function autoJoinNetplay(wantRoom) {
     const session = LS.get("lastSession", null);
     if (session?.role === "guest" && session.room === wantRoom) localStorage.removeItem("ssw:lastSession");
   } catch { /* */ }
-  toast(`Couldn't connect as Player 2: ${lastError?.message || "timeout"}`);
+  toast(lastError?.full ? "This game already has 4 players — you can watch instead"
+    : `Couldn't join the game: ${lastError?.message || "timeout"}`);
 }
 function acceptInvite(inv) {
   // The invite can carry the host's party call — join it as a listener so the
@@ -1517,7 +1629,7 @@ async function copyInviteLink(sys, file, room) {
 function openNetplaySheet(sys, file, name) {
   const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } });
   const linked = NP.dc && NP.dc.readyState === "open";
-  const role = NP.role === "host" ? "Player 1 · host" : NP.role === "guest" ? "Player 2 · guest" : null;
+  const role = NP.role === "host" ? "Player 1 · host" : NP.role === "guest" ? `Player ${(NP.myP || 1) + 1} · guest` : null;
   const status = linked
     ? `Linked — you are ${role}.` + (NP.video
         ? (NP.role === "host" ? " P2 is watching your screen." : " You're watching P1's screen.")
@@ -3410,11 +3522,38 @@ async function partyPost(path, body, extraHeaders = {}) {
   if (!r.ok) { let e = {}; try { e = await r.json(); } catch { /* */ } throw new Error(e.error || `HTTP ${r.status}`); }
   return r.json();
 }
+// Browser tabs only: the Android app keeps its call in a background engine
+// and restores it itself (__sswRejoinParty), so it must not leave on unload.
+const PARTY_TAB = !IN_APP && !new URLSearchParams(location.search).get("partyEngine");
+function partyRemember() {
+  if (!PARTY_TAB) return;
+  try {
+    if (PARTY.id) sessionStorage.setItem("ssw:party", JSON.stringify({ id: PARTY.id, call: !!(PARTY.local || PARTY.watcher), watcher: !!PARTY.watcher }));
+    else sessionStorage.removeItem("ssw:party");
+  } catch { /* */ }
+}
+// Closing or reloading a tab used to leave a ghost member for ~3 minutes
+// (everyone kept dialling them). Say goodbye now; a reload rejoins below.
+window.addEventListener("pagehide", () => {
+  if (!PARTY_TAB || !PARTY.id) return;
+  try { navigator.sendBeacon?.(`${API}/party/leave`, JSON.stringify({ id: PARTY.id, cid: CID })); } catch { /* */ }
+});
+let _partyRestored = false;
+function partyRestoreAfterReload() {
+  if (_partyRestored || !PARTY_TAB || PARTY.id) return;
+  _partyRestored = true;
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem("ssw:party") || "null"); } catch { /* */ }
+  if (!saved?.id || !/^[0-9a-f]{4,32}$/i.test(saved.id)) return;
+  partyJoin(saved.id).then(() => saved.call ? partyJoinCall(!!saved.watcher) : null)
+    .catch(() => { try { sessionStorage.removeItem("ssw:party"); } catch { /* */ } });
+}
 function partyAdopt(d) {
   PARTY.id = d.id; PARTY.name = d.name || PARTY.name; PARTY.owner = d.owner || PARTY.owner;
   PARTY.members = d.members || [];
   PARTY.turns = d.turns || [];
   if (!PARTY.alive) { PARTY.alive = true; partyPollLoop(); partyStartPing(); }
+  partyRemember();
   partyRenderUI();
 }
 async function partyCreateStart(name) {
@@ -3474,6 +3613,7 @@ async function partyJoinCall(watcher) {
   try { const d = await partyPost("/party", { id: PARTY.id, cid: CID, who: partyWho(),
     muted: PARTY.muted, watcher: PARTY.watcher }); partyAdopt(d); } catch { /* */ }
   partyNotifyApp(true, PARTY.muted);
+  partyRemember();
   toast(PARTY.watcher ? "Joined as a listener" : "Voice party joined");
 }
 async function partyLeaveCall() {
@@ -3487,6 +3627,7 @@ async function partyLeaveCall() {
   PARTY.local = null; PARTY.micTrack = null; PARTY.watcher = false;
   partyNotifyApp(false, false);
   npUpdatePtt();
+  partyRemember();
   partyRenderUI();
 }
 // Listener -> talker: rebuild the peers with a mic track.
@@ -3500,6 +3641,7 @@ async function partyLeave() {
   if (PARTY.id) { try { await partyPost("/party/leave", { id: PARTY.id, cid: CID }); } catch { /* */ } }
   PARTY.alive = false; clearTimeout(PARTY.pollT); clearInterval(PARTY.pingT);
   PARTY.id = null; PARTY.members = []; PARTY.owner = null; PARTY.after = 0;
+  partyRemember();
   toast("Left the party");
   partyRenderUI();
 }
@@ -3563,6 +3705,7 @@ async function partyResume() {
       PARTY.pcs.clear();
       PARTY.alive = false; clearTimeout(PARTY.pollT); clearInterval(PARTY.pingT);
       PARTY.id = null; PARTY.members = []; PARTY.owner = null;
+      partyRemember();
       partyNotifyApp(false, false);
       partyRenderUI();
       return;
@@ -5193,7 +5336,12 @@ async function routePlayGame(sys, romParam, resume = false) {
     const emu = window.EJS_emulator;
     if (!emu) return;
     if (emu.failedToStart) { bootFailure("EmulatorJS reported a startup failure."); return; }
-    emu.on("exit", () => { if (window.__emuUp) exitPlayer(); });
+    // EmulatorJS also fires "exit" from its own beforeunload listener. A
+    // reload or WebView teardown is not the player pressing Exit: treating it
+    // as one wiped hostNp/lastSession, so a reloaded host opened a new room
+    // and Player 2 could never get back in. Our beforeunload runs first
+    // (registered at app load, before the emulator) and sets the flag.
+    emu.on("exit", () => { if (window.__emuUp && !window.__pageUnloading) exitPlayer(); });
   };
   window.EJS_onGameStart = () => {
     clearTimeout(bootTimer);
@@ -5266,15 +5414,41 @@ async function routePlayGame(sys, romParam, resume = false) {
       // reaches this game (toggle "Let friends join my games" in Netplay).
       // Never do this while a join is already under way — that would race the
       // guest into hosting its own room and strand the original host.
-      if (!willJoinOrRecover && np && sys !== "upload" && prefs().npOpen !== false) {
+      const autoOpen = (delay) => {
+        if (!(np && sys !== "upload" && prefs().npOpen !== false)) return;
         setTimeout(() => {
           if (NP.role || window.__inNetplay || NP.joining || LS.get("joinNp")) return;
+          if (document.getElementById("np-recover-overlay")) return;
           npHost({ sys, file, name: romName }).then(() => {
             // Be watchable too, so non-players can spectate without controls.
             if (prefs().npWatch !== false) window.__sswStartWatch?.(true);
           }).catch(() => {});
-        }, 2600);
+        }, delay);
+      };
+      // We were a guest in this game before a reload / the app being closed.
+      // Never auto-rejoin (that once trapped solo players as Player 2), but
+      // offer it when Player 1's room is still live; otherwise carry on solo.
+      if (!willJoinOrRecover && recoverySession?.np === true && recoverySession?.role === "guest"
+          && recoverySession.room && recoverySession.sys === sys
+          && (!recoverySession.file || recoverySession.file === file)
+          && Date.now() - (recoverySession.t || 0) < 15 * 60 * 1000) {
+        willJoinOrRecover = true;
+        const room = recoverySession.room;
+        setTimeout(async () => {
+          if (NP.role || window.__inNetplay || NP.joining) return;
+          let d = null;
+          try {
+            const r = await fetch(`${API}/np/sig?room=${encodeURIComponent(room)}&cid=${encodeURIComponent(CID)}`, { cache: "no-store" });
+            d = r.ok ? await r.json() : null;
+          } catch { /* treat as gone */ }
+          if (d && !d.hostGone && !d.full && d.host !== CID) npGuestRecoveryPrompt(room, d.slot);
+          else {
+            try { LS.set("lastSession", { ...LS.get("lastSession", {}), np: false, role: null, room: null, t: Date.now() }); } catch { /* */ }
+            autoOpen(1000);
+          }
+        }, 1600);
       }
+      if (!willJoinOrRecover) autoOpen(2600);
     }
     window.__emuHeartbeat = setInterval(() => { ping(false); flushPlaytime(); try { window.__watchAlive?.(); } catch { /* */ } }, 15000);
     window.__emuAutoSaveT = key && !n64 ? setInterval(autoSave, 15000) : 0;
@@ -5457,7 +5631,8 @@ function exitPlayer() {
   location.replace(_exitDest("#/play"));
 }
 window.exitPlayer = exitPlayer;
-window.addEventListener("beforeunload", () => { if (window.__emuUp) { emuCleanup(); navigator.sendBeacon?.(`${API}/play/ping`, JSON.stringify({ cid: CID, bye: true })); } });
+window.addEventListener("pageshow", () => { window.__pageUnloading = false; });
+window.addEventListener("beforeunload", () => { window.__pageUnloading = true; if (window.__emuUp) { emuCleanup(); navigator.sendBeacon?.(`${API}/play/ping`, JSON.stringify({ cid: CID, bye: true })); } });
 
 const _seenInv = new Set();
 function handlePingReply(d) {
@@ -7447,6 +7622,7 @@ function bootPartyEngine() {
 }
 async function router() {
   if (new URLSearchParams(location.search).get("partyEngine")) { bootPartyEngine(); return; }
+  partyRestoreAfterReload();
   const parts = parseHash();
   const [a, b] = parts;
   const threaded = (a === "play" || a === "resume") && THREAD_SYS.has(b) && parts.length > 2;
