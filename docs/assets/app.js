@@ -426,13 +426,7 @@ function npBindInputDc(dc) {
   dc.onmessage = (e) => {
     if (typeof e.data !== "string") return;
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t !== "i") return;
-    const key = `${m.p}:${m.i}`;
-    const seq = m.s || 0;
-    if (seq && (NP.rxSeq[key] || 0) >= seq) return;
-    if (seq) NP.rxSeq[key] = seq;
-    npCore(m.p, m.i, m.v);
-    NP.inputsApplied++;
+    npApplyRemoteInput(m, NP.role === "host" ? 1 : 0);
   };
 }
 function npBindDc(dc) {
@@ -539,7 +533,7 @@ function npBindDc(dc) {
       return;
     }
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t === "i") { npCore(m.p, m.i, m.v); NP.inputsApplied++; }
+    if (m.t === "i") { npApplyRemoteInput(m, NP.role === "host" ? 1 : 0); }
     else if (m.t === "sc") {
       if (!Number.isSafeInteger(m.n) || m.n <= 0 || m.n > 64 * 1024 * 1024) {
         npLog(`state rejected: invalid size ${m.n}`); return;
@@ -589,7 +583,37 @@ async function npSendSig(payload, to) {
 function npSendLocalSdp() {
   const d = NP.pc && NP.pc.localDescription;
   if (!d) return;
-  npSendSig({ sdp: { type: d.type, sdp: d.sdp } });
+  // A re-offer can be byte for byte the same as the last one, so the text
+  // alone cannot tell a guest which offer is current.
+  NP.offerGen = (NP.offerGen || 0) + 1;
+  npSendSig({ sdp: { type: d.type, sdp: d.sdp }, gen: NP.offerGen });
+}
+// A guest rejoin rebuilds its connection but still sees the host's old
+// offer in the room. Answering that again hands the host an answer for an
+// offer it has already finished with.
+function npRemotePlayer(claimed, seat) {
+  const s = Number(seat);
+  if (Number.isInteger(s) && s > 0) return s;
+  const c = Number(claimed);
+  return Number.isInteger(c) && c >= 0 ? c : 0;
+}
+function npApplyRemoteInput(m, seat) {
+  if (!m || m.t !== "i") return false;
+  const p = npRemotePlayer(m.p, seat);
+  const key = `${p}:${m.i}`;
+  const seq = m.s || 0;
+  if (seq && (NP.rxSeq[key] || 0) >= seq) return false;
+  if (seq) NP.rxSeq[key] = seq;
+  npCore(p, m.i, m.v);
+  NP.inputsApplied++;
+  return true;
+}
+function npFreshOffer(desc, gen) {
+  if (desc?.type !== "offer") return true;
+  const n = Number(gen) || 0;
+  if (n && n <= (NP.answeredGen || 0)) return false;
+  if (!n && desc.sdp && desc.sdp === NP.answeredSdp) return false;
+  return true;
 }
 // Host-authoritative video. EmulatorJS can build a MediaStream of the canvas +
 // a tap of the game's WebAudio; add both tracks to the peer connection so the
@@ -881,6 +905,12 @@ function voiceSetMuted(muted) {
   npUpdatePtt();
   try { partyRenderUI(); } catch { /* */ }
   try { if (PARTY.id && !PARTY.watcher) partyNotifyApp(true, muted); } catch { /* */ }
+  // The 10-second ping is too slow for the other people in the call. Their
+  // member list refreshes from the party poll, which already returns mute.
+  if (PARTY.id && !PARTY.watcher) {
+    fetch(`${API}/party/ping`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
+      body: JSON.stringify({ id: PARTY.id, cid: CID, muted: PARTY.muted }) }).catch(() => {});
+  }
 }
 function npApplyMicMute() { voiceSetMuted(NP.micMuted); }
 function npUpdatePtt() {
@@ -954,13 +984,18 @@ function npStartPc(isHost) {
       npAttachRemoteAudio();
     }
   };
+  // One offer, sent when gathering finishes. Sending the early copy and the
+  // finished copy made the guest answer the early one while this side had
+  // already moved on, so the data channel never opened after a reconnect.
   const sendSdpSoon = () => {
     if (NP.pc !== pc) return;
-    if (pc.iceGatheringState === "complete") npSendLocalSdp();
+    let sent = false;
+    const send = () => { if (sent || NP.pc !== pc) return; sent = true; npSendLocalSdp(); };
+    if (pc.iceGatheringState === "complete") send();
     else {
-      const t = setTimeout(() => { if (NP.pc === pc) npSendLocalSdp(); }, 1200);
+      const t = setTimeout(send, 1200);
       pc.addEventListener("icegatheringstatechange", () => {
-        if (NP.pc === pc && pc.iceGatheringState === "complete") { clearTimeout(t); npSendLocalSdp(); }
+        if (NP.pc === pc && pc.iceGatheringState === "complete") { clearTimeout(t); send(); }
       });
     }
   };
@@ -998,13 +1033,12 @@ function npOpenExtra(cid, slot) {
   dci.onmessage = (e) => {
     if (typeof e.data !== "string") return;
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t !== "i") return;
-    npCore(m.p, m.i, m.v);
+    npApplyRemoteInput(m, rec.slot);
   };
   dc.onmessage = (e) => {
     if (typeof e.data !== "string") return;
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t === "i") npCore(m.p, m.i, m.v);
+    if (m.t === "i") npApplyRemoteInput(m, rec.slot);
   };
   pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => {
     const d = pc.localDescription;
@@ -1031,6 +1065,10 @@ async function npHandleSig(m) {
       npLog(`ignored offer for ${NP.role || "unknown"}`);
       return;
     }
+    if (desc.type === "answer" && pl.gen && pl.gen !== NP.offerGen) {
+      npLog(`ignored answer for offer ${pl.gen}; current is ${NP.offerGen || 0}`);
+      return;
+    }
     if (desc.type === "answer" && (NP.role !== "host" || state !== "have-local-offer")) {
       npLog(`ignored stale answer state=${state}`);
       return;
@@ -1039,13 +1077,18 @@ async function npHandleSig(m) {
       npLog(`ignored stale offer state=${state}`);
       return;
     }
+    if (desc.type === "offer" && !npFreshOffer(desc, pl.gen)) {
+      npLog("ignored repeated offer");
+      return;
+    }
     npLog(`apply ${desc.type} state=${state} from=${m.from || "-"}`);
     await pc.setRemoteDescription(desc);
     if (desc.type === "offer") {
       const ans = await pc.createAnswer();
       await pc.setLocalDescription(ans);
       const d = pc.localDescription;
-      if (d) npSendSig({ sdp: { type: d.type, sdp: d.sdp } });
+      if (d) npSendSig({ sdp: { type: d.type, sdp: d.sdp }, gen: pl.gen || undefined });
+      if (desc.type === "offer") { NP.answeredGen = Number(pl.gen) || NP.answeredGen || 0; NP.answeredSdp = desc.sdp || ""; }
       npLog("answer sent");
     }
   }
@@ -1088,7 +1131,10 @@ function npPoll() {
       // left the peer stuck in have-local-offer / have-remote-offer.
       let lastOffer = -1;
       for (let i = 0; i < msgs.length; i++) if (msgs[i]?.payload?.sdp?.type === "offer") lastOffer = i;
-      const apply = (NP.role === "guest" && lastOffer >= 0) ? msgs.slice(lastOffer) : msgs;
+      // An answer only belongs to the offer before it. One posted for the
+      // previous offer, arriving in the same batch as a newer offer, would
+      // be applied to that newer offer and the host would reject it.
+      const apply = lastOffer >= 0 ? msgs.slice(lastOffer) : msgs;
       for (const m of apply) {
         try { await npHandleSig(m); }
         catch (e) { npLog(`signalling message ignored: ${e?.message || e}`); }
@@ -1831,6 +1877,49 @@ function toggleFav(g) {
   return i < 0;
 }
 const recentList = () => LS.get("recent", []);
+const playNextList = () => {
+  const data = signedIn() ? AUTH.user.settings?.playNext : LS.get("play-next", null);
+  return data && typeof data === "object" ? {
+    title: String(data.title || "Play next").slice(0, 40),
+    games: Array.isArray(data.games) ? data.games.filter(g => g && typeof g.sys === "string" && typeof g.id === "string").slice(0, 24) : [],
+  } : { title: "Play next", games: [] };
+};
+function savePlayNext(data) {
+  const clean = { title: String(data.title || "Play next").trim().slice(0, 40) || "Play next",
+    games: (Array.isArray(data.games) ? data.games : []).slice(0, 24).map(g => ({
+      sys: String(g.sys || "").slice(0, 30), id: String(g.id || "").slice(0, 120),
+      name: String(g.name || "Unknown game").slice(0, 80),
+    })).filter(g => g.sys && g.id) };
+  if (signedIn()) {
+    AUTH.user.settings = { ...AUTH.user.settings, playNext: clean };
+    apiAuth("update", { settings: { playNext: clean } }).catch(() => toast("Couldn't sync Play next. Check your connection."));
+  } else LS.set("play-next", clean);
+  window.dispatchEvent(new Event("ssw-play-next"));
+}
+const streamRecentList = () => LS.get("stream-recent", []);
+function pushStreamRecent(sys, file, name) {
+  const l = streamRecentList().filter(r => !(r.sys === sys && r.file === file));
+  l.unshift({sys, file, name, t:Date.now()});
+  LS.set("stream-recent", l.slice(0, 24));
+}
+
+function streamedHistoryShelf() {
+  const recent = streamRecentList();
+  if (!SELF_HOSTED || !recent.length) return null;
+  const section = shelf({
+    title: "Recently streamed", count: recent.length,
+    note: "Reopen a game page, then choose Play on this PC. In-game saves must be loaded inside the emulator or game.",
+    tiles: recent.map(r => el("a", {className:"tile wide",href:streamGameHref(r.sys,r.file)},
+      coverArt({name:r.name,sys:r.sys}),
+      el("div", {className:"tile-cap"},el("div", {className:"t",textContent:r.name}),
+        el("div", {className:"s",textContent:`${STREAM_SYSTEMS.find(c=>c.id===r.sys)?.name || r.sys} · Reopen game page`}),
+        el("div", {className:"s",textContent:Number.isFinite(r.t) ? `Last opened ${new Date(r.t).toLocaleDateString()}` : "Date unknown"}))))
+  });
+  section.append(el("button", {className:"btn btn-ghost",type:"button",textContent:"Clear streamed history",
+    onclick:()=>{ LS.set("stream-recent", []); router(); }}));
+  return section;
+}
+
 function pushRecent(sys, file, name, img) {
   const l = recentList().filter((r) => !(r.sys === sys && r.file === file));
   l.unshift({ sys, file, name, img: img || null, t: Date.now() });
@@ -2117,9 +2206,16 @@ function shelf({ title, count, moreHref, tiles, note }) {
     el("button", { className: "shelf-nav next", ariaLabel: "right", textContent: "›", onclick: () => scroll(1) }));
 }
 
+// Console photos were replaced in place. The query keeps a cached tile from
+// showing the previous collage.
+function consoleSrc(src) {
+  if (!src || src.includes("?")) return src;
+  return src.includes("/consoles/") ? src + "?v=23" : src;
+}
+
 function consoleTile(s, { play = false, offline = 0 } = {}) {
   const art = el("div", { className: "tile-art console" });
-  if (s.photo) art.append(el("img", { className: "console-photo", src: s.photo, loading: "lazy", alt: s.name }));
+  if (s.photo) art.append(el("img", { className: "console-photo", src: consoleSrc(s.photo), loading: "lazy", alt: s.name }));
   else if (s.logo) art.append(el("img", { className: "console-logo", src: s.logo, loading: "lazy", alt: s.name }));
   else art.append(el("div", { className: "ph", textContent: s.name }));
   return el("a", { className: "tile", href: play ? `#/play/${s.id}` : `#/s/${s.id}`,
@@ -2163,14 +2259,14 @@ const SPORTS = [
 function coverArt({ img, name, sys, badge, fav, resolve, file, gid }) {
   const art = el("div", { className: "tile-art" });
   if (img) {
-    art.append(el("img", { src: artUrl(img), loading: "lazy", alt: name }));
+    art.append(el("img", { src: consoleSrc(artUrl(img)), loading: "lazy", alt: name }));
   } else {
     art.classList.add("noart");
     const sp = SPORTS.find(([re]) => re.test(name || ""));
     art.style.setProperty("--h", sp ? sp[2] : hue(sys || name));
     const m = sys ? meta(sys) : null;
     if (sp) art.append(el("div", { className: "noart-sport", textContent: sp[1] }));
-    else if (m && m.photo) art.append(el("img", { className: "noart-bg photo", src: m.photo, loading: "lazy", alt: "" }));
+    else if (m && m.photo) art.append(el("img", { className: "noart-bg photo", src: consoleSrc(m.photo), loading: "lazy", alt: "" }));
     else if (m && m.logo) art.append(el("img", { className: "noart-bg logo", src: m.logo, loading: "lazy", alt: "" }));
     art.append(el("div", { className: "noart-t", textContent: name }));
     if (m && m.name) art.append(el("div", { className: "noart-s", textContent: m.name }));
@@ -2328,7 +2424,7 @@ const FAMILY_ORDER = [
   ["arcade", "Arcade", ["mame", "neogeo", "neogeocd", "cps1", "cps2", "naomi", "naomi_extra", "naomi-files", "naomi2", "naomigd", "atomiswave", "model2", "model3", "aleck64"]],
   ["atari", "Atari", ["atari2600", "atari5200", "atari7800", "atari800", "atarijaguar", "atarijaguarcd", "atarilynx", "atarist"]],
   ["pcengine", "PC Engine", ["pcengine", "pcecd", "pcfx", "supergrafx", "tg-cd"]],
-  ["computer", "Computers", ["amiga", "amiga500", "cdtv", "c64", "dos", "msx", "msx1", "msx2", "zxspectrum", "amstradcpc", "gx4000", "bbcmicro", "x68000", "apple2", "archimedes", "electron", "vic20", "plus4", "coco", "samcoupe", "oric", "tic80", "windows"]],
+  ["computer", "Computers", ["amiga", "amiga500", "cdtv", "c64", "dos", "msx", "msx1", "msx2", "zxspectrum", "amstradcpc", "gx4000", "bbcmicro", "x68000", "apple2", "archimedes", "electron", "vic20", "plus4", "coco", "samcoupe", "oric", "moto", "tic80", "windows"]],
 ];
 function familiesOf(systems) {
   const used = new Set();
@@ -2344,7 +2440,8 @@ function familiesOf(systems) {
   return out;
 }
 function familyPlaque(f) {
-  const playable = f.systems.filter((s) => s.playable).length;
+  const streamedIds = STREAM_SYSTEMS.map((s) => s.id);
+  const playable = f.systems.filter((s) => playableHere(s, streamedIds)).length;
   return el("a", { className: "cab-plaque", href: `#/library/${f.id}` },
     el("span", { className: "cab-t", textContent: f.name }),
     el("span", { className: "cab-s", textContent: playable
@@ -2395,10 +2492,11 @@ async function routeHome() {
   const { systems, total } = state.sys;
   const playable = systems.filter((s) => s.playable).sort((a, b) => b.count - a.count);
 
+  const browserGames = playable.reduce((sum, system) => sum + (Number(system.count) || 0), 0);
   const frag = document.createDocumentFragment();
   const heroCopy = {
     title: "Come in, Grab a controller.",
-    desc: `${total.toLocaleString()} games on the floor — ${playable.length} of them run in the browser. Continue where you left off, or grab a pad.`,
+    desc: `${total.toLocaleString()} games in the catalog. ${browserGames.toLocaleString()} across ${playable.length} browser-supported systems. Continue where you left off, or grab a pad.`,
     actions: [
       { label: "▶ Play now", href: "#/play", primary: true },
       { label: "🎲 Surprise me", href: "#/play/random" },
@@ -2417,7 +2515,7 @@ async function routeHome() {
   const recent = recentList();
   if (recent.length) frag.append(shelf({
     title: "Continue playing", count: recent.length,
-    note: "Pick up where you left off — cloud saves load automatically.",
+    note: continuePlayingNote(),
     tiles: recent.map((r) => {
       const art = coverArt({ img: r.img, name: r.name, sys: r.sys, badge: "Resume", file: r.file, resolve });
       return el("a", { className: "tile wide",
@@ -2427,6 +2525,9 @@ async function routeHome() {
           el("div", { className: "s", textContent: sysName(r.sys) })));
     }),
   }));
+
+  const streamShelf = streamedHistoryShelf();
+  if (streamShelf) frag.append(streamShelf);
 
   const liveAnchor = el("div");
   frag.append(liveAnchor);
@@ -2619,6 +2720,7 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 // browser is hooked up to a *different* stream (Selkies' own WebRTC, not
 // this site's netplay layer) for video/input.
 const STREAM_SYSTEMS = SELF_HOSTED ? [
+  { id: "bigscreen", name: "Big Screen", icon: "▣" },
   { id: "ps2", name: "PlayStation 2", icon: "🎮" },
   { id: "gc", name: "GameCube", icon: "🎮" },
   { id: "wii", name: "Wii", icon: "🎮" },
@@ -2713,22 +2815,44 @@ async function routeStream(sys) {
     return;
   }
   if (token !== state.render) return;
+  if (sys === "bigscreen") {
+    view.replaceChildren(hero({ kicker: "ES-DE · Preview", title: "Your library, one big screen",
+      desc: "Browse ES-DE on this PC from your phone, tablet or controller. This first preview includes Nintendo and Sega classics through the installed RetroArch cores, with its own settings and saves.",
+      actions: [
+        { label: "Start Big Screen", primary: true, onClick: () => launchStream(sys, "es-de", null, "ES-DE", "Big Screen", data.nowPlaying) },
+        { label: "Controller setup", onClick: () => streamControllerSetup(sys) },
+      ],
+    }), el("section", { className: "pane" },
+      el("h2", { textContent: "Made for the couch. Ready for your phone." }),
+      el("p", { textContent: "Use a paired controller, keyboard, or Touch controls at the top of the stream. On a phone, landscape gives the library more room; the touch controls also fit portrait." }),
+      el("ol", { className: "stream-instructions" },
+        el("li", { textContent: "Browse with the D-pad. A selects; B goes back. On a keyboard use arrows, Enter and Backspace." }),
+        el("li", { textContent: "Use Library in the stream to return from a game to ES-DE. A keyboard's Escape key also quits a game." }),
+        el("li", { textContent: "Stream lets you change picture quality or reconnect to the same session." }),
+        el("li", { textContent: "Use Exit in the stream to end the entire Big Screen session. Only one person controls this shared screen at a time." })),
+      el("p", { className: "hint", textContent: "Preview: SNES, NES, Game Boy, Game Boy Color, GBA, Mega Drive, Master System and Game Gear. More consoles will be enabled after launch, controls and return-to-library checks." }),
+      data.nowPlaying ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null));
+    return;
+  }
+  if (token !== state.render) return;
   const list = el("div", { className: "tile-grid" });
+  const compatibility = el("select", { className: "chat-input", ariaLabel: "Compatibility filter" },
+    ...[["", "All test statuses"], ["boot", "Boot checked"], ["gameplay", "Gameplay checked"], ["issue", "Known issue"], ["untested", "Untested"]].map(([value, textContent]) => el("option", { value, textContent })));
   const draw = (q) => {
     const ql = (q || "").trim().toLowerCase();
-    const games = data.games.filter((g) => !ql || g.name.toLowerCase().includes(ql));
+    const games = data.games.filter((g) => (!ql || g.name.toLowerCase().includes(ql)) && (!compatibility.value || (g.compatibility?.status || "untested") === compatibility.value));
     list.replaceChildren(...games.map((g) => {
-      const a = el("a", { className: "tile wide", href: "javascript:void 0" },
+      const a = el("a", { className: "tile wide", href: streamGameHref(sys, g.file) },
         coverArt({ name: g.name, sys, img: g.img?.startsWith("/stream/") ? API + g.img : g.img }),
         el("div", { className: "tile-cap" }, el("div", { className: "t", textContent: g.name }),
-          el("div", { className: "s", textContent: "Play on shadow" })));
-      a.onclick = (e) => { e.preventDefault(); launchStream(sys, g.file, data.url, g.name, cfg.name, data.nowPlaying); };
+          el("div", { className: "s", textContent: `Streamed · ${streamCheckLabel(g.compatibility)}` })));
       return a;
     }));
     if (!games.length) list.replaceChildren(el("p", { className: "hint", textContent: q ? "No matches." : "No games found — is the drive connected on shadow?" }));
   };
   const search = el("input", { type: "search", className: "chat-input", placeholder: `Search ${cfg.name}…` });
   search.oninput = () => draw(search.value);
+  compatibility.onchange = () => draw(search.value);
   const np = data.nowPlaying;
   const frag = document.createDocumentFragment();
   // Selkies (what actually streams these consoles) ships built-in
@@ -2745,7 +2869,7 @@ async function routeStream(sys) {
   frag.append(hero({
     kicker: "Streamed", title: cfg.name,
     desc: `${data.games.length.toLocaleString()} games, read straight off shadow's own drive — nothing to download. ` +
-      "The real emulator runs there and streams to you live; only one game runs at a time. Closing the stream stops it on shadow.",
+      "The real emulator runs there and streams to you live; only one game runs at a time. Use Stream for picture presets and reconnect, and Exit to quit. Closing your host stream stops it on shadow.",
     art: sysArt(meta(sys)),
     actions: shareActions,
   }));
@@ -2754,10 +2878,84 @@ async function routeStream(sys) {
       np ? el("div", { className: "note" },
         el("b", { textContent: "🎮 Currently running: " }), `${np.name} — started by ${np.who}. `,
         "Picking a game below takes over this session — or use Watch / Join as Player 2 above to join instead.") : null,
-      Object.values(data.excluded || {}).some(Boolean) ? el("p", { className: "hint", textContent: `${Object.values(data.excluded).reduce((a,b) => a + b, 0)} entries hidden: ${data.excluded.packages || 0} installers or add-ons, ${data.excluded.images || 0} disc images needing preparation, ${data.excluded.duplicates || 0} duplicate ${data.excluded.duplicates === 1 ? "copy" : "copies"}, ${data.excluded.unreadable || 0} incomplete or unreadable dumps. Game files have not been deleted.` }) : null,
-      search, list)));
+      Object.values(data.excluded || {}).some(Boolean) ? el("p", { className: "hint", textContent: `${Object.values(data.excluded).reduce((a,b) => a + b, 0)} entries hidden: ${data.excluded.packages || 0} installers or add-ons, ${data.excluded.images || 0} disc images needing preparation, ${data.excluded.duplicates || 0} duplicate ${data.excluded.duplicates === 1 ? "copy" : "copies"}, ${data.excluded.unreadable || 0} incomplete or unreadable dumps, ${data.excluded.sidecars || 0} metadata sidecars. Game files have not been deleted.` }) : null,
+      search, compatibility, list)));
   view.replaceChildren(frag);
   draw("");
+}
+function streamGameHref(sys, file) {
+  return `#/stream/${encodeURIComponent(sys)}/${String(file).split("/").map(encodeURIComponent).join("/")}`;
+}
+function streamCheckLabel(check) {
+  return ({boot: "Boot checked", gameplay: "Gameplay checked", issue: "Known issue"})[check?.status] || "Untested";
+}
+async function routeStreamGame(sys, file) {
+  const cfg = STREAM_SYSTEMS.find(s => s.id === sys);
+  if (!cfg || sys === "bigscreen") { route404(); return; }
+  const token = ++state.render;
+  spinner();
+  let data;
+  try { data = await streamRequest(`/stream/game?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(file)}`); }
+  catch (error) {
+    if (token !== state.render) return;
+    view.replaceChildren(el("section", { className: "pane center" },
+      el("h1", { textContent: "Game unavailable" }), el("p", { role: "alert", textContent: error.message }),
+      el("a", { className: "btn", href: `#/stream/${sys}`, textContent: `Back to ${cfg.name}` })));
+    return;
+  }
+  if (token !== state.render) return;
+  const g = data.game, check = g.compatibility || {status: "untested"};
+  document.title = `${g.name} — ${cfg.name} — RetroVerse`;
+  const img = g.img?.startsWith("/stream/") ? API + g.img : g.img;
+  const values = [
+    ["Play method", "Streamed from this PC"], ["Year", g.year || "Unknown"],
+    ["Genre", g.genre || "Unknown"], ["Players (catalog)", g.players || "Unknown"],
+    ["Developer", g.developer || "Unknown"], ["Publisher", g.publisher || "Unknown"],
+    ["Disc / release", streamDiscNumber(g) ? `Disc ${streamDiscNumber(g)}` : "No separate disc number recorded"],
+    ["Cover", g.img ? (g.artNote || "Catalog artwork") : "No game cover matched yet"],
+    ...(g.serial ? [["Title serial", g.serial]] : []),
+  ];
+  const facts = el("dl", { className: "stream-game-facts" }, ...values.flatMap(([label, value]) => [el("dt", {textContent: label}), el("dd", {textContent: String(value)})]));
+  const checks = [["boot", "Game boot"], ["gameplay", "Gameplay"], ["controller", "Physical controller"], ["audio", "Audio listening"], ["quit", "Quit"], ["saves", "Save and reload"]];
+  const panel = el("section", { className: "pane stream-game-checks" },
+    el("h2", { textContent: streamCheckLabel(check) }),
+    el("p", { textContent: check.date ? `Recorded ${check.date} · ${check.device || "Device not recorded"}` : "No dated test result is recorded for this game." }),
+    el("p", { textContent: check.evidence || "Being listed here means the game files are prepared for launch. It does not confirm that the game boots, plays correctly or supports your controller." }),
+    el("ul", {}, ...checks.map(([id,label]) => el("li", { textContent: `${label}: ${check.checks?.[id] === "passed" ? "Checked" : check.checks?.[id] === "failed" ? "Known issue" : "Not checked"}` }))),
+    el("h3", { textContent: "Known issues" }),
+    ...(check.issues?.length ? check.issues.map(issue => el("p", { textContent: issue })) : [el("p", { textContent: "No game-specific issue is recorded. Compatibility may vary; this is not a guarantee of issue-free play." })]));
+  const editions = el("section", { className: "pane", hidden: true });
+  view.replaceChildren(hero({
+    mod: "stream-game-hero", kicker: `${cfg.name} · Streamed`, title: g.name,
+    desc: g.desc || "No description is available for this prepared release yet.",
+    meta: [g.year, g.genre, streamCheckLabel(check)].filter(Boolean).join(" · "),
+    art: coverArt({img, name:g.name, sys}),
+    actions: [
+      {label: "Play on this PC", primary:true, onClick: () => launchStream(sys, g.file, null, g.name, cfg.name, data.nowPlaying)},
+      {label: "Controller setup", onClick: () => streamControllerSetup(sys)},
+      {label: `All ${cfg.name}`, href:`#/stream/${sys}`},
+    ],
+  }), el("div", { className: "wrap stream-game-layout" },
+    el("section", { className: "pane" }, el("h2", { textContent: "About this release" }), facts,
+      ...(g.desc ? [el("details", {}, el("summary", {textContent:"Full description"}), el("p", {textContent:g.desc}))] : []),
+      el("p", { className:"hint", textContent:"Player counts come from catalog metadata. Local multiplayer and controller mappings need their own checks." }),
+      el("h3", { textContent:"Controls and streaming" }),
+      el("p", {textContent:"Open Touch controls in the stream or pair a controller, then check its mappings in the emulator. Picture presets change the video stream’s frame rate and bitrate. They do not change the emulator’s internal resolution. Reconnect returns to this session. Exit quits the game on this PC."}),
+      el("p", {className:"hint", textContent:"One game runs at a time per emulator. Starting a different game can take over the shared session; the launch dialog asks before doing so."}),
+      el("details", {}, el("summary", {textContent:"Selected game file"}), el("p", {className:"stream-game-file",textContent:g.file})),
+      el("button", {className:"btn",type:"button",textContent:"Report missing cover or incorrect details",onclick:()=>reportGame(sys,g.file,g.name)})),
+    panel, editions));
+  // Keep distinct disc files selectable without grouping unrelated editions.
+  streamRequest(`/stream/${sys}/list`).then(list => {
+    if (token !== state.render) return;
+    const related = streamDiscLinks(g, list.games);
+    if (!related.length) return;
+    editions.hidden = false;
+    editions.append(el("h2", {textContent:"Other discs"}), ...related.map(other => {
+      const disc = streamDiscNumber(other);
+      return el("a", {className:"btn",href:streamGameHref(sys,other.file),textContent: disc ? `Disc ${disc} · ${other.name}` : other.name});
+    }));
+  }).catch(() => {});
 }
 // Popup blockers kill window.open() calls that happen after an await — open
 // the tab synchronously on the click (blank), then point it at the stream
@@ -2766,24 +2964,23 @@ async function routeStream(sys) {
 function openStreamTicket(sys, hash) {
   const win = window.open("", "_blank");
   fetch(`${API}/stream/ticket`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ sys }) })
+    body: JSON.stringify({ sys, party: PARTY.id, cid: CID }) })
     .then((r) => r.json())
     .then((d) => {
       if (!d?.url) throw new Error(d?.error || "no stream");
       const url = d.url + (hash || "");
       if (win) win.location.href = url;
       else location.href = url;
-      watchStreamWindow(sys, win, d.job);
+      // Watching or joining a controller slot does not own the host game.
+      if (!hash) watchStreamWindow(sys, win, d.job);
     })
     .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't open the stream — ${e?.message || "server unavailable"}`); });
 }
 function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   if (nowPlaying && !confirm(`${nowPlaying.who} is currently playing ${nowPlaying.name}. Launch ${gameName} and take over?`)) return;
-  // Reserve the stream window during the click, before any network request.
-  const win = window.open("", "_blank");
-  try {
-    if (win) { win.document.title = `Starting ${gameName}…`; win.document.body.textContent = `Starting ${gameName}… Keep this window open.`; }
-  } catch { /* the popup may already belong to another origin */ }
+  // Preparing stays in this tab. Opening about:blank first can background
+  // this page and suspend the poller needed to navigate that empty window.
+  let win = null;
   const dialog = streamDialog(`${gameName} — ${sysName}`);
   const phase = el("h3", { className: "stream-phase", textContent: "Checking game files" });
   const message = el("p", { role: "status", ariaLive: "polite", textContent: "Contacting the home server…" });
@@ -2792,7 +2989,18 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   const done = el("button", { className: "btn", textContent: "Close progress", type: "button", hidden: true, onclick: () => dialog.close() });
   const retry = el("button", { className: "btn btn-primary", textContent: "Try again", type: "button", hidden: true,
     onclick: () => { dialog.close(); launchStream(sys, file, url, gameName, sysName, null); } });
-  const session = { cancelled: false, opened: false, closed: false, job: null };
+  const session = { cancelled: false, opened: false, closed: false, job: null, openUrl: "", streamToken: "" };
+  const open = el("button", { className: "btn btn-primary", textContent: "Open game stream", type: "button", disabled: true, hidden: true });
+  open.onclick = () => {
+    if (!session.job || session.cancelled) return;
+    const href = session.openUrl || `${API}/stream/open?job=${encodeURIComponent(session.job)}`;
+    // This is a real navigation during a user gesture, with no empty tab and
+    // no expiring pre-issued ticket waiting in a background page.
+    win = window.open(href, "_blank");
+    session.opened = true;
+    if (!win) location.href = href;
+    else watchStreamWindow(sys, win, session.job, session.streamToken);
+  };
   const stop = async () => {
     if (session.cancelled) return;
     session.cancelled = true; quit.disabled = true;
@@ -2802,7 +3010,8 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
       // Wait for an in-flight launch request to return its job before cancelling.
       await session.request;
       if (!session.job) throw new Error("The launch was not confirmed. Refresh the console page before trying again.");
-      await streamRequest("/stream/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sys, job: session.job }) });
+      await streamRequest("/stream/stop", { method: "POST", headers: { "content-type": "application/json", ...(session.streamToken ? { authorization: `Bearer ${session.streamToken}` } : {}) }, body: JSON.stringify({ sys, job: session.job }) });
+      if (PARTY.streamAccess?.job === session.job) { PARTY.streamAccess = null; LS.set("stream-owner-access", null); partyRenderUI(); }
       for (let i = 0; i < 12; i++) {
         const state = await streamRequest(session.job ? `/stream/job?id=${encodeURIComponent(session.job)}` : `/stream/status?sys=${encodeURIComponent(sys)}`);
         if (state.stopped === true || state.phase === "stopped") { phase.textContent = "Emulator stopped"; message.textContent = "The game is no longer running on the host."; done.hidden = false; return; }
@@ -2810,53 +3019,72 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
         await new Promise(r => setTimeout(r, 1000));
       }
       throw new Error("Stop has not been confirmed. Check the console status before starting another game.");
-    } catch (e) { phase.textContent = "Stop not confirmed"; message.textContent = e.message; done.hidden = false; session.cancelled = false; quit.disabled = false; quit.textContent = "Try quitting again"; }
+    } catch (e) {
+      const failure = stopFailure(e.message);
+      phase.textContent = failure.phase; message.textContent = failure.message; done.hidden = false;
+      if (failure.retry) { session.cancelled = false; quit.disabled = false; quit.hidden = false; quit.textContent = "Try quitting again"; }
+      else quit.hidden = true;
+    }
   };
   quit.onclick = stop;
   dialog.addEventListener("cancel", e => { if (!session.opened) { e.preventDefault(); stop(); } });
   dialog.addEventListener("close", () => { session.closed = true; }, { once: true });
-  actions.append(quit, el("button", { className: "btn", type: "button", textContent: "Controller setup", onclick: () => streamControllerSetup(sys) }), retry, done);
-  dialog.append(phase, message, el("p", { className: "hint", textContent: "The stream opens once the emulator starts. First-time PS3 launches may take several minutes to prepare graphics. If the game never appears, quit and try another title." }), actions);
+  actions.append(open, quit, el("button", { className: "btn", type: "button", textContent: "Controller setup", onclick: () => streamControllerSetup(sys) }), retry, done);
+  dialog.append(phase, message, el("p", { className: "hint", textContent: sys === "bigscreen" ? "Choose Open game stream when ready. Use Touch controls on a phone, Library to return from a game, and Exit to end the session." : "When preparation finishes, choose Open game stream. First-time PS3 launches may take several minutes to prepare graphics. Keep this page open until you enter the stream." }), actions);
   const fail = e => {
     if (session.cancelled) return;
     try { win?.close(); } catch { /* already closed */ }
     phase.textContent = "Game did not start"; message.textContent = e.message || "The home server could not start the game.";
+    open.hidden = true;
     message.setAttribute("role", "alert"); quit.hidden = true; retry.hidden = false; done.hidden = false;
   };
   session.request = streamRequest("/stream/launch", { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ sys, file, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true }) });
+    body: JSON.stringify({ sys, file, party: PARTY.id, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true }) });
   (async () => {
     const result = await session.request;
     if (!result.job) throw new Error("The launch service did not confirm a session. Refresh the page and try again.");
     session.job = result.job;
+    session.openUrl = result.open || "";
+    session.streamToken = result.streamToken || "";
+    if (session.streamToken && PARTY.id) {
+      PARTY.streamAccess = { party: PARTY.id, job: session.job, sys, token: session.streamToken };
+      LS.set("stream-owner-access", PARTY.streamAccess);
+      partyRenderUI();
+    }
     if (session.cancelled) return;
-    for (let i = 0; i < 120 && !session.closed && !session.cancelled; i++) {
-      if (win?.closed) { await stop(); return; }
+    let running = false;
+    for (let i = 0; i < 600 && !session.closed && !session.cancelled && !running; i++) {
       const state = await streamRequest(`/stream/job?id=${encodeURIComponent(session.job)}`);
       if (session.cancelled || session.closed) return;
       const labels = { checking: "Checking game files", stopping: "Closing previous game", starting: "Starting emulator", running: "Emulator running", failed: "Game did not start", stopped: "Emulator stopped" };
       phase.textContent = labels[state.phase] || "Starting game";
       message.textContent = state.message;
       if (state.phase === "failed" || state.phase === "replaced") throw new Error(state.message);
-      if (state.phase === "stopped") { quit.hidden = true; done.hidden = false; return; }
-      if (state.phase === "running" && !session.opened) {
-        const ticket = await streamRequest("/stream/ticket", { method: "POST", headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify({ sys }) });
-        if (session.cancelled) return;
-        if (!ticket.url) throw new Error("The stream could not be opened. Try again.");
-        session.opened = true; quit.textContent = "Quit game"; done.hidden = false;
-        if (win && !win.closed) win.location.href = ticket.url;
-        else location.href = ticket.url;
-        watchStreamWindow(sys, win, session.job);
+      if (state.phase === "stopped") { open.hidden = true; quit.hidden = true; done.hidden = false; return; }
+      if (state.phase === "running") {
+        running = true;
+        open.hidden = false; open.disabled = false;
+        if (!session.recorded && sys !== "bigscreen") { pushStreamRecent(sys, file, gameName); session.recorded = true; }
+        quit.textContent = "Quit game"; done.hidden = false;
+        if (!session.opened) message.textContent = "The emulator has started. Choose Open game stream to enter; the game may still be loading.";
       }
       await new Promise(r => setTimeout(r, 1000));
     }
-    if (!session.opened && !session.cancelled && !session.closed) { await stop(); phase.textContent = "Launch timed out"; message.textContent = "The emulator did not become available. Try again after checking the host."; }
+    while (running && !session.closed && !session.cancelled && !session.opened) {
+      await new Promise(r => setTimeout(r, 3000));
+      if (session.cancelled || session.closed || session.opened) return;
+      const state = await streamRequest(`/stream/job?id=${encodeURIComponent(session.job)}`);
+      if (session.cancelled || session.closed || session.opened) return;
+      if (state.phase === "failed" || state.phase === "replaced") throw new Error(state.message);
+      if (state.phase === "stopped") { open.hidden = true; quit.hidden = true; done.hidden = false; return; }
+    }
+    if (!running && !session.opened && !session.cancelled && !session.closed) { await stop(); phase.textContent = "Launch timed out"; message.textContent = "The emulator did not become available. Try again after checking the host."; }
   })().catch(fail);
 }
 // The stream itself is another site (Selkies), so this page can't see the
 // tab close unless it opened that tab. When the tab goes away, tell shadow
 // to quit the emulator. Same-tab opens and the phone app stop it themselves.
-function watchStreamWindow(sys, win, job) {
+function watchStreamWindow(sys, win, job, streamToken = "") {
   // Without an ID this tab cannot safely distinguish its game from a newer one.
   // Legacy Android clients still use the console-wide stop endpoint directly.
   if (!win || !job) return;
@@ -2865,11 +3093,21 @@ function watchStreamWindow(sys, win, job) {
   const stop = () => {
     clearInterval(window[key]);
     window[key] = 0;
-    fetch(`${API}/stream/stop`, { method: "POST", headers: { "content-type": "application/json" },
+    fetch(`${API}/stream/stop`, { method: "POST", headers: { "content-type": "application/json", ...(streamToken ? { authorization: `Bearer ${streamToken}` } : {}) },
       body: JSON.stringify({ sys, job }), keepalive: true }).catch(() => {});
   };
-  if (win.closed) { stop(); return; }
-  window[key] = setInterval(() => { if (win.closed) stop(); }, 2000);
+  // Some app browsers detach the WindowProxy during navigation. Only a
+  // window positively observed across origins may later count as closed.
+  // The server's idle watcher and explicit Quit remain the backstops.
+  let connected = false;
+  window[key] = setInterval(() => {
+    if (win.closed) {
+      if (connected) stop();
+      else { clearInterval(window[key]); window[key] = 0; }
+      return;
+    }
+    try { void win.location.href; } catch { connected = true; }
+  }, 2000);
 }
 let _iptvCatalog = null;
 function parseM3U(text) {
@@ -3162,19 +3400,20 @@ function initChatFab() {
 // a call alive with the app closed. The web side is a small mesh: each member
 // peers with every other member. The lower CID is always the offerer so both
 // sides agree who negotiates without glare.
-const PARTY = { id: null, name: "", owner: null, members: [], pcs: new Map(),
-  local: null, micTrack: null, alive: false, pollT: 0, pingT: 0, after: 0, muted: false, watcher: false };
+const PARTY = { id: null, name: "", owner: null, members: [], turns: [], pcs: new Map(),
+  local: null, micTrack: null, alive: false, pollT: 0, pingT: 0, after: 0, muted: false, watcher: false, streamAccess: null };
 let _partyCallBox = null;
 const partyWho = () => AUTH.user?.display || prefs().netplayName || "Guest";
-async function partyPost(path, body) {
+async function partyPost(path, body, extraHeaders = {}) {
   const r = await fetch(`${API}${path}`, { method: "POST",
-    headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify(body) });
+    headers: { "content-type": "application/json", ...authHdr(), ...extraHeaders }, body: JSON.stringify(body) });
   if (!r.ok) { let e = {}; try { e = await r.json(); } catch { /* */ } throw new Error(e.error || `HTTP ${r.status}`); }
   return r.json();
 }
 function partyAdopt(d) {
   PARTY.id = d.id; PARTY.name = d.name || PARTY.name; PARTY.owner = d.owner || PARTY.owner;
   PARTY.members = d.members || [];
+  PARTY.turns = d.turns || [];
   if (!PARTY.alive) { PARTY.alive = true; partyPollLoop(); partyStartPing(); }
   partyRenderUI();
 }
@@ -3194,8 +3433,32 @@ async function partyJoin(id) {
   partyAdopt(d);
   toast("Joined the party");
 }
+function partyStreamAccess() {
+  if (PARTY.streamAccess?.party === PARTY.id && PARTY.streamAccess.token) return PARTY.streamAccess;
+  const saved = LS.get("stream-owner-access", null);
+  if (saved?.party === PARTY.id && saved.token) PARTY.streamAccess = saved;
+  return PARTY.streamAccess?.party === PARTY.id ? PARTY.streamAccess : null;
+}
+async function partyTurnAction(action, targetCid = "") {
+  if (!PARTY.id) return;
+  const access = ["accept", "decline"].includes(action) ? partyStreamAccess() : null;
+  if (["accept", "decline"].includes(action) && !access) throw new Error("Only the owner of a secure stream can approve a turn.");
+  const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, who: partyWho(), action, targetCid },
+    access ? { authorization: `Bearer ${access.token}` } : {});
+  PARTY.turns = d.turns || [];
+  partyRenderUI();
+  if (action === "request") toast("Turn requested — the current player keeps control");
+  else if (action === "cancel") toast("Turn request cancelled");
+  else toast(action === "accept" ? "Turn handed off. You still own the session." : "Turn request declined");
+}
 async function partyJoinCall(watcher) {
   if (!PARTY.id) { await partyCreateStart(); return; }
+  if (!watcher && PARTY.turns.some((turn) => turn.cid === CID)) {
+    try {
+      const d = await partyPost("/party/turn", { id: PARTY.id, cid: CID, action: "cancel" });
+      PARTY.turns = d.turns || [];
+    } catch { /* expiry still removes the request */ }
+  }
   PARTY.watcher = !!watcher;
   if (!watcher) {
     try { PARTY.local = await npGetMic(); PARTY.micTrack = PARTY.local.getAudioTracks()[0] || null; }
@@ -3278,6 +3541,9 @@ function partyStartPing() {
       .then((r) => r.ok ? r.json() : null)
       .then((d) => {
         if (!d || !PARTY.alive) return;
+        PARTY.members = d.members || PARTY.members;
+        PARTY.turns = d.turns || [];
+        partyRenderUI();
         const mine = (d.members || []).some((m) => m.cid === CID);
         if (!mine && PARTY.id) {
           partyPost("/party", { id: PARTY.id, cid: CID, who: partyWho(), muted: PARTY.muted, watcher: PARTY.watcher })
@@ -3319,6 +3585,16 @@ function partySendSig(to, payload) {
 function partyPeerDead(pc) {
   return !pc || pc.connectionState === "failed" || pc.connectionState === "closed" || pc.iceConnectionState === "failed";
 }
+// A brief disconnect should recover on its own. One that stays down, or a
+// link that never leaves "connecting", gets replaced on the next poll.
+function partyPeerStale(pc, now = Date.now()) {
+  if (partyPeerDead(pc)) return true;
+  const down = pc.connectionState === "disconnected" || pc.iceConnectionState === "disconnected";
+  const stuck = pc.connectionState === "connecting" || pc.iceConnectionState === "checking";
+  if (!down && !stuck) { pc._downSince = 0; return false; }
+  if (!pc._downSince) pc._downSince = now;
+  return now - pc._downSince >= (down ? 4000 : 20000);
+}
 function partyPeerFor(cid) {
   let pc = PARTY.pcs.get(cid);
   if (pc && partyPeerDead(pc)) {
@@ -3350,7 +3626,8 @@ async function partyOffer(cid) {
   const pc = partyPeerFor(cid);
   if (pc.signalingState !== "stable") return;
   const o = await pc.createOffer(); await pc.setLocalDescription(o);
-  partySendSig(cid, { sdp: pc.localDescription });
+  pc._offerGen = (pc._offerGen || 0) + 1;
+  partySendSig(cid, { sdp: pc.localDescription, gen: pc._offerGen });
 }
 async function partyHandleSig(m) {
   if (!m?.from || m.from === CID) return;
@@ -3360,18 +3637,27 @@ async function partyHandleSig(m) {
     if (p.sdp.type === "offer") {
       // Both sides can offer at once. Rollback instead of answering with no
       // remote description, which used to throw and consume the offer for good.
-      if (pc.signalingState === "have-local-offer") {
-        try { await pc.setLocalDescription({ type: "rollback" }); } catch { /* */ }
+      // If the old connection rejects the new offer, answer once on a fresh one.
+      let target = pc;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (target.signalingState === "have-local-offer") {
+          try { await target.setLocalDescription({ type: "rollback" }); } catch { /* */ }
+        }
+        try {
+          await target.setRemoteDescription(p.sdp);
+          await partyFlushIce(target);
+          const ans = await target.createAnswer(); await target.setLocalDescription(ans);
+          partySendSig(m.from, { sdp: target.localDescription, gen: p.gen || undefined });
+          return;
+        } catch {
+          try { target.close(); } catch { /* */ }
+          PARTY.pcs.delete(m.from);
+          if (attempt === 1) return;
+          target = partyPeerFor(m.from);
+        }
       }
-      try { await pc.setRemoteDescription(p.sdp); }
-      catch {
-        try { pc.close(); } catch { /* */ }
-        PARTY.pcs.delete(m.from);
-        return;
-      }
-      await partyFlushIce(pc);
-      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
-      partySendSig(m.from, { sdp: pc.localDescription });
+    } else if (p.sdp.type === "answer" && p.gen && pc._offerGen && p.gen !== pc._offerGen) {
+      return;
     } else if (p.sdp.type === "answer" && pc.signalingState === "have-local-offer") {
       try { await pc.setRemoteDescription(p.sdp); } catch { /* */ }
       await partyFlushIce(pc);
@@ -3386,7 +3672,7 @@ async function partyHandleSig(m) {
 function partyReconcile() {
   const ids = new Set(PARTY.members.map((m) => m.cid));
   for (const [cid, pc] of [...PARTY.pcs]) {
-    if (!ids.has(cid) || partyPeerDead(pc)) {
+    if (!ids.has(cid) || partyPeerStale(pc)) {
       try { pc.close(); } catch { /* */ }
       PARTY.pcs.delete(cid);
       document.getElementById("party-audio-" + cid)?.remove();
@@ -3406,6 +3692,7 @@ async function partyPollLoop() {
     if (d) {
       if (Number.isFinite(d.after)) PARTY.after = d.after;
       PARTY.members = d.members || [];
+      PARTY.turns = d.turns || [];
       PARTY.owner = d.owner || PARTY.owner; PARTY.name = d.name || PARTY.name;
       for (const m of (d.msgs || [])) await partyHandleSig(m);
       partyReconcile();
@@ -3433,6 +3720,29 @@ function renderPartyCall(box) {
         el("span", { className: "live-dot" }),
         el("strong", { textContent: (m.who || "Someone") + (m.cid === CID ? " (you)" : "") }),
         m.watcher ? el("span", { className: "hint", textContent: "listening" }) : el("span", { className: "hint", textContent: m.muted ? "🔇" : "🎙" })))));
+    const myTurn = PARTY.turns.find((turn) => turn.cid === CID);
+    if (PARTY.watcher) {
+      kids.push(el("button", { className: "btn btn-ghost sm", textContent: myTurn ? "Cancel turn request" : "Request a turn",
+        title: "Requesting a turn does not interrupt the current player",
+        onclick: () => partyTurnAction(myTurn ? "cancel" : "request").catch((e) => toast(`Turn request failed: ${e.message}`)) }));
+      if (myTurn) {
+        const position = PARTY.turns.findIndex((turn) => turn.cid === CID) + 1;
+        kids.push(el("p", { className: "hint", textContent: `You are #${position} in the turn queue. The current player keeps control.` }));
+      }
+    } else if (PARTY.turns.length) {
+      kids.push(el("p", { className: "hint", textContent: `${PARTY.turns.length} turn request${PARTY.turns.length === 1 ? "" : "s"} waiting` }));
+      const streamAccess = partyStreamAccess();
+      for (const turn of PARTY.turns) {
+        const request = el("div", { className: "party-member hint" }, el("span", { textContent: `${turn.who || "A watcher"} requested a turn` }));
+        if (streamAccess) {
+          request.append(el("button", { className: "btn btn-primary sm", type: "button", textContent: "Accept",
+            onclick: () => partyTurnAction("accept", turn.cid).catch(e => toast(`Couldn't hand off control: ${e.message}`)) }));
+          request.append(el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Decline",
+            onclick: () => partyTurnAction("decline", turn.cid).catch(e => toast(`Couldn't decline: ${e.message}`)) }));
+        }
+        kids.push(request);
+      }
+    }
     if (!inCall) {
       kids.push(el("button", { className: "btn btn-primary sm", textContent: "Join voice",
         onclick: () => partyJoinCall(false).catch((e) => toast(`Couldn't join: ${e.message}`)) }));
@@ -3534,8 +3844,9 @@ async function routeLibrary(familyId) {
   const draw = () => {
     const t = q.value.trim().toLowerCase();
     const po = playOnly.querySelector("input").checked;
+    const streamedIds = STREAM_SYSTEMS.map((s) => s.id);
     const pool = (one ? one.systems : all)
-      .filter((s) => (!t || s.name.toLowerCase().includes(t) || s.id.includes(t)) && (!po || s.playable));
+      .filter((s) => (!t || s.name.toLowerCase().includes(t) || s.id.includes(t)) && (!po || playableHere(s, streamedIds)));
     if (t || one) {
       box.replaceChildren(pool.length
         ? el("div", { className: "tile-grid", style: "padding:0" }, ...pool.map((s) => consoleTile(s)))
@@ -3739,11 +4050,216 @@ async function routeBrowse() {
   return routeLibrary();
 }
 
+function playableHere(system, streamedIds) {
+  return !!(system && (system.playable || (streamedIds || []).includes(system.id)));
+}
+
+function bootFailureText(error) {
+  const message = error && typeof error.message === "string" ? error.message : "";
+  return message || "Couldn't load that ROM — go back and try another.";
+}
+
+function streamDiscNumber(game) {
+  const recorded = Number(game?.disc);
+  if (recorded > 0) return recorded;
+  const text = `${game?.file || ""} ${game?.name || ""}`;
+  const match = text.match(/(?:^|[^A-Za-z])(?:DVD|DISCS?|DISKS?|CD)\s*(\d+)/i)
+    || String(game?.name || "").match(/\[Disc\s*(\d+)\s*of\s*\d+\]/i);
+  return match ? Number(match[1]) : 0;
+}
+
+function streamDiscBase(name) {
+  return String(name || "")
+    .replace(/\s*\[Disc\s*\d+\s*of\s*\d+\]/ig, "")
+    .replace(/\s*(?:DVD|DISCS?|DISKS?|CD)\s*\d+\s*$/i, "")
+    .replace(/\s*[—-]\s*Disc\s*\d+$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function streamDiscSiblings(game, games) {
+  const mine = streamDiscBase(game?.name);
+  const mineDisc = streamDiscNumber(game);
+  if (!mine) return [];
+  return (games || []).filter((other) => {
+    if (!other || other.file === game.file) return false;
+    if (streamDiscBase(other.name) !== mine) return false;
+    return !!(streamDiscNumber(other) || mineDisc);
+  });
+}
+
+function streamDiscLinks(game, games) {
+  const related = streamDiscSiblings(game, games);
+  const numbers = [streamDiscNumber(game), ...related.map(streamDiscNumber)].filter((n) => n > 0);
+  if (new Set(numbers).size !== numbers.length) return [];
+  return related;
+}
+
+function continuePlayingNote() {
+  return "Opens the game in your browser. A cloud save-state loads when one exists, except on Nintendo 64. The game's own save is separate and is written about every 30 seconds.";
+}
+
+function stopFailure(message) {
+  const text = String(message || "");
+  if (/newer game has replaced/i.test(text)) return { phase: "This session was replaced", retry: false, message: text };
+  return { phase: "Stop not confirmed", retry: true, message: text || "Stop has not been confirmed. Check the console status before starting another game." };
+}
+
+function browserSaveInterval(current, alreadySet) {
+  if (alreadySet) return "";
+  const value = current == null ? "" : String(current);
+  if (!value || value === "300") return "30";
+  return "";
+}
+
+function streamFolderForExecutable(file) {
+  const parts = String(file || "").replace(/\\/g, "/").split("/");
+  const base = parts.pop() || "";
+  if (!/\.rpx$/i.test(base) || parts.pop() !== "code") return "";
+  return parts.join("/");
+}
+
+async function preparedStreamFile(sys, file) {
+  const files = [file];
+  const folder = streamFolderForExecutable(file);
+  if (folder) files.push(folder);
+  for (const candidate of files) {
+    try {
+      await streamRequest(`/stream/game?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(candidate)}`);
+      return candidate;
+    } catch { /* the internal program is not the prepared folder */ }
+  }
+  try {
+    const data = await streamRequest(`/stream/${encodeURIComponent(sys)}/list`);
+    return uniqueStreamSibling(file, data && data.games);
+  } catch { return ""; }
+}
+
+function uniqueStreamSibling(file, streamFiles) {
+  const path = String(file || "").replace(/\\/g, "/");
+  const slash = path.lastIndexOf("/");
+  if (slash <= 0) return "";
+  const parent = path.slice(0, slash);
+  const hits = [];
+  for (const item of streamFiles || []) {
+    const candidate = typeof item === "string" ? item : item && item.file;
+    if (candidate === parent || String(candidate || "").startsWith(parent + "/")) hits.push(candidate);
+  }
+  return hits.length === 1 ? hits[0] : "";
+}
+
+function catalogDisplayName(game) {
+  const name = String(game?.name || "");
+  const file = String(game?.file || "").replace(/\\/g, "/");
+  const parts = file.split("/");
+  const base = parts.pop() || "";
+  if (/^update/i.test(base) && /\.7z$/i.test(base)) {
+    const folder = (parts.pop() || "").replace(/\s*\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
+    return folder || name;
+  }
+  if (!/\.rpx$/i.test(base)) return name;
+  const stem = base.slice(0, base.lastIndexOf("."));
+  if (name.toLowerCase() !== stem.toLowerCase()) return name;
+  const folder = (file.split("/")[0] || "").replace(/\s*\[[^\]]+\]/g, "").replace(/\s+/g, " ").trim();
+  return folder || name;
+}
+
+function displayNameMatches(games, sys, q) {
+  const terms = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const out = [];
+  for (const g of games || []) {
+    if (!g?.id || catalogSupportFile(g.file)) continue;
+    const shown = catalogDisplayName(g);
+    if (!shown || shown === g.name) continue;
+    if (!terms.every((t) => shown.toLowerCase().includes(t))) continue;
+    out.push(Object.assign({}, g, { name: shown, _sys: g._sys || sys }));
+  }
+  return out;
+}
+
+function displayNameHits(q) {
+  const out = [];
+  for (const id of Object.keys(state.cache || {})) out.push(...displayNameMatches(state.cache[id], id, q));
+  return out;
+}
+
+function catalogSupportNote(file) {
+  if (!catalogSupportFile(file)) return "";
+  const path = String(file || "").replace(/\\/g, "/");
+  return /(^|\/)save\//i.test(path)
+    ? "This is a save file, not a separate game."
+    : "This is not a separate game.";
+}
+
+function surpriseCandidates(games) {
+  return (games || []).filter((g) => g && g.file && !catalogSupportFile(g.file));
+}
+
+function catalogSupportFile(file) {
+  const path = String(file || "").replace(/\\/g, "/");
+  const base = (path.split("/").pop() || "").toLowerCase();
+  if (/(^|\/)save\//i.test(path)) return true;
+  if (base.endsWith(".r00")) return true;
+  if (base.endsWith("_meta.sqlite")) return true;
+  if (base === "tmd.0") return true;
+  return false;
+}
+
+function looksLikeDumpName(name) {
+  const text = String(name || "");
+  return /^[0-9A-Fa-f]{16}$/.test(text) || /^[0-9A-Fa-f]{32}$/.test(text);
+}
+
+async function dropSupportRows(rows) {
+  const out = [];
+  for (const r of rows || []) {
+    if (!r || (!looksLikeDumpName(r[0]) && !(state.cache && state.cache[r[1]]))) { out.push(r); continue; }
+    const games = (state.cache && state.cache[r[1]]) || await getSystem(r[1]).catch(() => []);
+    const g = (games || []).find((x) => x.id === r[2]);
+    if (g && catalogSupportFile(g.file)) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+function streamPlayOffer(playable, streamed, prepared) {
+  if (playable) return "browser";
+  if (streamed && prepared) return "stream";
+  if (streamed) return "unprepared";
+  return "";
+}
+
+function launchHref(sys, file, playable, streamed) {
+  const parts = String(file || "").split("/").map(encodeURIComponent).join("/");
+  const id = encodeURIComponent(sys);
+  if (playable) return parts ? `#/play/${id}/${parts}` : `#/play/${id}`;
+  if (streamed && parts) return `#/stream/${id}/${parts}`;
+  return "";
+}
+
+function localMultiplayer(players) {
+  const text = String(players ?? "");
+  if (/multi/i.test(text)) return true;
+  const nums = text.match(/\d+/g);
+  return !!nums && nums.some((n) => Number(n) >= 2);
+}
+
+function catalogCoverageNote(total, genreKnown, playerKnown) {
+  const notes = [];
+  if (genreKnown > 0 && genreKnown < total * 0.8)
+    notes.push(`Genre is listed for ${genreKnown.toLocaleString()} of ${total.toLocaleString()}. Other titles stay under All genres.`);
+  if (playerKnown > 0 && playerKnown < total * 0.8)
+    notes.push(`Player count is listed for ${playerKnown.toLocaleString()} of ${total.toLocaleString()}. Titles without one stay out of 2+ players.`);
+  return notes.join(" ");
+}
+
 async function routeSystem(id) {
   const token = ++state.render;
   spinner();
   await getSystems().catch(() => {});
-  const games = await getSystem(id).catch(() => []);
+  const games = (await getSystem(id).catch(() => [])).filter((g) => !catalogSupportFile(g.file));
+  const hiddenSaves = ((state.cache[id] || []).length) - games.length;
   if (token !== state.render) return;
   const m = meta(id);
   document.title = `${m.name} — RetroVerse`;
@@ -3766,8 +4282,8 @@ async function routeSystem(id) {
   }));
 
   const fText = el("input", { type: "search", placeholder: "Filter titles…" });
-  const fGenre = el("select", {}, el("option", { value: "", textContent: "All genres" }),
-    ...genres.map((x) => el("option", { value: x, textContent: x })));
+  const fGenre = genres.length ? el("select", {}, el("option", { value: "", textContent: "All genres" }),
+    ...genres.map((x) => el("option", { value: x, textContent: x }))) : null;
   const fDecade = decades.length > 1 ? el("select", {}, el("option", { value: "", textContent: "Any era" }),
     ...decades.map((d) => el("option", { value: String(d), textContent: d + "s" }))) : null;
   const fArt = el("label", { className: "chk" }, el("input", { type: "checkbox" }), " box art only");
@@ -3775,22 +4291,33 @@ async function routeSystem(id) {
   const fSort = el("select", {},
     el("option", { value: "name", textContent: "A–Z" }), el("option", { value: "-name", textContent: "Z–A" }),
     el("option", { value: "-year", textContent: "Newest" }), el("option", { value: "art", textContent: "Box art first" }));
-  frag.append(el("div", { className: "grid-tools" }, fText, fGenre, fDecade, fSort, fArt, fMulti));
+  const coverage = catalogCoverageNote(games.length, games.filter((g) => g.genre).length, games.filter((g) => g.players).length);
+  const saveNote = hiddenSaves > 0
+    ? `${hiddenSaves} extra ${hiddenSaves === 1 ? "file is" : "files are"} hidden. ${hiddenSaves === 1 ? "It is not a separate game." : "They are not separate games."}`
+    : "";
+  const noteText = [coverage, saveNote].filter(Boolean).join(" ");
+  const note = noteText ? el("p", { className: "grid-note", textContent: noteText }) : null;
+  frag.append(el("div", { className: "grid-tools" }, fText, fGenre, fDecade, fSort, fArt, fMulti, note));
   const box = el("div", {});
   frag.append(box);
   view.replaceChildren(frag);
 
   const apply = () => {
-    const q = fText.value.trim().toLowerCase(), gv = fGenre.value;
+    const q = fText.value.trim().toLowerCase(), gv = fGenre ? fGenre.value : "";
     const dv = fDecade && fDecade.value ? +fDecade.value : null;
     const artOnly = fArt.querySelector("input").checked;
     const multi = fMulti && fMulti.querySelector("input").checked;
-    let list = games.filter((g) =>
-      (!q || g.name.toLowerCase().includes(q)) &&
+    let list = games.filter((g) => {
+      const shown = catalogDisplayName(g);
+      return (!q || shown.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)) &&
       (!gv || g.genre === gv) &&
       (!dv || (g.year && g.year >= dv && g.year < dv + 10)) &&
       (!artOnly || g.img) &&
-      (!multi || (g.players && /[2-9]|multi/i.test(String(g.players)))));
+      (!multi || localMultiplayer(g.players));
+    }).map((g) => {
+      const name = catalogDisplayName(g);
+      return name === g.name ? g : Object.assign({}, g, { name });
+    });
     const cmp = {
       "name": (a, b) => a.name.localeCompare(b.name), "-name": (a, b) => b.name.localeCompare(a.name),
       "-year": (a, b) => (b.year || 0) - (a.year || 0) || a.name.localeCompare(b.name),
@@ -3813,17 +4340,35 @@ async function routeGame(sysId, gid) {
   if (!g) { location.hash = `#/s/${sysId}`; return; }
   const m = meta(sysId);
 
+  const streamed = STREAM_SYSTEMS.some((s) => s.id === sysId);
+  let launchFile = "";
+  if (!m.playable && streamed && g.file) {
+    launchFile = await preparedStreamFile(sysId, g.file);
+    if (token !== state.render) return;
+  }
+  const prepared = !!launchFile;
+  const offer = streamPlayOffer(!!m.playable, streamed, prepared);
   const actions = [];
-  if (m.playable) actions.push({ label: "▶ Play", primary: true,
-    href: `#/play/${sysId}/${g.file.split("/").map(encodeURIComponent).join("/")}` });
+  if (offer === "browser") actions.push({ label: "▶ Play", primary: true, href: launchHref(sysId, g.file, true, false) });
+  else if (offer === "stream") actions.push({ label: "▶ Play via live stream", primary: true, href: launchHref(sysId, launchFile, false, true) });
+  else if (offer === "unprepared") actions.push({ label: "Prepared streams", href: `#/stream/${encodeURIComponent(sysId)}` });
   actions.push({ label: `All ${m.name}`, href: `#/s/${sysId}` });
+  for (const other of streamDiscLinks(g, games)) {
+    const disc = streamDiscNumber(other);
+    actions.push({
+      label: disc ? `Disc ${disc} · ${catalogDisplayName(other)}` : catalogDisplayName(other),
+      href: `#/g/${encodeURIComponent(sysId)}/${encodeURIComponent(other.id)}`,
+    });
+  }
   const tips = notesFor(sysId, g.file, g.name);
-  const desc = [g.desc || "No description scraped for this title.", tips.length ? "Note: " + tips.join(" ") : ""]
+  const desc = [g.desc || "No description scraped for this title.",
+    catalogSupportNote(g.file) || (offer === "unprepared" ? "This catalog copy is not prepared for streaming." : ""),
+    tips.length ? "Note: " + tips.join(" ") : ""]
     .filter(Boolean).join(" ");
 
   view.replaceChildren(hero({
     kicker: [m.name, g.year].filter(Boolean).join(" · "),
-    title: g.name,
+    title: catalogDisplayName(g),
     desc,
     meta: [g.developer && `Dev: ${g.developer}`, g.publisher && `Pub: ${g.publisher}`,
       g.players && `${g.players} players`].filter(Boolean).join("   ·   "),
@@ -3866,6 +4411,7 @@ async function routePlay() {
       { label: "Pick a ROM file", primary: true, onClick: () => $("#rom-input")?.click() },
       { label: "🎲 Surprise me", href: "#/play/random" },
       { label: "Netplay", href: "#/netplay" },
+      ...(SELF_HOSTED ? [{ label: "Big Screen · Preview", href: "#/stream/bigscreen" }] : []),
     ],
   }));
   // Same "Continue playing" shelf as Home, so you can resume without leaving Play.
@@ -3874,7 +4420,7 @@ async function routePlay() {
     const recentResolve = [];
     frag.append(shelf({
       title: "Continue playing", count: playRecent.length,
-      note: "Pick up where you left off — cloud saves load automatically.",
+      note: continuePlayingNote(),
       tiles: playRecent.map((r) => {
         const art = coverArt({ img: r.img, name: r.name, sys: r.sys, badge: "Resume", file: r.file, resolve: recentResolve });
         return el("a", { className: "tile wide",
@@ -3886,6 +4432,8 @@ async function routePlay() {
     }));
     hydrateCovers(recentResolve);
   }
+  const streamShelf = streamedHistoryShelf();
+  if (streamShelf) frag.append(streamShelf);
   const liveAnchor = el("div");
   frag.append(liveAnchor);
   const previewAnchor = el("div");
@@ -4001,7 +4549,7 @@ async function routePlaySystem(id) {
   const frag = document.createDocumentFragment();
   frag.append(hero({
     kicker: "Play", title: m.name,
-    desc: `${games.length.toLocaleString()} games, ready to run. Streamed from the home server — pick one.`,
+    desc: `${games.length.toLocaleString()} games, ready to run in your browser. Pick one.`,
     art: sysArt(m),
     actions: [
       { label: "🎲 Random game", primary: true, onClick: () => surpriseMe(id) },
@@ -4254,17 +4802,18 @@ const stateKey = (sys, file) => STATE_BASE + encodeURIComponent(sys) + "/" + fil
 
 function reportGame(sys, file, name) {
   const opts = ["Won't boot / black screen", "Crashes while playing", "Graphics glitches",
-    "No sound", "Wrong / missing BIOS", "Controls don't work"];
+    "No sound", "Wrong / missing BIOS", "Controls don't work", "Missing / incorrect cover", "Incorrect title / game details"];
   const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } },
     el("div", { className: "help-card" },
       el("h3", { textContent: "Report a problem" }),
       el("p", { className: "hint", style: "margin:0 0 12px", textContent: name }),
-      ...opts.map((label) => el("button", { className: "btn btn-ghost", style: "display:block;width:100%;margin:6px 0;text-align:left",
+      ...opts.map((label) => el("button", { className: "btn btn-ghost", textContent: label, style: "display:block;width:100%;margin:6px 0;text-align:left",
         onclick: async () => {
           o.remove();
           try {
-            await fetch(`${API}/report`, { method: "POST", headers: { "content-type": "application/json", ...tokenHdr() },
+            const response = await fetch(`${API}/report`, { method: "POST", headers: { "content-type": "application/json", ...tokenHdr() },
               body: JSON.stringify({ sys, file, name, issue: label }) });
+            if (!response.ok) throw new Error("Report rejected");
             toast("Thanks — logged it 👍");
           } catch { toast("Couldn't send the report"); }
         } })),
@@ -4274,6 +4823,27 @@ function reportGame(sys, file, name) {
 const tokenHdr = () => { const t = LS.get("token", ""); return t ? { "x-ssw-token": t } : {}; };
 
 async function routePlayGame(sys, romParam, resume = false) {
+  if (sys !== "upload" && STREAM_SYSTEMS.some((s) => s.id === sys)) {
+    const from = location.hash;
+    await getSystems().catch(() => {});
+    if (location.hash !== from) return;
+    if (!meta(sys).playable) {
+      const launchFile = await preparedStreamFile(sys, romParam);
+      if (location.hash !== from) return;
+      if (launchFile) {
+        const next = launchHref(sys, launchFile, false, true);
+        if (next && location.hash !== next) location.replace(next);
+        return;
+      }
+      ++state.render;
+      document.title = `${sysName(sys)} — RetroVerse`;
+      view.replaceChildren(el("section", { className: "pane center" },
+        el("h1", { textContent: "This copy is not prepared" }),
+        el("p", { role: "alert", textContent: "This catalog copy is not prepared for streaming." }),
+        el("a", { className: "btn btn-primary", href: `#/stream/${encodeURIComponent(sys)}`, textContent: "Prepared streams" })));
+      return;
+    }
+  }
   ++state.render;
   if (THREAD_SYS.has(sys) && !window.crossOriginIsolated) {
     document.title = `${sysName(sys)} — RetroVerse`;
@@ -4286,7 +4856,8 @@ async function routePlayGame(sys, romParam, resume = false) {
   if (window.__emuUp) { location.reload(); return; }
   window.__emuUp = true;
   document.documentElement.classList.add("playing");
-  if (MP.ai && !MP.ai.paused) { MP.ai.pause(); toast("Music paused for the game"); }
+  let pausedForGame = false;
+  if (MP.ai && !MP.ai.paused) { MP.ai.pause(); pausedForGame = true; toast("Music paused for the game"); }
   const loadEl = el("div", { className: "player-load", id: "player-load" }, "Booting emulator…");
   const saveBtn = el("button", { className: "pbtn", id: "cloud-save", textContent: "☁ Save", title: "Save state (right-click / long-press to name a slot)", hidden: true });
   const saveAsBtn = el("button", { className: "pbtn", id: "cloud-save-as", textContent: "＋", title: "Save to a named slot", hidden: true });
@@ -4369,13 +4940,13 @@ async function routePlayGame(sys, romParam, resume = false) {
   try {
     if (sys === "upload") {
       const u = await idbGet("upload");
-      if (!u) throw 0;
+      if (!u) throw new Error("The uploaded ROM is no longer in this browser.");
       romUrl = URL.createObjectURL(u.blob); romName = u.name.replace(/\.[^.]+$/, ""); core = u.core;
     } else {
       await getSystems();
       romName = file.split("/").pop().replace(/\.[^.]+$/, "");
       core = meta(sys).core || EXT_CORE[file.split(".").pop().toLowerCase()];
-      if (!core) throw 0;
+      if (!core) throw new Error("This console has no browser emulator.");
       const url = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
       const bar = el("div", { className: "dl-bar" }, el("i"));
       loadEl.replaceChildren(el("div", { textContent: "Downloading ROM…" }), bar);
@@ -4389,7 +4960,14 @@ async function routePlayGame(sys, romParam, resume = false) {
     }
   } catch (e) {
     console.error("RetroVerse emulator boot failed", { sys, file, error: e });
-    loadEl.textContent = "Couldn't load that ROM — go back and try another.";
+    window.__emuUp = false;
+    document.documentElement.classList.remove("playing");
+    try { document.querySelector(".player")?.remove(); } catch { /* */ }
+    if (pausedForGame) { try { MP.ai.play(); } catch { /* */ } }
+    view.replaceChildren(el("section", { className: "pane center" },
+      el("h1", { textContent: "This game did not start" }),
+      el("p", { role: "alert", textContent: bootFailureText(e) }),
+      el("a", { className: "btn btn-primary", href: sys === "upload" ? "#/play" : `#/play/${encodeURIComponent(sys)}`, textContent: "Back to games" })));
     return;
   }
   $("#player-title").textContent = romName;
@@ -4626,6 +5204,12 @@ async function routePlayGame(sys, romParam, resume = false) {
       const emu = window.EJS_emulator;
       if (emu?.gameManager?.toggleFastForward) emu.gameManager.toggleFastForward(0);
       if (emu) emu.isFastForward = false;
+      const already = LS.get("ejsSaveInterval", null);
+      const next = browserSaveInterval(emu?.settings?.["save-save-interval"] ?? emu?.allSettings?.["save-save-interval"], already);
+      if (next && typeof emu?.changeSettingOption === "function") {
+        emu.changeSettingOption("save-save-interval", next);
+        LS.set("ejsSaveInterval", next);
+      } else if (!already) LS.set("ejsSaveInterval", "kept");
     } catch { /* */ }
     ptStart = Date.now();
     ping(true);
@@ -4864,6 +5448,9 @@ function exitPlayer() {
   const btn = document.querySelector(".player-bar .exit");
   if (btn) { btn.textContent = "Exiting…"; btn.disabled = true; }
   try { emuCleanup(); } catch { /* */ }
+  // The unload notice only runs while a game is still marked running. Exit
+  // clears that first, so send it here or the server keeps the netplay room.
+  try { navigator.sendBeacon?.(`${API}/play/ping`, JSON.stringify({ cid: CID, bye: true })); } catch { /* */ }
   try { document.querySelector(".player")?.remove(); } catch { /* */ }
   if (_exiting) { location.replace(_exitDest("#/play")); return; }
   _exiting = true;
@@ -6089,12 +6676,81 @@ async function routeFavorites() {
     view.replaceChildren(el("div", { className: "wrap" },
       el("section", { className: "shelf", style: "padding:22px 0 0" },
         el("div", { className: "shelf-head" }, el("h2", { textContent: "Favorites" }),
-          el("span", { className: "count", textContent: `${list.length}` })),
+          el("span", { className: "count", textContent: `${list.length}` }),
+          el("a", { className: "btn btn-ghost sm", href: "#/play-next", textContent: "Play next" })),
         box)));
   };
   draw();
   const on = () => { if (location.hash.startsWith("#/favorites")) draw(); };
   window.removeEventListener("ssw-favs", on); window.addEventListener("ssw-favs", on);
+}
+
+async function routePlayNext() {
+  const token = ++state.render;
+  spinner();
+  await getSystems().catch(() => {});
+  let shelfData = playNextList();
+  const resolved = await Promise.all(shelfData.games.map(async saved => {
+    const games = await getSystem(saved.sys).catch(() => []);
+    return games.find(g => String(g.id) === saved.id) || null;
+  }));
+  const resolvedByKey = new Map(shelfData.games.map((g, i) => [`${g.sys}\0${g.id}`, resolved[i]]));
+  if (token !== state.render) return;
+  const draw = () => {
+    shelfData = playNextList();
+    const source = favList();
+    const select = el("select", { ariaLabel: "Choose a favorite to add", className: "play-next-select" },
+      el("option", { value: "", textContent: source.length ? "Choose a favorite to add…" : "Favorite a game first" }));
+    source.forEach((g, i) => select.append(el("option", { value: String(i), textContent: `${g.name} · ${sysName(g.sys)}` })));
+    const add = el("button", { className: "btn btn-ghost", type: "button", textContent: "Add game" });
+    add.disabled = !source.length;
+    add.onclick = () => {
+      const g = source[Number(select.value)];
+      if (!g || !select.value) return;
+      const current = playNextList();
+      if (current.games.some(x => x.sys === g.sys && x.id === String(g.id))) { toast("Already on Play next"); return; }
+      if (current.games.length >= 24) { toast("Play next can hold up to 24 games"); return; }
+      current.games.push({ sys: g.sys, id: String(g.id), name: g.name });
+      savePlayNext(current); draw();
+    };
+    const title = el("input", { type: "text", value: shelfData.title, maxLength: 40, ariaLabel: "Play next list name", className: "play-next-title" });
+    title.onchange = () => { const current = playNextList(); current.title = title.value; savePlayNext(current); draw(); };
+    const rows = el("div", { className: "play-next-list" });
+    shelfData.games.forEach((saved, i) => {
+      const game = resolvedByKey.get(`${saved.sys}\0${saved.id}`)
+        || source.find(g => g.sys === saved.sys && String(g.id) === saved.id) || null;
+      const row = el("div", { className: "play-next-row" });
+      if (game) row.append(favTile({ ...saved, ...game, sys: saved.sys }));
+      else row.append(el("div", { className: "play-next-missing", role: "status" },
+        coverArt({ img: saved.img, name: saved.name, sys: saved.sys }),
+        el("span", { textContent: `${saved.name} · Unavailable in the current catalog` })));
+      const actions = el("div", { className: "play-next-actions" });
+      for (const [label, delta] of [["Move up", -1], ["Move down", 1]]) {
+        const button = el("button", { className: "btn btn-ghost sm", type: "button", textContent: label });
+        button.disabled = i + delta < 0 || i + delta >= shelfData.games.length;
+        button.onclick = () => { const current = playNextList(); [current.games[i], current.games[i + delta]] = [current.games[i + delta], current.games[i]]; savePlayNext(current); draw(); };
+        actions.append(button);
+      }
+      const remove = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Remove" });
+      remove.onclick = () => { const current = playNextList(); current.games.splice(i, 1); savePlayNext(current); draw(); };
+      actions.append(remove); row.append(actions); rows.append(row);
+    });
+    const note = signedIn()
+      ? "This private list syncs with your signed-in RetroVerse account."
+      : "This list is saved on this device. Sign in to sync it across devices.";
+    view.replaceChildren(el("div", { className: "wrap" },
+      el("section", { className: "shelf play-next-page" },
+        el("div", { className: "shelf-head" }, el("h2", { textContent: shelfData.title }), el("span", { className: "count", textContent: String(shelfData.games.length) })),
+        el("p", { className: "shelf-note hint", textContent: note }),
+        el("label", { className: "play-next-label" }, "List name", title),
+        el("div", { className: "play-next-add" }, select, add),
+        rows)));
+  };
+  draw();
+  const on = () => { if (location.hash.startsWith("#/play-next")) draw(); };
+  window.removeEventListener("ssw-play-next", on); window.addEventListener("ssw-play-next", on);
+  window.removeEventListener("ssw-favs", on); window.addEventListener("ssw-favs", on);
+  window.removeEventListener("ssw-auth", on); window.addEventListener("ssw-auth", on);
 }
 
 function cloudSaveTile(s, resolve) {
@@ -6121,12 +6777,13 @@ async function routeSaves() {
     el("div", { className: "shelf-head" }, el("h2", { textContent: "Cloud save states" }),
       el("span", { className: "count", textContent: saves ? `${saves.length}` : "—" }),
       signedIn() ? el("span", { className: "hint", textContent: `signed in as ${AUTH.user.display}` })
-        : el("a", { href: "#/login", textContent: "Sign in to keep saves private ›" }))));
+        : el("a", { href: "#/login", textContent: "Sign in to keep saves private ›" })),
+    el("p", { className: "shelf-note hint", style: "padding:0 var(--pad)", textContent: "These are emulator save-states from the Saves button in a browser game. They are not the save you make inside the game." })));
   const grid = el("div", { className: "tile-grid" });
   if (!saves) {
     grid.append(el("div", { className: "empty-state", textContent: "Can't reach the save-state server — you may be off the tailnet." }));
   } else if (!saves.length) {
-    grid.append(el("div", { className: "empty-state", textContent: "No cloud saves yet. Save a state from the emulator menu and it syncs here automatically." }));
+    grid.append(el("div", { className: "empty-state", textContent: "No cloud save-states yet. In a browser game, open Saves and choose Save state." }));
   } else {
     var saveResolve = [];
     saves.sort((a, b) => b.mtime - a.mtime).forEach((s) => grid.append(cloudSaveTile(s, saveResolve)));
@@ -6597,6 +7254,7 @@ async function routeProfile() {
           el("span", {}, el("span", { className: "hub-t", textContent: "Cloud saves" }),
             el("span", { className: "hub-s", textContent: saves ? `${saves.length} game${saves.length === 1 ? "" : "s"} with saves` : "Check your connection" }))))));
   if (recent.length) frag.append(shelf({ title: "Continue playing", count: recent.length,
+    note: continuePlayingNote(),
     tiles: recent.map((r) => favTile({ sys: r.sys, id: null, name: r.name, img: r.img, file: r.file })) }));
   if (favs.length) frag.append(shelf({ title: "Favorites", count: favs.length, moreHref: "#/favorites",
     tiles: favs.slice(0, 24).map((f) => favTile(f)) }));
@@ -6636,7 +7294,7 @@ async function routeProfile() {
 // arcade systems whose romsets rarely match EmulatorJS's FBNeo/MAME build —
 // fine to try on purpose, but keep them out of the random pool
 const RANDOM_SKIP = new Set(["neogeo", "cps1", "cps2", "mame", "amiga", "amiga500"]);
-async function surpriseMe(sysId) {
+async function surpriseMe(sysId, depth = 0) {
   await getSystems().catch(() => {});
   let s;
   if (sysId) s = meta(sysId);
@@ -6646,8 +7304,8 @@ async function surpriseMe(sysId) {
   }
   toast("🎲 Rolling…");
   const region = prefs().region;
-  let games = await getSystem(s.id).catch(() => []);
-  if (!games.length) { if (!sysId) return surpriseMe(); toast("No games there"); return; }
+  let games = surpriseCandidates(await getSystem(s.id).catch(() => []));
+  if (!games.length) { if (!sysId && depth < 6) return surpriseMe(null, depth + 1); toast("No games there"); return; }
   if (region) {
     const inRegion = games.filter((g) => (g.region || "").toLowerCase().includes(region.toLowerCase())
       || new RegExp(`\\(${region === "USA" ? "USA|U" : region === "Japan" ? "Japan|J" : "Europe|E"}[,)]`, "i").test(g.file));
@@ -6715,20 +7373,44 @@ async function routeSearch(qRaw) {
   await getSystems().catch(() => {});
   let hits = await searchRows(q);
   if (token !== state.render) return;
-  const need = [...new Set(hits.slice(0, PAGE).map((r) => r[1]))];
+  const need = [...new Set([...hits.slice(0, PAGE).map((r) => r[1]), "wiiu", "switch"])];
   await Promise.all(need.map((id) => getSystem(id).catch(() => [])));
   if (token !== state.render) return;
-  const toGame = (r) => (state.cache[r[1]] || []).find((x) => x.id === r[2]) || { name: r[0], id: r[2], _sys: r[1], year: r[3] || null };
+  const renamed = displayNameHits(q);
+  const renamedIds = new Set(renamed.map((g) => g._sys + "\0" + g.id));
+  hits = hits.filter((r) => {
+    if (renamedIds.has(r[1] + "\0" + r[2])) return false;
+    const g = (state.cache[r[1]] || []).find((x) => x.id === r[2]);
+    return !g || !catalogSupportFile(g.file);
+  });
+  const toGame = (r) => {
+    const g = (state.cache[r[1]] || []).find((x) => x.id === r[2]) || { name: r[0], id: r[2], _sys: r[1], year: r[3] || null };
+    const name = catalogDisplayName(g);
+    return name === g.name ? g : Object.assign({}, g, { name });
+  };
 
   const box = el("div", {});
   const mvBox = el("div", {});
+  const streamBox = el("div", {});
   view.replaceChildren(el("div", { className: "wrap" },
-    mvBox,
+    streamBox, mvBox,
     el("section", { className: "shelf", style: "padding:22px 0 0" },
       el("div", { className: "shelf-head" }, el("h2", { textContent: `Games — “${qRaw}”` }),
-        el("span", { className: "count", textContent: `${hits.length}${hits.length === 600 ? "+" : ""}` })),
+        el("span", { className: "count", textContent: `${hits.length + renamed.length}${hits.length === 600 ? "+" : ""}` })),
       box)));
-  tileGrid(box, hits.map(toGame), PAGE);
+  tileGrid(box, [...renamed, ...hits.map(toGame)], PAGE);
+  if (SELF_HOSTED) {
+    streamBox.replaceChildren(el("p", {className:"hint",textContent:"Searching prepared streamed games…"}));
+    streamRequest(`/stream/search?q=${encodeURIComponent(q)}`).then(data => {
+      if (token !== state.render) return;
+      if (!data.games?.length) { streamBox.replaceChildren(); return; }
+      streamBox.replaceChildren(el("section", {className:"shelf"},
+        el("div", {className:"shelf-head"}, el("h2", {textContent:`Streamed games — “${qRaw}”`}), el("span", {className:"count",textContent:`${data.games.length}${data.games.length === 60 ? "+" : ""}`})),
+        el("div", {className:"tile-grid"}, ...data.games.map(g => el("a", {className:"tile wide",href:streamGameHref(g.sys,g.file)},
+          coverArt({name:g.name,sys:g.sys,img:g.img?.startsWith("/stream/") ? API+g.img : g.img}),
+          el("div", {className:"tile-cap"}, el("div", {className:"t",textContent:g.name}), el("div", {className:"s",textContent:`${STREAM_SYSTEMS.find(s=>s.id===g.sys)?.name || g.sys} · ${streamCheckLabel(g.compatibility)}`})))))));
+    }).catch(() => { if (token === state.render) streamBox.replaceChildren(el("p", {className:"hint",textContent:"Streamed-game search is unavailable. Console shelves can still be opened from Play."})); });
+  }
 
   // also search movies (best-effort)
   fetch(`${JF}Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=${encodeURIComponent(q)}&Limit=12&Fields=ProductionYear,OfficialRating`)
@@ -6808,12 +7490,13 @@ async function router() {
   if (a === "play" && b) { setNav("play"); return routePlaySystem(b); }
   if (a === "play") { setNav("play"); return routePlay(); }
   if (a === "netplay") { setNav("play"); return routeNetplay(); }
-  if (a === "stream" && b) { setNav("play"); return routeStream(b); }
+  if (a === "stream" && b) { setNav("play"); return parts.length > 2 ? routeStreamGame(b, parts.slice(2).join("/")) : routeStream(b); }
   if (a === "watch" && b) { setNav("play"); return routeWatch(b); }
   if (a === "lounge") { setNav("lounge"); return routeLounge(); }
   if (a === "tv") { setNav("lounge"); return routeTv(); }
   if (a === "library") { setNav("library"); return routeLibrary(b); }
   if (a === "favorites") { setNav(null); return routeFavorites(); }
+  if (a === "play-next") { setNav(null); return routePlayNext(); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "cache") { setNav(null); return routeCache(); }
   if (a === "profile") { setNav(null); return routeProfile(); }
@@ -6888,7 +7571,11 @@ qi.addEventListener("input", debounce(async () => {
   const v = qi.value.trim();
   if (v.length < 2) { acBox.hidden = true; acHits = []; if (location.hash.startsWith("#/q/")) location.hash = "#/"; return; }
   await getSystems().catch(() => {});
-  acHits = (await searchRows(v, 8)) || []; acSel = -1; acRender();
+  await Promise.all(["wiiu", "switch"].map((id) => getSystem(id).catch(() => [])));
+  const renamed = displayNameHits(v).slice(0, 8).map((g) => [g.name, g._sys, g.id, g.year || 0, g.img ? 1 : 0]);
+  const renamedIds = new Set(renamed.map((r) => r[1] + "\0" + r[2]));
+  const indexed = (await dropSupportRows((await searchRows(v, 8)) || [])).filter((r) => !renamedIds.has(r[1] + "\0" + r[2]));
+  acHits = [...renamed, ...indexed].slice(0, 8); acSel = -1; acRender();
 }, 180));
 qi.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { acBox.hidden = true; sf.hidden = true; qi.blur(); return; }

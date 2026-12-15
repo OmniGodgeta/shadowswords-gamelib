@@ -8,3 +8,6 @@ docs/media/
 node_modules/
 server/arcade-netplay/package-lock.json
 server/selkies-citron/citron/
+
+# Box art for streamed consoles (113 MB, rights remain with owners; public repo)
+docs/assets/stream-covers/

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "sys": "dreamcast", "file": "Crazy Taxi (NA).chd", "status": "boot", "date": "2026-12-10",
+      "device": "Desktop browser streaming from this Linux PC",
+      "evidence": "Reached the in-game VMU prompt. A later stream-control check confirmed presets, same-session reconnect and Quit on 2026-12-11. This is not a full gameplay check.",
+      "checks": {"boot":"passed", "quit":"passed", "gameplay":"not_tested", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
+      "issues": []
+    },
+    {
+      "sys": "xbox360", "file": "Halo 3.iso", "status": "boot", "date": "2026-12-10",
+      "device": "Desktop browser streaming from this Linux PC",
+      "evidence": "Reached the main menu. Presets, same-session reconnect and Quit were checked on 2026-12-11. Physical controller play and save reload were not verified.",
+      "checks": {"boot":"passed", "quit":"passed", "gameplay":"not_tested", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
+      "issues": []
+    },
+    {
+      "sys": "ps3", "serial": "BCES00141", "status": "gameplay", "date": "2026-12-13",
+      "device": "Desktop browser streaming from this Linux PC",
+      "evidence": "Managed stream link opened successfully. LittleBigPlanet reached its tutorial scene; streamed on-screen A/Cross advanced from the opening video, and D-pad left visibly moved Sackboy. RetroVerse Exit returned to the PS3 library and the exact job reported stopped. A later temporary keyboard profile walked right from the pod to the credits hill. At resolution scale 150 that hill read 27.13 FPS, with the graphics processor near 5%. The four existing savedata files matched the verified pre-test SHA-256 snapshot; this confirms retention only, not an in-game save/load. After those skip keys, a two-second capture peaked at 4974 of 32767, so the output was not silent. That was not a listened speaker check. Physical controller, analog-stick movement and audio listening remain unchecked.",
+      "checks": {"boot":"passed", "quit":"passed", "gameplay":"passed", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
+      "issues": []
+    },
+    {
+      "sys": "bigscreen", "file": "The Legend of Zelda - A Link to the Past (NA).sfc", "status": "gameplay", "date": "2026-12-13",
+      "device": "Direct RetroArch in the Big Screen profile on this Linux PC",
+      "evidence": "Copy Player wrote the existing three-heart Player 1 profile into empty Player 3. The SRAM hash stayed the same after the process stopped, and a new launch showed Player 3 with three hearts. Player 1 was unchanged. This was not a managed ES-DE session, not RetroVerse Exit, and not a mid-game Save and Quit.",
+      "checks": {"boot":"passed", "quit":"passed", "gameplay":"passed", "controller":"not_tested", "audio":"not_tested", "saves":"passed"},
+      "issues": ["Second Escape showed the quit prompt and did not exit; the process was stopped with SIGTERM after the file was already written."]
+    },
+    {
+      "sys": "ps3", "serial": "BLUS31212", "status": "boot", "date": "2026-12-11",
+      "device": "Desktop browser streaming from this Linux PC",
+      "evidence": "Reached the first-run system-data prompt. Job-scoped Quit confirmed RPCS3 stopped. No gameplay, controller or save test was completed.",
+      "checks": {"boot":"passed", "quit":"passed", "gameplay":"not_tested", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
+      "issues": []
+    }
+  ]
+}

@@ -60,21 +60,21 @@ PHOTO_CACHE = Path(__file__).parent / ".console-cache"
 
 # ES-DE system id -> Wikipedia article title (for a photo of the actual hardware).
 WIKI = {
-    "3do": "3DO_Interactive_Multiplayer", "amiga": "Amiga_500", "amiga500": "Amiga_500",
+    "3do": "3DO_Interactive_Multiplayer", "advision": "Entex_Adventure_Vision", "amiga": "Amiga_500", "amiga500": "Amiga_500",
     "amstradcpc": "Amstrad_CPC", "apple2": "Apple_II_(original)", "arcadia": "Arcadia_2001",
     "archimedes": "Acorn_Archimedes", "atari2600": "Atari_2600", "atari5200": "Atari_5200",
     "atari7800": "Atari_7800", "atari800": "Atari_8-bit_computers", "atarijaguar": "Atari_Jaguar",
     "atarijaguarcd": "Atari_Jaguar_CD", "atarilynx": "Atari_Lynx", "atarist": "Atari_ST",
     "atomiswave": "Sammy_Atomiswave", "bbcmicro": "BBC_Micro", "c64": "Commodore_64",
-    "cdtv": "Commodore_CDTV", "channelf": "Fairchild_Channel_F", "coco": "TRS-80_Color_Computer",
+    "casloopy": "Casio_Loopy", "cdtv": "Commodore_CDTV", "channelf": "Fairchild_Channel_F", "coco": "TRS-80_Color_Computer",
     "colecovision": "ColecoVision", "cps1": "CP_System", "cps2": "CP_System_II",
     "crvision": "VTech_CreatiVision", "dos": "IBM_Personal_Computer", "dreamcast": "Dreamcast",
-    "electron": "Acorn_Electron", "fds": "Family_Computer_Disk_System", "gamegear": "Game_Gear",
+    "electron": "Acorn_Electron", "fds": "Family_Computer_Disk_System", "gamecom": "Game.com", "gamegear": "Game_Gear", "gmaster": "Game_Master_(console)",
     "gb": "Game_Boy", "gba": "Game_Boy_Advance", "gbc": "Game_Boy_Color", "gc": "GameCube",
     "genesis": "Sega_Genesis", "gx4000": "Amstrad_GX4000", "intellivision": "Intellivision",
     "mame": "Arcade_video_game", "mastersystem": "Master_System", "megadrive": "Sega_Genesis",
     "megadrivejp": "Sega_Genesis", "megaduck": "Mega_Duck", "model2": "Sega_Model_2",
-    "model3": "Sega_Model_3", "msx": "MSX", "msx1": "MSX", "msx2": "MSX2", "n3ds": "Nintendo_3DS",
+    "model3": "Sega_Model_3", "moto": "Thomson_MO5", "msx": "MSX", "msx1": "MSX", "msx2": "MSX2", "n3ds": "Nintendo_3DS",
     "n64": "Nintendo_64", "n64dd": "Nintendo_64DD", "naomi": "Sega_NAOMI",
     "neogeo": "Neo_Geo_(system)", "neogeocd": "Neo_Geo_CD", "nes": "Nintendo_Entertainment_System",
     "ngage": "N-Gage_(device)", "ngp": "Neo_Geo_Pocket", "ngpc": "Neo_Geo_Pocket_Color",
@@ -82,10 +82,11 @@ WIKI = {
     "pcengine": "TurboGrafx-16", "pcfx": "PC-FX", "pico": "Sega_Pico", "plus4": "Commodore_Plus/4",
     "pokemini": "Pok%C3%A9mon_Mini", "ps2": "PlayStation_2", "ps3": "PlayStation_3",
     "ps4": "PlayStation_4", "ps5": "PlayStation_5", "psp": "PlayStation_Portable",
-    "psvita": "PlayStation_Vita", "psx": "PlayStation_(console)", "samcoupe": "SAM_Coup%C3%A9",
+    "psvita": "PlayStation_Vita", "psx": "PlayStation_(console)", "pv1000": "PV-1000", "samcoupe": "SAM_Coup%C3%A9",
     "satellaview": "Satellaview", "scv": "Super_Cassette_Vision", "sega32x": "32X",
+    "studio2": "RCA_Studio_II",
     "segacd": "Sega_CD", "sg-1000": "SG-1000", "snes": "Super_Nintendo_Entertainment_System",
-    "sufami": "SuFami_Turbo", "supergrafx": "PC_Engine_SuperGrafx", "supervision": "Watara_Supervision",
+    "sufami": "SuFami_Turbo", "supergrafx": "PC_Engine_SuperGrafx", "supracan": "Super_A'Can", "supervision": "Watara_Supervision",
     "switch": "Nintendo_Switch", "tg-cd": "TurboGrafx-CD", "vectrex": "Vectrex",
     "vic20": "Commodore_VIC-20", "videopac": "Magnavox_Odyssey_2", "virtualboy": "Virtual_Boy",
     "vsmile": "V.Smile", "wii": "Wii", "wiiu": "Wii_U", "wonderswan": "WonderSwan",
@@ -655,6 +656,224 @@ def console_photo_src(sid):
     return next((p for p in PHOTO_CACHE.glob(f"{sid}.*") if p.suffix != ".miss"), None)
 
 
+# Lead Wikipedia images are often montages. A tile wants one console.
+_PHOTO_SKIP = (
+    "logo", "icon", ".svg", ".gif", "flag", "map", "diagram", "motherboard",
+    "cpu", "chip", "processor", "montage", "versions", "comparison", "lineup",
+    "gallery", "prototype", "devkit", "screenshot", "xmb", "weather", "award",
+    "people", "board", "deconstruction", "breakdown", "advertisement",
+    "cassette", "home screen", "ceefax", "cartridge",
+)
+_PHOTO_OTHER = (
+    "wii u", "playstation 2", "playstation 3", "playstation 4", "playstation 5",
+    "xbox 360", "new 3ds", "game boy advance", "game boy color",
+)
+
+
+def best_hardware_photo(names, hint=""):
+    """Pick a single-subject hardware file name, or None when nothing qualifies."""
+    hint_l = hint.lower().replace("_", " ")
+    best, best_score = None, 0
+    for name in names:
+        low = name.lower().replace("_", " ")
+        if low.startswith("file:"):
+            low = low[5:]
+        score = 0
+        if "console" in low:
+            score += 8
+        if "wcontroller" in low or re.search(r"\bset\b", low):
+            score += 4
+        if "controller" in low and "console" not in low:
+            score -= 6
+        if any(word in low for word in _PHOTO_SKIP):
+            score -= 12
+        if any(other in low and other not in hint_l for other in _PHOTO_OTHER):
+            score -= 10
+        tokens = [w for w in re.split(r"[^a-z0-9]+", hint_l) if len(w) > 2]
+        if tokens and not any(token in low for token in tokens):
+            score -= 8
+        generic = {"nintendo", "sega", "sony", "microsoft", "super", "system",
+                   "entertainment", "computer", "personal", "video", "game", "console"}
+        specific = [token for token in tokens if token not in generic]
+        if specific and any(token in low for token in specific):
+            score += 8
+        hint_hits = [w for w in re.split(r"[^a-z0-9]+", hint_l) if len(w) > 2 and w in low]
+        score += min(len(hint_hits), 3)
+        if score > best_score:
+            best, best_score = name, score
+    return best
+
+
+# The automatic pick grabbed a screenshot, a cartridge, or the wrong machine
+# for these. The file name is the Wikipedia file title.
+PHOTO_FORCE = {
+    "atomiswave": "File:Atomiswave.jpg",
+    "amiga": "File:Amiga500 system.jpg",
+    "amstradcpc": "File:Amstrad CPC464.jpg",
+    "advision": "File:Entex-AdventureVision.jpg",
+    "amiga500": "File:Amiga 500 Plus (white background).jpg",
+    "apple2": "File:Apple II Plus.jpg",
+    "atari2600": "File:Atari-2600-Wood-4Sw-Set.png",
+    "atari5200": "File:Atari-5200-4-Port-wController-L.jpg",
+    "arcadia": "File:Emerson-Arcadia-2001.jpg",
+    "bbcmicro": "File:BBC Micro Front Restored.jpg",
+    "atarist": "File:Atari 1040STf.jpg",
+    "dos": "File:IBM PC 5150.jpg",
+    "dreamcast": "File:Dreamcast-Console-Set.png",
+    "electron": "File:Acorn Electron 4x3.jpg",
+    "gamecom": "File:Tiger-Game-Com-FL.jpg",
+    "gmaster": "File:Game-master-console-image.png",
+    "gamegear": "File:Sega-Game-Gear-WB.png",
+    "gbc": "File:Nintendo-Game-Boy-Color-FL.png",
+    "gc": "File:GameCube-Silver-Optional-Set.jpg",
+    "genesis": "File:Sega-Genesis-Mod1-Set.jpg",
+    "mame": "File:Borne arcade Pacman.png",
+    "model2": "File:Sega Rally Twin - Japanese Cabinet.jpg",
+    "model3": "File:Daytona USA 2.jpg",
+    "casloopy": "File:Casio-Loopy-Console-Set.jpg",
+    "channelf": "File:Fairchild-Channel-F.jpg",
+    "coco": "File:TRS-80 Color Computer 1 front right.jpg",
+    "colecovision": "File:ColecoVision-wController-L.jpg",
+    "cps1": "File:Street Fighter II arcade machine.jpg",
+    "moto": "File:Thomson MO5-CnAM 437370-IMG 5380-white.jpg",
+    "naomi": "File:Sega F355 Challenge.jpg",
+    "neogeocd": "File:Neo-Geo-CD-FrontLoader-wController-FL.png",
+    "oric": "File:Oric Atmos-CnAM 43734-IMG 5382-white.jpg",
+    "pcecd": "File:PC Engine Duo-RXFreeBG.png",
+    "nds": "File:Nintendo-DS-Fat-Blue.jpg",
+    "nes": "File:NES-Console-Set.png",
+    "ps2": "File:PS2-Fat-Console-Set.png",
+    "ps3": "File:PS3-Fat-Console-Set.jpg",
+    "ps4": "File:PlayStation 4 Slim 8504.jpg",
+    "psx": "File:PlayStation-SCPH-1000-with-Controller.png",
+    "pv1000": "File:Casio-PV1000-Console-Set.jpg",
+    "ps5": "File:PlayStation 5 and DualSense with transparent background.png",
+    "scv": "File:Super-Cassette-Vision-Console-L.jpg",
+    "studio2": "File:RCA-Studio-II-FL.jpg",
+    "sega32x": "File:Sega-Genesis-Model2-32X.jpg",
+    "snes": "File:SNES-Model-2-Set.png",
+    "supracan": "File:Super-ACan-Console-set-h.jpg",
+    "supervision": "File:Watara-Supervision-Tilted.jpg",
+    "switch": "File:Nintendo-Switch-Console-Docked-wJoyConRB.jpg",
+    "tg-cd": "File:TurboDuo-Console-Set.png",
+    "wii": "File:Wii-Console.png",
+    "wiiu": "File:Wii U Console and Gamepad.png",
+    "xbox": "File:Xbox-Console-wDuke-L.png",
+    "zxspectrum": "File:ZXSpectrum48k.jpg",
+}
+
+
+def refresh_console_photos(only=None):
+    """Replace cached hardware photos with one subject per console, then the tile webp."""
+    import time
+    import urllib.parse
+    import urllib.request
+    PHOTO_CACHE.mkdir(exist_ok=True)
+    (MEDIA_OUT / "consoles").mkdir(parents=True, exist_ok=True)
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": _UA})
+        return urllib.request.urlopen(req, timeout=45).read()
+
+    def image_names(title):
+        q = urllib.parse.urlencode({
+            "action": "query", "format": "json", "prop": "images",
+            "imlimit": "50", "titles": title.replace("_", " "),
+        })
+        raw = json.loads(get("https://en.wikipedia.org/w/api.php?" + q))
+        pages = raw.get("query", {}).get("pages", [])
+        if isinstance(pages, dict):
+            pages = list(pages.values())
+        names = []
+        for page in pages:
+            names.extend(im.get("title", "") for im in page.get("images", []))
+        return names
+
+    def thumb(file_title):
+        q = urllib.parse.urlencode({
+            "action": "query", "format": "json", "prop": "imageinfo",
+            "iiprop": "url", "iiurlwidth": "1000", "titles": file_title,
+        })
+        raw = json.loads(get("https://en.wikipedia.org/w/api.php?" + q))
+        pages = raw.get("query", {}).get("pages", [])
+        if isinstance(pages, dict):
+            pages = list(pages.values())
+        for page in pages:
+            info = (page.get("imageinfo") or [{}])[0]
+            return info.get("thumburl") or info.get("url")
+        return None
+
+    changed = 0
+    for sid, title in WIKI.items():
+        if only and sid not in only:
+            continue
+        if sid in PHOTO_FORCE:
+            choice = PHOTO_FORCE[sid]
+            try:
+                url = thumb(choice)
+                data = get(url) if url else None
+            except Exception as exc:
+                print(f"  {sid:16} download failed ({exc})")
+                time.sleep(0.4)
+                continue
+            if not data:
+                print(f"  {sid:16} kept (empty download)")
+                continue
+            ext = ".png" if "png" in choice.lower() else ".jpg"
+            for old in PHOTO_CACHE.glob(f"{sid}.*"):
+                if old.suffix != ".miss":
+                    old.unlink()
+            (PHOTO_CACHE / f"{sid}{ext}").write_bytes(data)
+            dst = MEDIA_OUT / "consoles" / f"{sid}.webp"
+            if dst.exists():
+                dst.unlink()
+            if convert(PHOTO_CACHE / f"{sid}{ext}", dst, PHOTO_W):
+                finish_console_photo(sid, PHOTO_CACHE / f"{sid}{ext}", dst)
+                changed += 1
+                print(f"  {sid:16} <- {choice}")
+            else:
+                print(f"  {sid:16} convert failed")
+            time.sleep(0.35)
+            continue
+        try:
+            names = image_names(title)
+            choice = best_hardware_photo(names, title)
+        except Exception as exc:
+            print(f"  {sid:16} lookup failed ({exc})")
+            time.sleep(0.4)
+            continue
+        if not choice:
+            print(f"  {sid:16} kept (no single subject)")
+            time.sleep(0.3)
+            continue
+        try:
+            url = thumb(choice)
+            data = get(url) if url else None
+        except Exception as exc:
+            print(f"  {sid:16} download failed ({exc})")
+            time.sleep(0.4)
+            continue
+        if not data:
+            print(f"  {sid:16} kept (empty download)")
+            continue
+        ext = ".png" if "png" in choice.lower() else ".jpg"
+        for old in PHOTO_CACHE.glob(f"{sid}.*"):
+            if old.suffix != ".miss":
+                old.unlink()
+        (PHOTO_CACHE / f"{sid}{ext}").write_bytes(data)
+        dst = MEDIA_OUT / "consoles" / f"{sid}.webp"
+        if dst.exists():
+            dst.unlink()
+        if convert(PHOTO_CACHE / f"{sid}{ext}", dst, PHOTO_W):
+            finish_console_photo(sid, PHOTO_CACHE / f"{sid}{ext}", dst)
+            changed += 1
+            print(f"  {sid:16} <- {choice}")
+        else:
+            print(f"  {sid:16} convert failed")
+        time.sleep(0.35)
+    print(f"refreshed {changed} console photos")
+
+
 YT_CHANNEL_ID = "UCcAaaApMLLJMU4zpfiI7FKA"  # @shadowswordsttv
 
 
@@ -716,8 +935,8 @@ def load_gamelist(system):
     return by_key
 
 
-def find_dl_media(system, stems):
-    for kind in DL_SOURCES:
+def find_dl_media(system, stems, kinds=None):
+    for kind in (kinds or DL_SOURCES):
         d = MEDIA_SRC / system / kind
         if not d.is_dir():
             continue
@@ -725,6 +944,12 @@ def find_dl_media(system, stems):
             for ext in (".png", ".jpg", ".jpeg", ".webp"):
                 p = d / f"{stem}{ext}"
                 if p.is_file():
+                    if kind == "covers" and _PIL:
+                        try:
+                            with Image.open(p) as image:
+                                image.verify()
+                        except (OSError, ValueError, SyntaxError):
+                            continue
                     return p
     return None
 
@@ -759,6 +984,63 @@ def find_romdir_media(system, stem):
     return None
 
 
+def drop_missing_local_art(data_dir, site_dir):
+    """A cover path is published only when the file is actually there."""
+    data_dir, site_dir = Path(data_dir), Path(site_dir)
+    skip = {"systems.json", "search.json", "added.json", "trending.json",
+            "collections.json", "franchises.json", "gamevideos.json",
+            "artgallery.json", "videos.json", "spotlight.json"}
+    cleared = set()
+    art_counts = {}
+    for path in sorted(data_dir.glob("*.json")):
+        if path.name in skip:
+            continue
+        try:
+            rows = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not rows or not isinstance(rows, list) or not isinstance(rows[0], dict) or "file" not in rows[0]:
+            continue
+        sid = path.stem
+        changed = False
+        kept = 0
+        for row in rows:
+            img = row.get("img")
+            if isinstance(img, str) and img and not img.startswith(("http://", "https://")):
+                if not (site_dir / img.lstrip("/")).is_file():
+                    row.pop("img", None)
+                    cleared.add((sid, row.get("id")))
+                    changed = True
+                    img = None
+            if img:
+                kept += 1
+        art_counts[sid] = kept
+        if changed:
+            path.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
+    if not cleared:
+        return cleared
+    systems_path = data_dir / "systems.json"
+    if systems_path.is_file():
+        doc = json.loads(systems_path.read_text())
+        touched = {sid for sid, _gid in cleared}
+        for system in doc.get("systems", []):
+            sid = system.get("id")
+            if sid in touched:
+                system["withArt"] = art_counts[sid]
+        systems_path.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+    search_path = data_dir / "search.json"
+    if search_path.is_file():
+        rows = json.loads(search_path.read_text())
+        changed = False
+        for row in rows:
+            if len(row) >= 5 and (row[1], row[2]) in cleared and row[4]:
+                row[4] = 0
+                changed = True
+        if changed:
+            search_path.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
+    return cleared
+
+
 def convert(src, dst, width):
     if dst.exists():
         return True
@@ -771,12 +1053,64 @@ def convert(src, dst, width):
     return r.returncode == 0
 
 
-def strip_light_bg(path, thresh=168, tol=65):
+def border_is_transparent(path):
+    """A cut-out PNG already has a clear edge. Flooding it eats white plastic."""
+    if not _PIL:
+        return False
+    try:
+        im = Image.open(path)
+    except Exception:
+        return False
+    if "A" not in im.getbands():
+        return False
+    im = im.convert("RGBA")
+    w, h = im.size
+    px = im.load()
+    samples = []
+    step = max(1, w // 40)
+    for x in range(0, w, step):
+        samples.append(px[x, 0][3])
+        samples.append(px[x, h - 1][3])
+    return bool(samples) and sum(alpha < 16 for alpha in samples) / len(samples) > 0.7
+
+
+# A cabinet in a room stays whole. Flooding the wall eats the marquee.
+PHOTO_SCENE = {"cps1", "model2", "model3", "naomi"}
+
+
+def pale_blue_backdrop(c):
+    """Archimedes sits on pale blue that is as bright as the keyboard."""
+    r, g, b = c[0], c[1], c[2]
+    avg = (r + g + b) / 3
+    chroma = max(r, g, b) - min(r, g, b)
+    return avg >= 170 and chroma <= 50 and b > r + 12 and g > r + 8
+
+
+def finish_console_photo(sid, src, dst):
+    if sid in PHOTO_SCENE or border_is_transparent(src):
+        return
+    # The keyboard is the same brightness as the backdrop, so a light flood
+    # deletes the keys. Match the blue cast and leave the gray plastic.
+    if sid == "archimedes":
+        strip_light_bg(dst, pred=pale_blue_backdrop)
+        return
+    # A silver or white shell is lighter than a paper backdrop only at the
+    # extreme end. The usual threshold would delete the console.
+    # Beige and white shells sit next to a paper backdrop. 168 floods them.
+    # Apple II's paper backdrop is darker than pure white and lighter than the case.
+    # Light metal and beige cases sit next to a paper backdrop.
+    # Near-white shells sit only a few levels under the paper. 168 deletes them.
+    near_white = {"atari800", "c64", "mastersystem", "megaduck", "nes", "pcfx", "ps4", "samcoupe", "satellaview", "sg-1000", "vic20"}
+    thresh = 253 if sid in near_white else 246 if sid in {"gc", "snes", "atomiswave"} else 232 if sid in {"apple2", "amiga", "amiga500", "atari5200", "atarist", "bbcmicro", "electron", "dos", "scv", "casloopy", "studio2", "gamecom"} else 200 if sid == "coco" else 168
+    strip_light_bg(dst, thresh=thresh)
+
+
+def strip_light_bg(path, thresh=168, tol=65, pred=None):
     """Console photos are product shots on light backgrounds; a tile showing one
     sits inside a white box. Flood the borders over light, low-chroma pixels and
     clear alpha there so the hardware floats on the tile instead. No-op when
     Pillow is missing or little qualifies (already-transparent / dark shots)."""
-    if not _PIL:
+    if not _PIL or border_is_transparent(path):
         return
     try:
         im = Image.open(path).convert("RGBA")
@@ -786,27 +1120,55 @@ def strip_light_bg(path, thresh=168, tol=65):
     px = im.load()
 
     def light(c):
+        if pred:
+            return pred(c)
         r, g, b = c[0], c[1], c[2]
         return (r + g + b) / 3 >= thresh and (max(r, g, b) - min(r, g, b)) <= tol
 
-    seen = bytearray(w * h)
-    dq = deque()
-    for x in range(w):
-        for y in (0, h - 1):
-            if light(px[x, y]) and not seen[y * w + x]:
-                seen[y * w + x] = 1; dq.append((x, y))
-    for y in range(h):
-        for x in (0, w - 1):
-            if light(px[x, y]) and not seen[y * w + x]:
-                seen[y * w + x] = 1; dq.append((x, y))
-    if not dq:
-        return
-    while dq:
-        cx, cy = dq.popleft()
-        for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
-            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and light(px[nx, ny]):
-                seen[ny * w + nx] = 1; dq.append((nx, ny))
+    def neon(c):
+        r, g, b = c[0], c[1], c[2]
+        # Cutout mats left inside the frame: green/cyan lines and red scan remnants.
+        # A colored button surrounded by the console body does not touch transparency.
+        return (g > 140 and r < 130 and g > r + 40) or (r > 190 and g < 90 and b < 90 and r > g + 80)
+
+    def flood(pred, seeds):
+        seen = bytearray(w * h)
+        dq = deque()
+        for x, y in seeds:
+            i = y * w + x
+            if not seen[i] and pred(px[x, y]):
+                seen[i] = 1
+                dq.append((x, y))
+        while dq:
+            cx, cy = dq.popleft()
+            for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and pred(px[nx, ny]):
+                    seen[ny * w + nx] = 1
+                    dq.append((nx, ny))
+        return seen
+
+    border = [(x, y) for x in range(w) for y in (0, h - 1)]
+    border += [(x, y) for y in range(h) for x in (0, w - 1)]
+    seen = flood(light, border)
     if sum(seen) < w * h * 0.01:
+        seen = bytearray(w * h)
+    neon_seeds = []
+    for y in range(h):
+        for x in range(w):
+            if not neon(px[x, y]):
+                continue
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if not (0 <= nx < w and 0 <= ny < h) or px[nx, ny][3] < 16:
+                    neon_seeds.append((x, y))
+                    break
+    # A teal console touches the cleared edge. Thin mat lines stay small.
+    neon_seen = flood(neon, neon_seeds)
+    if sum(neon_seen) > w * h * 0.08:
+        neon_seen = bytearray(w * h)
+    for i, on in enumerate(neon_seen):
+        if on:
+            seen[i] = 1
+    if not any(seen):
         return
     for y in range(h):
         base = y * w
@@ -1010,6 +1372,8 @@ def write_spotlight(all_games):
 
 
 def main():
+    from catalog_art import load_art_overrides, xbox360_releases, ps3_releases
+    curated_art = load_art_overrides(OUT)
     if not ROMS.is_dir():
         sys.exit(f"no roms dir at {ROMS}")
     if DATA_OUT.exists():
@@ -1035,8 +1399,15 @@ def main():
 
     for sid in system_ids:
         root = ROMS / sid
+        existing_ids = {}
+        if sid == "xbox360":
+            try:
+                existing_ids = {g["file"]: g["id"] for g in json.loads((OUT / "data" / "xbox360.json").read_text())}
+            except (OSError, ValueError, KeyError):
+                pass
         try:
-            rels = scan_system(root)
+            rels = (xbox360_releases(root, curated_art) if sid == "xbox360" else
+                    ps3_releases(root) if sid == "ps3" else scan_system(root))
         except OSError as e:
             sys.stderr.write(f"skip {sid}: {e}\n")
             continue
@@ -1058,7 +1429,7 @@ def main():
             base_stem = os.path.splitext(os.path.basename(rel))[0]
             meta = gl.get(base_stem.lower()) or {}
             name = meta.get("_name") or clean_name(rel)
-            gid = f"{i:05d}-{slug(base_stem)[:60]}"
+            gid = existing_ids.get(rel) or f"{i:05d}-{slug(base_stem)[:60]}"
             while gid in seen_ids:
                 gid += "x"
             seen_ids.add(gid)
@@ -1091,21 +1462,32 @@ def main():
 
             # box art: gamelist <image>, ES-DE downloaded_media, ROM-adjacent
             # media/, else a hot-linked libretro-thumbnails boxart.
-            src = None
-            if meta.get("_image"):
+            # Box fronts take precedence over ES-DE miximages/screenshots.
+            box = find_dl_media(sid, [base_stem], kinds=["covers"])
+            src = box
+            if not src and meta.get("_image"):
                 p = Path(os.path.normpath(root / meta["_image"].lstrip("./")))
                 if p.is_file():
                     src = p
             src = src or find_dl_media(sid, [base_stem]) or find_romdir_media(sid, base_stem)
             if src:
-                rec["img"] = f"media/{sid}/{gid}.webp"
-                jobs.append((src, MEDIA_OUT / sid / f"{gid}.webp", IMG_W))
+                image_name = f"{gid}-box.webp" if box else f"{gid}.webp"
+                rec["img"] = f"media/{sid}/{image_name}"
+                jobs.append((src, MEDIA_OUT / sid / image_name, IMG_W))
                 with_art += 1
             else:
                 lr_url = libretro_match(lr, base_stem)
                 if lr_url:
                     rec["img"] = lr_url          # remote, no conversion job
                     with_art += 1
+
+            # Curated matches are exact release paths, never fuzzy title guesses.
+            curated = curated_art.get((sid, rel))
+            if curated:
+                if not rec.get("img"):
+                    with_art += 1
+                rec["img"] = curated["img"]
+                rec["name"] = name = curated["name"]
 
             if rec.get("genre"):
                 genres[rec["genre"]] = genres.get(rec["genre"], 0) + 1
@@ -1213,12 +1595,19 @@ def main():
             ok += bool(r)
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
     print(f"  {ok}/{len(jobs)} converted")
+    missing = drop_missing_local_art(DATA_OUT, OUT)
+    if missing:
+        print(f"  dropped {len(missing)} cover path(s) whose file was not written")
     # knock the light background out of console photos so tiles aren't white-boxed
     if _PIL:
         for f in (MEDIA_OUT / "consoles").glob("*.webp"):
-            strip_light_bg(f)
+            finish_console_photo(f.stem, f, f)
     print(f"\n{total:,} games / {len(systems_index)} systems · docs/ is {size/1024/1024:.1f} MB")
 
 
 if __name__ == "__main__":
-    main()
+    if "--refresh-photos" in sys.argv:
+        wanted = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+        refresh_console_photos(set(wanted) if wanted else None)
+    else:
+        main()
