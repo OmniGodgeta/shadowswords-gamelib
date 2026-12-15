@@ -19,6 +19,29 @@ Let the first-run module compilation finish. Preserve the container's
 configuration, firmware and cache before recreating it; these currently
 live in its writable layer.
 
+## Streamed controller profile
+
+`Default.yml` selects `SDL` and `Xbox 360 Controller 1` for player one, with
+the standard face buttons, sticks, D-pad, shoulders and triggers. The input
+interposer supplies four virtual Xbox pads even though `/dev/input` is empty
+in the container's normal filesystem. Use the existing SESSION_ENV preload
+when probing input. Do not infer a missing virtual pad from `ls /dev/input`.
+
+The 2026-12-12 audit found no input profile at all: RPCS3 fell back to its
+keyboard handler. The missing profile was installed while RPCS3 was stopped;
+the Dockerfile now includes it for future builds. Preserve custom profiles
+when applying this to an existing container. Player 2–4 still need explicit
+profiles and real multiplayer testing.
+
+For an existing container, run `python3 server/selkies-rpcs3/install-controller.py`
+from the repository while RPCS3 is stopped. The installer refuses an active
+emulator and preserves any existing profile. It does not restart the container.
+
+With SDL enabled, the normal GUI launch stalled before creating a game
+window. The site now uses the installed build's `--no-gui --fullscreen`
+options. A subsequent launch reached LittleBigPlanet's opening video. Quit
+still uses the managed job and wrapped process matcher below.
+
 ## Quit matcher
 
 This pinned AppImage rewrites its command line to
@@ -34,6 +57,29 @@ The current stream shelf includes `.pkg` installers/DLC, raw ISOs and an
 incorrectly filed PS4 package alongside extracted `PS3_GAME` disc dumps.
 Those entries are not all launchable PS3 games. A listing or successful
 launch HTTP response does not prove that RPCS3 booted the title.
+
+## LittleBigPlanet graphics profile (2026-12-13)
+
+`config/custom_configs/config_BCES00141.yml` applies only to LittleBigPlanet
+PAL. It sets Resolution Scale 150 and Anisotropic Filter Override 16. The
+shared `config.yml` stays at scale 100 and anisotropic 0. RPCS3 ignores a
+custom file on a CLI boot unless `--config` names it. The managed launch
+adds that flag only when the file is readable.
+
+A boot with the file logged `mode=config override`, scale 150 and anisotropic
+16 on the RTX 5070, and a later boot reached the studio-card sequence with
+non-silent FAudio output. A later pair of boots, one at scale 150 and one at
+scale 100, both reached Sackboy standing under the circular door. The
+scale-150 frame shows a clearer zipper and floor edge. On that shot
+RPCS3's own counter read 29.97 FPS with the RSX at 4.6%. Walking on to the
+credits hill read 27.13 FPS with the RSX at 5.0%. The counter was turned
+off again afterward. Deleting the file and
+booting again logged scale 100.
+Both quits left the four existing savedata files unchanged. The file was put
+back after that check. `python3 server/selkies-rpcs3/graphics-lbp.py` installs
+it, and `--restore` removes it; both refuse to run while RPCS3 is open and
+will not replace a custom file they did not write. This is not a mod, and it
+does not change stream bitrate.
 
 ## Audio backend (2026-12-11)
 

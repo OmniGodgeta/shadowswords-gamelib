@@ -8,6 +8,7 @@
 // by `tailscale serve` — see ~/setup-arcade-serving.sh.
 //
 import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +16,9 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { streamCatalog, streamFailure, streamProcessPresent, ownsStreamSession } from "./stream-support.mjs";
+import { streamCatalog, streamFailure, streamOpenFailure, streamProcessPresent, ownsStreamSession, launchHoldFromJobPoll, attachStreamChecks, streamSummary, searchStreamCatalogs } from "./stream-support.mjs";
+import { cancelPartyTurn, prunePartyTurns, requestPartyTurn, resolvePartyTurn } from "./party-turns.mjs";
+import { clearStaleStreamTokens, StreamAccess } from "./stream-access.mjs";
 
 const PORT = 8710;
 const HOST = "127.0.0.1";
@@ -30,6 +33,8 @@ const EJS_CACHE = path.join(DATA, "ejs-cache");
 const GAMEVID_CACHE = path.join(DATA, "gamevid-cache");   // faststart-remuxed previews
 const STATS_FILE = path.join(DATA, "stats.json");
 const ACCOUNTS_FILE = path.join(DATA, "accounts.json");
+const STREAM_MASTERS_FILE = path.join(DATA, "selkies-master-tokens.json");
+const STREAM_SECURE_SYSTEMS_FILE = path.join(DATA, "selkies-secure-systems.json");
 const STATE_MAX = 96 * 1024 * 1024;   // reject absurd save-state uploads
 for (const d of [STATES, EJS_CACHE, GAMEVID_CACHE]) {
   try { fs.mkdirSync(d, { recursive: true }); }
@@ -128,7 +133,7 @@ const MIME = {
 };
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "range, content-type, x-ssw-token, x-ssw-auth, x-ssw-client",
+  "access-control-allow-headers": "range, content-type, authorization, x-ssw-token, x-ssw-auth, x-ssw-client",
   "access-control-allow-methods": "GET, HEAD, POST, PUT, DELETE, OPTIONS",
 };
 
@@ -615,6 +620,7 @@ function saveLive() {
       id: p.id, name: p.name, owner: p.owner, n: p.n, at: p.at,
       msgs: (p.msgs || []).slice(-40),
       members: [...(p.members?.values?.() || [])],
+      turns: p.turns || [],
     }));
     fs.writeFileSync(LIVE_FILE, JSON.stringify({ rooms, parties, chat: CHAT.slice(-CHAT_MAX) }));
   } catch (e) { console.warn("live state:", e.message); }
@@ -632,7 +638,7 @@ function loadLive() {
     if (!p?.id || (p.at || 0) < cut) continue;
     const members = new Map();
     for (const m of p.members || []) if (m?.cid) members.set(m.cid, m);
-    PARTY.set(p.id, { id: p.id, name: p.name, owner: p.owner, n: p.n || 0, msgs: p.msgs || [], members, at: p.at });
+    PARTY.set(p.id, { id: p.id, name: p.name, owner: p.owner, n: p.n || 0, msgs: p.msgs || [], members, turns: p.turns || [], at: p.at });
   }
   if (Array.isArray(d.chat)) CHAT.push(...d.chat.slice(-CHAT_MAX));
 }
@@ -957,6 +963,83 @@ const XENIA_URL = "https://retroverse.tail51f9d6.ts.net:8734/";
 const RPCS3_URL = "https://retroverse.tail51f9d6.ts.net:8735/";
 const STREAM_ORIGIN = "https://retroverse.tail51f9d6.ts.net";
 const STREAM_TICKETS = new Map();
+const STREAM_ACCESS = new StreamAccess();
+const STREAM_SECURITY_BLOCKED = new Set();
+let STREAM_MASTERS_LOADED = false;
+let STREAM_MASTERS_INVALID = false;
+let STREAM_MASTERS_CACHE = {};
+function streamMasters() {
+  if (STREAM_MASTERS_LOADED) return STREAM_MASTERS_INVALID ? null : STREAM_MASTERS_CACHE;
+  STREAM_MASTERS_LOADED = true;
+  try {
+    const st = fs.statSync(STREAM_MASTERS_FILE);
+    if (!st.isFile() || (st.mode & 0o077)) { STREAM_MASTERS_INVALID = true; return null; }
+    const parsed = JSON.parse(fs.readFileSync(STREAM_MASTERS_FILE, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { STREAM_MASTERS_INVALID = true; return null; }
+    STREAM_MASTERS_CACHE = parsed;
+  } catch (error) { if (error.code !== "ENOENT") STREAM_MASTERS_INVALID = true; }
+  return STREAM_MASTERS_INVALID ? null : STREAM_MASTERS_CACHE;
+}
+function streamSecureContainers() {
+  try {
+    const st = fs.statSync(STREAM_SECURE_SYSTEMS_FILE);
+    if (!st.isFile() || (st.mode & 0o077)) return null;
+    const parsed = JSON.parse(fs.readFileSync(STREAM_SECURE_SYSTEMS_FILE, "utf8"));
+    return Array.isArray(parsed) && parsed.every(x => typeof x === "string") ? parsed : null;
+  } catch (error) { return error.code === "ENOENT" ? [] : null; }
+}
+function streamMaster(sys) {
+  const container = STREAM_SYSTEMS[sys]?.container;
+  const values = streamMasters();
+  const value = container && values?.[container];
+  return typeof value === "string" && value.length >= 32 ? value : null;
+}
+function streamTokenFromRequest(req) {
+  const value = String(req.headers.authorization || "");
+  return /^Bearer ([A-Za-z0-9_-]{32,})$/.exec(value)?.[1] || "";
+}
+async function applySelkiesTokenTable(sys, table) {
+  const cfg = STREAM_SYSTEMS[sys], master = streamMaster(sys);
+  if (!cfg || !master) return { secure: false, ok: false };
+  const body = JSON.stringify(table);
+  return await new Promise(resolve => {
+    const request = https.request({ hostname: "127.0.0.1", port: cfg.hostPort,
+      path: "/api/tokens", method: "POST", rejectUnauthorized: false,
+      headers: { authorization: `Bearer ${master}`, "content-type": "application/json", "content-length": Buffer.byteLength(body) },
+      timeout: 5000 }, response => {
+      response.resume();
+      resolve({ secure: true, ok: response.statusCode === 200 });
+    });
+    request.on("timeout", () => request.destroy(new Error("timeout")));
+    request.on("error", () => resolve({ secure: true, ok: false }));
+    request.end(body);
+  });
+}
+async function initializeStreamSecurity() {
+  const masters = streamMasters();
+  const secureContainers = streamSecureContainers();
+  if (masters === null || secureContainers === null) {
+    for (const sys of Object.keys(STREAM_SYSTEMS)) STREAM_SECURITY_BLOCKED.add(sys);
+    console.warn("stream security: invalid secure-token configuration; all streams blocked until corrected");
+    return;
+  }
+  const results = await clearStaleStreamTokens(STREAM_SYSTEMS,
+    container => secureContainers.includes(container) || (typeof masters[container] === "string" && masters[container].length >= 32),
+    applySelkiesTokenTable);
+  for (const [container, ok] of results) {
+    if (ok) continue;
+    for (const [sys, cfg] of Object.entries(STREAM_SYSTEMS)) if (cfg.container === container) STREAM_SECURITY_BLOCKED.add(sys);
+    console.warn(`stream security: ${container} blocked until stale tokens can be cleared`);
+  }
+}
+async function ensureStreamSecurityReady(sys) {
+  if (!STREAM_SECURITY_BLOCKED.has(sys)) return true;
+  const cfg = STREAM_SYSTEMS[sys];
+  const result = await applySelkiesTokenTable(sys, {});
+  if (!result.ok) return false;
+  for (const [name, config] of Object.entries(STREAM_SYSTEMS)) if (config.container === cfg.container) STREAM_SECURITY_BLOCKED.delete(name);
+  return true;
+}
 function streamCreds() {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(DATA, "stream-auth.json"), "utf8"));
@@ -972,10 +1055,10 @@ function authedStreamUrl(publicUrl) {
   u.password = c.pass;
   return u.toString();
 }
-function issueStreamTicket(sys) {
+function issueStreamTicket(sys, jobId = null, sessionToken = "") {
   if (!STREAM_SYSTEMS[sys]) return null;
   const t = crypto.randomBytes(18).toString("hex");
-  STREAM_TICKETS.set(t, { sys, exp: now() + 2 * 60 * 1000 });
+  STREAM_TICKETS.set(t, { sys, jobId, sessionToken, exp: now() + 20 * 60 * 1000 });
   if (STREAM_TICKETS.size > 200) {
     const cut = now();
     for (const [k, v] of STREAM_TICKETS) if (v.exp < cut) STREAM_TICKETS.delete(k);
@@ -1053,6 +1136,11 @@ const SESSION_ENV =
   "PULSE_SERVER=unix:/tmp/runtime-ubuntu/pulse/native XDG_RUNTIME_DIR=/tmp/runtime-ubuntu " +
   "PIPEWIRE_RUNTIME_DIR=/tmp/runtime-ubuntu; ";
 const STREAM_SYSTEMS = {
+  bigscreen: {
+    container: "selkies-esde", hostPort: 8102, hostSession: true,
+    url: "https://retroverse.tail51f9d6.ts.net:8736/",
+    hostRoot: DATA, containerRoot: "/tmp", killPattern: "retroverse-bigscreen-session",
+  },
   ps2: {
     container: "selkies-ps2",
     // Published on this host. Tailscale serve sends :8722 here. A viewer is
@@ -1249,20 +1337,50 @@ const STREAM_SYSTEMS = {
     // This AppImage rewrites argv[0] to AppRun.wrapped; "rpcs3" never
     // matches the real process, leaving it alive and locking the next boot.
     killPattern: "/opt/AppDir/AppRun.wrapped",
-    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/rpcs3-extracted/AppRun '${p}' >/tmp/rpcs3-launch.log 2>&1 & disown; ${fullscreenForcer('/opt/AppDir/AppRun.wrapped')}`,
+    launch: (p) => {
+      // CLI boot ignores a custom file unless --config names it. The
+      // substitution stays unquoted: a missing profile drops out and this
+      // title returns to the shared default. Every other PS3 game never
+      // checks the file.
+      const gfx = p.includes("BCES00141")
+        ? "$(test -r /home/ubuntu/.config/rpcs3/config/custom_configs/config_BCES00141.yml && printf '%s' ' --config /home/ubuntu/.config/rpcs3/config/custom_configs/config_BCES00141.yml')"
+        : "";
+      return `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/rpcs3-extracted/AppRun --no-gui --fullscreen${gfx} '${p}' >/tmp/rpcs3-launch.log 2>&1 & disown; ${fullscreenForcer('/opt/AppDir/AppRun.wrapped')}`;
+    },
   },
 };
 const streamCatalogCache = new Map();
 function catalogFor(sys) {
   const cfg = STREAM_SYSTEMS[sys];
   if (!cfg) return { games: [], excluded: {} };
+  if (cfg.hostSession) return { games: [{ file: "es-de", name: "Open ES-DE", desc: "Big Screen prototype" }], excluded: {} };
   const cached = streamCatalogCache.get(sys);
   if (cached && Date.now() - cached.at < 30000) return cached.data;
   const data = streamCatalog(sys, cfg, SITE);
+  let records = [];
+  try { records = JSON.parse(fs.readFileSync(path.join(SITE, "..", "stream-checks.json"), "utf8")).records || []; } catch { /* no claims without evidence */ }
+  attachStreamChecks(data.games, sys, records);
   streamCatalogCache.set(sys, { at: Date.now(), data });
   return data;
 }
 function listStreamGames(sys) { return catalogFor(sys).games; }
+let streamDiscovery = null, streamDiscoveryBuild = null;
+async function discoveryCatalogs() {
+  if (streamDiscovery && Date.now() - streamDiscovery.at < 300000) return streamDiscovery.catalogs;
+  if (!streamDiscoveryBuild) streamDiscoveryBuild = (async () => {
+    const catalogs = {};
+    for (const [sys, cfg] of Object.entries(STREAM_SYSTEMS)) {
+      if (cfg.hostSession) continue;
+      catalogs[sys] = listStreamGames(sys);
+      // Cold drive scans must not block unrelated API requests for the
+      // entire cross-console search. Reuse this index for five minutes.
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    streamDiscovery = {at: Date.now(), catalogs};
+    return catalogs;
+  })().finally(() => { streamDiscoveryBuild = null; });
+  return streamDiscoveryBuild;
+}
 // One emulator instance per system — a second person launching a different
 // game silently kicks the first. Not a lock (nothing stops it happening
 // anyway, same as before), just visibility: the frontend shows who/what is
@@ -1273,11 +1391,32 @@ function serveStreamList(req, res, sys) {
   if (!cfg) { res.writeHead(404, CORS).end("unknown stream system"); return; }
   // Keyed by container, not sys — gc and wii share one Dolphin instance, so
   // "what's running" has to reflect the shared emulator, not either id alone.
-  jsonRes(res, 200, { ...catalogFor(sys), nowPlaying: streamNowPlaying[cfg.container] || null });
+  const catalog = catalogFor(sys);
+  jsonRes(res, 200, { ...catalog, games: catalog.games.map(streamSummary), nowPlaying: streamNowPlaying[cfg.container] || null });
 }
 const streamJobs = new Map();
 const latestStreamJob = new Map();
 const dockerCall = args => new Promise(resolve => execFile("docker", args, { timeout: 10000, maxBuffer: 128 * 1024 }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
+const bigScreenUnit = "retroverse-bigscreen-session";
+const userServiceCall = args => new Promise(resolve => execFile("systemctl", ["--user", ...args], {
+  timeout: 15000, env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` },
+}, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
+async function streamProbe(cfg) {
+  if (!cfg.hostSession) return dockerCall(["exec", cfg.container, "pgrep", "-fa", cfg.killPattern]);
+  const result = await userServiceCall(["is-active", bigScreenUnit]);
+  // systemctl uses exit 3/4 for an inactive/missing transient unit.
+  if (result.error && [3, 4].includes(result.error.code)) return { error: { code: 1 }, stdout: "" };
+  return { error: result.error, stdout: result.stdout.trim() === "active" ? `1 ${cfg.killPattern}` : "" };
+}
+const streamTerminate = (cfg, force = false) => cfg.hostSession
+  ? userServiceCall(["stop", bigScreenUnit])
+  : dockerCall(["exec", cfg.container, "pkill", force ? "-KILL" : "-TERM", "-f", cfg.killPattern]);
+function startBigScreen() {
+  return new Promise(resolve => execFile("systemd-run", ["--user", `--unit=${bigScreenUnit}`, "--collect",
+    "--property=KillMode=control-group", "--property=TimeoutStopSec=5s", "/usr/bin/python3", path.join(DATA, "bigscreen/session.py")], {
+    timeout: 15000, env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` },
+  }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
+}
 const streamDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 function jobState(job, phase, message) { job.phase = phase; job.message = message; job.updated = Date.now(); }
 function publicJob(job) { return { id: job.id, sys: job.sys, name: job.name, phase: job.phase, message: job.message, updated: job.updated, stopped: job.stopped === true, stopping: streamSlot(STREAM_SYSTEMS[job.sys].container).stopping }; }
@@ -1285,7 +1424,7 @@ function monitorStreamJob(job, cfg) {
   const logs = { dreamcast: "/tmp/flycast-launch.log", naomi: "/tmp/flycast-launch.log", naomi2: "/tmp/flycast-launch.log", naomigd: "/tmp/flycast-launch.log", atomiswave: "/tmp/flycast-launch.log", xbox360: "/tmp/xenia-launch.log", ps3: "/home/ubuntu/.cache/rpcs3/RPCS3.log" };
   const check = async () => {
     if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
-    const process = await dockerCall(["exec", cfg.container, "pgrep", "-fa", cfg.killPattern]);
+    const process = await streamProbe(cfg);
     if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
     const present = streamProcessPresent(process.stdout, cfg.killPattern);
     const log = logs[job.sys] ? await dockerCall(["exec", cfg.container, "tail", "-c", "20000", logs[job.sys]]) : { stdout: "" };
@@ -1319,23 +1458,55 @@ async function launchStreamGame(req, res, sys, body) {
     jsonRes(res, 409, { error: "A game is already starting on this console. Wait for it to finish or cancel that launch." }); return;
   }
   const id = crypto.randomBytes(12).toString("hex");
-  const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false };
+  const ownerCid = String(req.headers["x-ssw-client"] || "");
+  const partyId = String(body?.party || "");
+  const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false, ownerCid, partyId: partyId || null };
+  const asyncResponse = body?.async === true;
+  let ownerToken = "";
+  if (STREAM_SECURITY_BLOCKED.has(sys)) {
+    jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return;
+  }
+  if (streamMaster(sys)) {
+    if (!await ensureStreamSecurityReady(sys)) {
+      jsonRes(res, 503, { error: "This stream is locked until the previous secure session can be cleared. Try again shortly." }); return;
+    }
+    const party = partyId && PARTY.get(partyId);
+    if (!ownerCid || (partyId && (!party || !party.members.has(ownerCid)))) {
+      jobState(job, "failed", "Secure streaming needs your active party membership. Rejoin the party and try again.");
+      jsonRes(res, 403, { error: job.message }); return;
+    }
+    const previousTable = previous?.secure ? STREAM_ACCESS.table(previous.id) : null;
+    const created = STREAM_ACCESS.create({ job: id, sys, ownerCid, partyId: partyId || null });
+    ownerToken = created.token;
+    job.secure = true;
+    const applied = await applySelkiesTokenTable(sys, STREAM_ACCESS.table(id));
+    if (!applied.ok) {
+      if (previousTable) await applySelkiesTokenTable(sys, previousTable);
+      STREAM_ACCESS.revoke(id); jobState(job, "failed", "Could not secure the stream session. The emulator was not started.");
+      jsonRes(res, 503, { error: job.message }); return;
+    }
+    job.openUrl = issueStreamTicket(sys, id, ownerToken);
+  } else job.openUrl = `${STREAM_ORIGIN}/stream/open?job=${encodeURIComponent(id)}`;
   if (previous && previous.phase === "running") {
     previous.cancelled = true;
     jobState(previous, "replaced", "Another game was started on this console. This session has ended.");
+    if (previous.secure) STREAM_ACCESS.revoke(previous.id);
   }
   streamJobs.set(id, job); latestStreamJob.set(cfg.container, job);
   for (const [key, value] of streamJobs) if (Date.now() - value.updated > 600000 || streamJobs.size > 200) streamJobs.delete(key);
-  const asyncResponse = body?.async === true;
-  if (asyncResponse) jsonRes(res, 202, { ok: true, job: id });
-  const fail = (message, status = 503) => { jobState(job, "failed", message); if (!asyncResponse && !res.writableEnded) jsonRes(res, status, { error: message }); };
+  if (asyncResponse) jsonRes(res, 202, { ok: true, job: id, open: job.openUrl, ...(ownerToken ? { streamToken: ownerToken } : {}) });
+  const fail = (message, status = 503) => {
+    jobState(job, "failed", message);
+    if (job.secure) void revokeStreamAccess(job);
+    if (!asyncResponse && !res.writableEnded) jsonRes(res, status, { error: message });
+  };
   try {
     const extra = (cfg.extraRoots || []).find(r => game.file.startsWith(r.prefix + "/"));
     const sub = extra ? game.file.slice(extra.prefix.length + 1) : game.file;
     const full = path.join(extra ? extra.hostRoot : cfg.hostRoot, sub);
     let containerPath = (extra ? extra.containerRoot : cfg.containerRoot) + "/" + sub;
     if (cfg.resolveLaunchPath) containerPath = cfg.resolveLaunchPath(containerPath, full);
-    const readable = await dockerCall(["exec", cfg.container, "test", "-r", containerPath]);
+    const readable = await dockerCall(["exec", cfg.container, "test", cfg.hostSession ? "-S" : "-r", cfg.hostSession ? "/tmp/.X11-unix/X20" : containerPath]);
     if (readable.error) { fail("The emulator cannot read this game. Check the ROM drive and the console's container mounts."); return; }
     if (sys === "ps3") {
       const firmware = await dockerCall(["exec", cfg.container, "test", "-r", "/home/ubuntu/.config/rpcs3/dev_flash/sys/external/liblv2.sprx"]);
@@ -1344,20 +1515,21 @@ async function launchStreamGame(req, res, sys, body) {
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     streamArmLaunch(cfg.container);
     jobState(job, "stopping", "Closing the previous game and allowing saves to finish…");
-    await dockerCall(["exec", cfg.container, "pkill", "-TERM", "-f", cfg.killPattern]);
+    await streamTerminate(cfg);
     await streamDelay(3000);
-    await dockerCall(["exec", cfg.container, "pkill", "-KILL", "-f", cfg.killPattern]);
+    await streamTerminate(cfg, true);
     await streamDelay(1200);
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     jobState(job, "starting", "Starting the emulator…");
     const shellPath = containerPath.replace(/'/g, `'\\''`);
-    const started = await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
+    const started = cfg.hostSession ? await startBigScreen() : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
     if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
     job.spawned = Date.now();
     streamNowPlaying[cfg.container] = { name: game.name, who: String(body?.who || "").slice(0, 40) || "Someone", since: now() };
     monitorStreamJob(job, cfg);
-    if (!asyncResponse) jsonRes(res, 200, { ok: true, url: issueStreamTicket(sys), job: id });
+    if (!asyncResponse) jsonRes(res, 200, { ok: true, url: job.openUrl || issueStreamTicket(sys, id), job: id,
+      ...(ownerToken ? { streamToken: ownerToken } : {}) });
   } catch { fail("The launch could not be completed. Refresh the library and try again."); }
 }
 
@@ -1392,6 +1564,11 @@ function requestStreamStop(sys, why, expectedJob) {
   if (!cfg || !ownsStreamSession(expectedJob, latestStreamJob.get(cfg.container))) return false;
   stopStreamEmulator(cfg, why || "viewer left");
   return true;
+}
+async function revokeStreamAccess(job) {
+  if (!job?.secure) return;
+  const applied = await applySelkiesTokenTable(job.sys, {});
+  if (applied.ok) STREAM_ACCESS.revoke(job.id);
 }
 function establishedToPort(port) {
   let n = 0;
@@ -1429,10 +1606,10 @@ function stopStreamEmulator(cfg, why) {
     if (job.phase !== "failed") jobState(job, "stopping", "Quitting the emulator…");
   }
   console.log(`stream idle: stopping ${cfg.container} (${why})`);
-  execFile("docker", ["exec", cfg.container, "pkill", "-TERM", "-f", cfg.killPattern], { timeout: 8000 }, () => {
+  streamTerminate(cfg).then(() => {
     setTimeout(() => {
-      execFile("docker", ["exec", cfg.container, "pkill", "-KILL", "-f", cfg.killPattern], { timeout: 8000 }, async () => {
-        const result = await dockerCall(["exec", cfg.container, "pgrep", "-fa", cfg.killPattern]);
+      streamTerminate(cfg, true).then(async () => {
+        const result = await streamProbe(cfg);
         const unconfirmed = result.error && result.error.code !== 1;
         if (unconfirmed || streamProcessPresent(result.stdout, cfg.killPattern)) {
           if (job) jobState(job, "failed", "The emulator stop could not be confirmed. Try quitting again or check the host.");
@@ -1443,6 +1620,7 @@ function stopStreamEmulator(cfg, why) {
         if (job) {
           job.stopped = true;
           if (!job.failed && job.phase !== "failed") jobState(job, "stopped", "Emulator stopped.");
+          await revokeStreamAccess(job);
         }
         s.stopping = false;
         s.idleSince = 0;
@@ -1467,7 +1645,7 @@ function watchIdleStreams() {
       continue;
     }
     if (!s.quiesced && !s.sawViewer && t < s.holdUntil) continue;
-    execFile("docker", ["exec", cfg.container, "pgrep", "-f", cfg.killPattern], { timeout: 8000 }, (err, stdout) => {
+    streamProbe(cfg).then(({ error: err, stdout }) => {
       if (s.stopping) return;
       if (err || !String(stdout || "").trim()) {
         s.idleSince = 0;
@@ -2046,7 +2224,8 @@ const server = http.createServer(async (req, res) => {
         if (!r.guest && g) r.guest = g.cid;
         if (r.guest === from) r.guestAt = now();
       }
-      r.hostGone = 0;
+      // A signal is not the host coming back. Exit already said they left;
+      // a late offer must not clear that. Reopening the room does.
       r.n++; r.at = now();
       r.msgs.push({ n: r.n, from, to, payload: b.payload });
       markLive();
@@ -2112,12 +2291,14 @@ const server = http.createServer(async (req, res) => {
       }
       const p = PARTY.get(id);
       const cid = String(b.cid || "");
+      p.turns ||= [];
       if (cid) { p.members.set(cid, { cid, uid: u ? u.id : null, uname: u ? u.name : null,
         who: u ? u.display : String(b.who || "Guest").slice(0, 40), at: now(),
         muted: !!b.muted, watcher: !!b.watcher }); markLive(); }
       p.at = now();
       markLive();
-      jsonRes(res, 200, { id, name: p.name, owner: p.owner, members: [...p.members.values()] }); return;
+      prunePartyTurns(p);
+      jsonRes(res, 200, { id, name: p.name, owner: p.owner, members: [...p.members.values()], turns: p.turns }); return;
     }
     if (P === "/party/ping" && req.method === "POST") {
       let b = {};
@@ -2131,14 +2312,54 @@ const server = http.createServer(async (req, res) => {
       // talkers. The client sees itself missing and POSTs /party again.
       if (m) { m.at = now(); if (typeof b.muted === "boolean") m.muted = b.muted; }
       p.at = now();
-      jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, members: [...p.members.values()] }); return;
+      prunePartyTurns(p);
+      jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, members: [...p.members.values()], turns: p.turns }); return;
     }
     if (P === "/party/leave" && req.method === "POST") {
       let b = {};
       try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
       const p = PARTY.get(b.id);
-      if (p) { p.members.delete(String(b.cid || "")); if (!p.members.size) PARTY.delete(p.id); markLive(); }
+      if (p) { const cid = String(b.cid || ""); p.members.delete(cid); cancelPartyTurn(p, cid); if (!p.members.size) PARTY.delete(p.id); markLive(); }
       jsonRes(res, 200, { ok: true }); return;
+    }
+    if (P === "/party/turn" && req.method === "POST") {
+      if (rateLimited(req, res, 20, 60000, "party-turn")) return;
+      let b = {};
+      try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { return jsonRes(res, 400, { error: "bad request" }); }
+      const p = PARTY.get(b.id);
+      if (!p) { jsonRes(res, 404, { error: "no party" }); return; }
+      const cid = String(b.cid || "");
+      if (b.action === "accept" || b.action === "decline") {
+        const ownerAccess = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+        const job = [...streamJobs.values()].find(x => x.secure && x.phase === "running" && x.partyId === p.id
+          && STREAM_ACCESS.get(x.id)?.ownerCid === ownerAccess?.session.ownerCid);
+        if (!ownerAccess?.member.owner || !job || ownerAccess.session.job !== job.id) {
+          jsonRes(res, 403, { error: "Only the owner of this party's active stream can resolve turn requests." }); return;
+        }
+        const turnsBefore = p.turns.slice();
+        const result = resolvePartyTurn(p, { hostCid: ownerAccess.session.ownerCid,
+          sessionOwnerCid: ownerAccess.session.ownerCid, targetCid: b.targetCid, action: b.action });
+        if (result.error) { jsonRes(res, 403, { error: result.error }); return; }
+        if (b.action === "accept") {
+          const before = STREAM_ACCESS.table(job.id);
+          const transition = STREAM_ACCESS.handoff(job.id, result.acceptedCid);
+          if (!transition) { p.turns = turnsBefore; jsonRes(res, 409, { error: "That viewer has not opened this stream yet." }); return; }
+          const applied = await applySelkiesTokenTable(job.sys, transition.roles);
+          if (!applied.ok) {
+            STREAM_ACCESS.restore(job.id, before); p.turns = turnsBefore; markLive();
+            jsonRes(res, 503, { error: "The stream could not transfer control. The current player keeps control." }); return;
+          }
+        }
+        prunePartyTurns(p); p.at = now(); markLive();
+        jsonRes(res, 200, { ok: true, action: b.action, acceptedCid: result.acceptedCid || null,
+          declinedCid: result.declinedCid || null, turns: p.turns }); return;
+      }
+      const result = b.action === "request"
+        ? requestPartyTurn(p, { cid, who: b.who })
+        : b.action === "cancel" ? (cancelPartyTurn(p, cid), { ok: true }) : { error: "unknown action" };
+      if (result.error) { jsonRes(res, 403, { error: result.error }); return; }
+      prunePartyTurns(p); p.at = now(); markLive();
+      jsonRes(res, 200, { turns: p.turns }); return;
     }
     if (P === "/party/sig" && req.method === "POST") {
       let b = {};
@@ -2162,8 +2383,9 @@ const server = http.createServer(async (req, res) => {
       p.at = now();
       // Directed messages go only to the target; broadcasts to everyone else.
       const msgs = p.msgs.filter((x) => x.n > after && x.from !== cid && (!x.to || x.to === cid));
+      prunePartyTurns(p);
       jsonRes(res, 200, { id: p.id, name: p.name, owner: p.owner, after: p.n,
-        members: [...p.members.values()], msgs }); return;
+        members: [...p.members.values()], turns: p.turns, msgs }); return;
     }
 
     // ---- lounge chat (one shared room, in memory) ----
@@ -2280,9 +2502,50 @@ const server = http.createServer(async (req, res) => {
     if (P === "/iptv/index.m3u" && (req.method === "GET" || req.method === "HEAD")) { serveIptv(req, res); return; }
     const strList = P.match(/^\/stream\/([^/]+)\/list$/);
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
+    if (P === "/stream/game" && req.method === "GET") {
+      const sys = u0.searchParams.get("sys"), cfg = STREAM_SYSTEMS[sys];
+      const game = cfg && !cfg.hostSession && listStreamGames(sys).find(g => g.file === u0.searchParams.get("file"));
+      if (!game) { jsonRes(res, 404, { error: "This game is not in the prepared streaming catalog. It may have moved or become unavailable." }); return; }
+      jsonRes(res, 200, {game, nowPlaying: streamNowPlaying[cfg.container] || null}); return;
+    }
+    if (P === "/stream/search" && req.method === "GET") {
+      const q = (u0.searchParams.get("q") || "").slice(0, 200);
+      if (!q.trim()) { jsonRes(res, 200, {games: []}); return; }
+      const catalogs = await discoveryCatalogs();
+      jsonRes(res, 200, {games: searchStreamCatalogs(catalogs, q)}); return;
+    }
+    if (P === "/stream/access" && req.method === "GET") {
+      const job = String(u0.searchParams.get("id") || "");
+      const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+      const live = streamJobs.get(job);
+      if (!access || access.session.job !== job || !live?.secure || live.phase !== "running"
+        || latestStreamJob.get(STREAM_SYSTEMS[live.sys]?.container) !== live) {
+        jsonRes(res, 403, { error: "Stream access denied." }); return;
+      }
+      jsonRes(res, 200, { sys: access.session.sys, role: access.member.role, slot: access.member.slot,
+        owner: access.member.owner === true }); return;
+    }
+    if (P === "/stream/reconnect" && req.method === "POST") {
+      let body = {};
+      try { body = JSON.parse((await readBody(req, 1024)).toString() || "{}"); } catch { jsonRes(res, 400, { error: "bad request" }); return; }
+      const job = streamJobs.get(String(body.job || ""));
+      const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+      if (!job || !job.secure || job.phase !== "running" || latestStreamJob.get(STREAM_SYSTEMS[job.sys]?.container) !== job
+        || !access || access.session.job !== job.id) {
+        jsonRes(res, 403, { error: "This stream access cannot reconnect to that session." }); return;
+      }
+      const url = issueStreamTicket(job.sys, job.id, access.member.token);
+      jsonRes(res, 200, { url }); return;
+    }
     if (P === "/stream/job" && req.method === "GET") {
       const job = streamJobs.get(u0.searchParams.get("id"));
       if (!job) { jsonRes(res, 404, { error: "This launch has expired. Refresh the library." }); return; }
+      const cfg = STREAM_SYSTEMS[job.sys];
+      const until = cfg && launchHoldFromJobPoll(job, latestStreamJob.get(cfg.container), Date.now());
+      if (until) {
+        const slot = streamSlot(cfg.container);
+        if (!slot.sawViewer && !slot.quiesced && !slot.stopping) slot.holdUntil = Math.max(slot.holdUntil || 0, until);
+      }
       jsonRes(res, 200, publicJob(job)); return;
     }
     if (P === "/stream/status" && req.method === "GET") {
@@ -2301,25 +2564,103 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (P === "/stream/open" && req.method === "GET") {
+      const jobId = u0.searchParams.get("job");
+      if (jobId) {
+        const job = streamJobs.get(jobId);
+        const cfg = job && STREAM_SYSTEMS[job.sys];
+        if (job?.secure) {
+          res.writeHead(403, { ...CORS, "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).end("Open this secure stream from its RetroVerse launch page.");
+          return;
+        }
+        if (!cfg || latestStreamJob.get(cfg.container) !== job || job.cancelled || job.phase !== "running") {
+          const explanation = streamOpenFailure(job, !!cfg && latestStreamJob.get(cfg.container) === job);
+          res.writeHead(409, { ...CORS, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stream unavailable — RetroVerse</title><h1>Could not open this game stream.</h1><p>${explanation}</p><a href="/#/stream/${encodeURIComponent(job?.sys || "ps3")}">Return to the console page</a>`);
+          return;
+        }
+        const target = new URL(cfg.url);
+        target.searchParams.set("rvjob", job.id);
+        target.searchParams.set("rvsys", job.sys);
+        res.writeHead(302, { Location: authedStreamUrl(target.toString()), "cache-control": "no-store", ...CORS }).end();
+        return;
+      }
       const t = u0.searchParams.get("t") || "";
       const rec = STREAM_TICKETS.get(t);
       STREAM_TICKETS.delete(t);
       const cfg = rec && rec.exp > now() ? STREAM_SYSTEMS[rec.sys] : null;
       if (!cfg) { res.writeHead(404, { ...CORS, "cache-control": "no-store" }).end("ticket expired"); return; }
-      res.writeHead(302, { Location: authedStreamUrl(cfg.url), "cache-control": "no-store", ...CORS }).end();
+      const job = rec.jobId ? streamJobs.get(rec.jobId) : latestStreamJob.get(cfg.container);
+      if (rec.jobId && (!job || latestStreamJob.get(cfg.container) !== job || job.cancelled || job.phase !== "running")) {
+        res.writeHead(409, { ...CORS, "cache-control": "no-store" }).end("This stream session has ended or been replaced."); return;
+      }
+      if (rec.sessionToken) {
+        const access = STREAM_ACCESS.identify(rec.sessionToken);
+        if (!access || access.session.job !== job?.id || access.session.sys !== rec.sys) {
+          res.writeHead(403, { ...CORS, "cache-control": "no-store" }).end("This stream access has been revoked."); return;
+        }
+      } else if (job?.secure) {
+        res.writeHead(403, { ...CORS, "cache-control": "no-store" }).end("A session access token is required."); return;
+      }
+      const target = new URL(cfg.url);
+      if (job && !job.cancelled && ["starting", "running"].includes(job.phase)) {
+        target.searchParams.set("rvjob", job.id);
+        target.searchParams.set("rvsys", job.sys);
+      }
+      if (rec.sessionToken) {
+        const access = STREAM_ACCESS.identify(rec.sessionToken);
+        const role = access.member.owner ? "owner" : access.member.role;
+        target.hash = `token=${encodeURIComponent(rec.sessionToken)}&rvrole=${encodeURIComponent(role)}`;
+      }
+      res.writeHead(302, { Location: rec.sessionToken ? target.toString() : authedStreamUrl(target.toString()), "cache-control": "no-store", ...CORS }).end();
       return;
     }
     if (P === "/stream/ticket" && req.method === "POST") {
-      readBody(req, 1024).then((buf) => {
+      readBody(req, 1024).then(async (buf) => {
         let body = {};
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
-        const url = issueStreamTicket(String(body.sys || ""));
+        const sys = String(body.sys || "");
+        let jobId = null, sessionToken = "";
+        if (STREAM_SECURITY_BLOCKED.has(sys)) { jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return; }
+        if (streamMaster(sys)) {
+          if (!await ensureStreamSecurityReady(sys)) { jsonRes(res, 503, { error: "This stream is locked until the previous secure session can be cleared. Try again shortly." }); return; }
+          const cfg = STREAM_SYSTEMS[sys], job = cfg && latestStreamJob.get(cfg.container);
+          const cid = String(body.cid || ""), partyId = String(body.party || "");
+          const party = PARTY.get(partyId);
+          const session = job && STREAM_ACCESS.get(job.id);
+          if (!job || job.phase !== "running" || !party || !session || session.partyId !== partyId
+            || !cid || cid !== String(req.headers["x-ssw-client"] || "") || !party.members.has(cid)) {
+            jsonRes(res, 403, { error: "Join the active party before watching this game." }); return;
+          }
+          const viewer = STREAM_ACCESS.viewer(job.id, cid, true);
+          if (!viewer) { jsonRes(res, 403, { error: "This party member cannot watch the active session." }); return; }
+          const applied = await applySelkiesTokenTable(sys, STREAM_ACCESS.table(job.id));
+          if (!applied.ok) { STREAM_ACCESS.removeViewer(job.id, cid); jsonRes(res, 503, { error: "Could not authorize this stream viewer. Try again." }); return; }
+          jobId = job.id; sessionToken = viewer.token;
+        }
+        const url = issueStreamTicket(sys, jobId, sessionToken);
         if (!url) { jsonRes(res, 404, { error: "unknown system" }); return; }
-        jsonRes(res, 200, { url, job: latestStreamJob.get(STREAM_SYSTEMS[String(body.sys)].container)?.id || null });
+        jsonRes(res, 200, { url, job: jobId || latestStreamJob.get(STREAM_SYSTEMS[sys].container)?.id || null });
       }).catch(() => res.writeHead(400, CORS).end("bad body"));
       return;
     }
     if (P === "/rom/md5" && req.method === "GET") { romMd5(req, res, u0); return; }
+    if (P === "/stream/bigscreen/return" && req.method === "POST") {
+      if (rateLimited(req, res, 600, 60000, "bigscreencontrol")) return;
+      readBody(req, 1024).then(async buf => {
+        let body = {}; try { body = JSON.parse(buf.toString()); } catch { /* invalid body below */ }
+        const job = latestStreamJob.get("selkies-esde");
+        if (!body.job || job?.id !== body.job || job.cancelled || job.phase !== "running") {
+          jsonRes(res, 409, { error: "This Big Screen session has ended or was replaced." }); return;
+        }
+        if (job.secure) {
+          const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+          if (!access?.member.owner || access.session.job !== job.id) { jsonRes(res, 403, { error: "Only the session owner can return to the Big Screen library." }); return; }
+        }
+        execFile("/usr/bin/python3", [path.join(DATA, "bigscreen/return.py")], {
+          timeout: 8000, env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` },
+        }, error => jsonRes(res, error ? 503 : 200, error ? { error: "Could not return to ES-DE. Try Exit and start again." } : { ok: true }));
+      }).catch(() => jsonRes(res, 400, { error: "Invalid request." }));
+      return;
+    }
     if (P === "/stream/stop" && req.method === "POST") {
       if (rateLimited(req, res, 60, 60000, "streamstop")) return;
       readBody(req, 1024).then((buf) => {
@@ -2327,6 +2668,13 @@ const server = http.createServer(async (req, res) => {
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
         const sys = String(body.sys || "");
         if (!STREAM_SYSTEMS[sys]) { jsonRes(res, 404, { error: "Unknown console." }); return; }
+        const job = latestStreamJob.get(STREAM_SYSTEMS[sys].container);
+        if (job?.secure) {
+          const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+          if (!access?.member.owner || access.session.job !== job.id || access.session.sys !== sys) {
+            jsonRes(res, 403, { error: "Only the session owner can exit this game." }); return;
+          }
+        }
         if (!requestStreamStop(sys, "viewer left", body.job)) { jsonRes(res, 409, { error: "A newer game has replaced this session. It has not been stopped." }); return; }
         jsonRes(res, 200, { ok: true });
       }).catch(() => res.writeHead(400, CORS).end("bad body"));
@@ -2393,4 +2741,5 @@ server.on("upgrade", (req, socket, head) => {
   p.on("error", () => socket.destroy());
   socket.on("error", () => p.destroy());
 });
+await initializeStreamSecurity();
 server.listen(PORT, HOST, () => console.log(`arcade-server  http://${HOST}:${PORT}  site=${SITE}`));

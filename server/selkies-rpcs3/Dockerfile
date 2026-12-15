@@ -13,4 +13,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certifi
  && rm rpcs3.appimage \
  && rm -rf /var/lib/apt/lists/*
 
+COPY --chown=ubuntu:ubuntu Default.yml /home/ubuntu/.config/rpcs3/input_configs/global/Default.yml
+
 USER ubuntu

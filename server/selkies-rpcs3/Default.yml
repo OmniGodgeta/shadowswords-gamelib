@@ -1,0 +1,29 @@
+Player 1 Input:
+  Handler: SDL
+  Device: Xbox 360 Controller 1
+  Config:
+    Left Stick Left: LS X-
+    Left Stick Right: LS X+
+    Left Stick Up: LS Y-
+    Left Stick Down: LS Y+
+    Right Stick Left: RS X-
+    Right Stick Right: RS X+
+    Right Stick Up: RS Y-
+    Right Stick Down: RS Y+
+    Start: Start
+    Select: Back
+    PS Button: Guide
+    Cross: South
+    Circle: East
+    Square: West
+    Triangle: North
+    Left: Left
+    Right: Right
+    Up: Up
+    Down: Down
+    L1: LB
+    R1: RB
+    L2: LT
+    R2: RT
+    L3: LS
+    R3: RS

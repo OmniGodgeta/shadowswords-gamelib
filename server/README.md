@@ -13,6 +13,26 @@ stream, BIOS, music, cloud save-states and netplay.
 | `arcade-netplay/` | EmulatorJS netplay signalling server (`express` + `socket.io` + `cors`, from [EmulatorJS/EmulatorJS-Netplay](https://github.com/EmulatorJS/EmulatorJS-Netplay), patched to bind `127.0.0.1:8712`). | `arcade-netplay.service` (user unit) |
 | `setup-arcade-serving.sh` | Publishes 8710 / 8096 / 8712 to the tailnet via `tailscale serve`, and prints the Funnel commands for public access. | run by hand |
 
+## Streamed catalog details
+
+`GET /stream/game?sys=…&file=…` returns metadata only for an exact prepared
+catalog entry. `/stream/search?q=…` searches the same cleaned release names.
+List/search responses omit long descriptions. Discovery caches for five minutes;
+a cold index yields between consoles so other requests can progress.
+
+Curated cover mappings live in root `stream-art.json`; local hash-versioned
+images under `docs/assets/stream-covers/` are tracked source assets. Keep both
+when deploying. Exact prepared-file mappings override existing art; missing
+assets fall back. Source/edition notes and hashes remain in the manifest.
+`build.py` reuses mappings via `catalog_art.py`. To refresh current catalog and
+search data without a full build, run `python3 tools/refresh-stream-art.py`.
+Validate with `node tools/stream-art.test.mjs`.
+
+Dated test evidence lives in the repository root `stream-checks.json`, matched by
+console and exact file or serial. Keep this file beside the site's `docs/`
+directory. Record observed boot, gameplay, controller, audio, quit and save
+checks separately; starting an emulator process does not prove a game works.
+
 ## Optional config — `~/.config/ssw-arcade/config.json`
 
 ```json
@@ -31,6 +51,25 @@ and Movies stays a link-out. `twitch` drives the header LIVE badge (via
 decapi.me, no API key needed).
 
 ## Install
+
+For the owner toolbar, presets/reconnect and spectator-safe controls on all
+streamed consoles, run `python3 server/stream-client/install.py` from the repo
+root after creating/rebuilding the Selkies containers. It patches their web
+clients without restarting games. See [the shared-client notes](stream-client/README.md).
+The server redirect changes also require copying both server modules to their
+live home-directory locations and restarting arcade-server when no games run.
+
+## Secure stream sessions (RV-06)
+
+Secure mode is opt-in per container. `~/.local/share/ssw-arcade/selkies-master-tokens.json`
+maps container names to Selkies master tokens; the file must be mode `0600`.
+`selkies-secure-systems.json` lists the containers that were migrated. Keep
+that marker even if a token file needs repair: on startup the server clears
+each marked Selkies token table before binding port 8710, and refuses launches
+for any system whose table cannot be cleared. An invalid/missing token file
+with a secure marker blocks all streams instead of silently falling back to
+legacy access. Do not mark a container until its master token has been set and
+its existing writable profile has been backed up.
 
 ```bash
 # 1. server + save-states

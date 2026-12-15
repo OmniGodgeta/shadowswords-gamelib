@@ -26,11 +26,33 @@ export function cleanStreamTitle(s) {
     .replace(/\(\s*-?RF\s*\)/gi, '').replace(/Generatoins/gi, 'Generations')
     .replace(/(?:\s*-){1,}\s*$/g, '').replace(/\s+/g, ' ').trim();
 }
+// Curated artwork is local and keyed by exact prepared-file paths. Missing
+// assets fall back to the original metadata instead of producing broken images.
+export function streamArtOverrides(sys, site) {
+  const result = new Map();
+  try {
+    const data = JSON.parse(fs.readFileSync(path.join(site, '..', 'stream-art.json'), 'utf8'));
+    for (const record of data.records || []) {
+      if (record.sys !== sys || typeof record.file !== 'string' ||
+          !/^assets\/stream-covers\/[a-z0-9]+\/[a-z0-9-]+\.webp$/.test(record.img) ||
+          !fs.existsSync(path.join(site, record.img))) continue;
+      result.set(record.file, record);
+    }
+  } catch { /* curated artwork is optional */ }
+  return result;
+}
 export function streamCatalog(sys, cfg, site) {
-  const games = [], excluded = { packages: 0, images: 0, duplicates: 0, unreadable: 0 };
+  const games = [], excluded = { packages: 0, images: 0, duplicates: 0, unreadable: 0, sidecars: 0 };
   let metadata = [];
   try { metadata = JSON.parse(fs.readFileSync(path.join(site, 'data', sys + '.json'), 'utf8')); } catch { /* metadata is optional */ }
   const byFile = new Map(metadata.map(g => [g.file, g]));
+  const byName = new Map();
+  for (const g of metadata) {
+    const nameKey = key(cleanStreamTitle(g.name));
+    if (!byName.has(nameKey)) byName.set(nameKey, []);
+    byName.get(nameKey).push(g);
+  }
+  const artwork = streamArtOverrides(sys, site);
   const seen = new Set();
   const add = (full, rel, folder) => {
     try { fs.accessSync(full, fs.constants.R_OK); } catch { excluded.unreadable++; return; }
@@ -42,26 +64,44 @@ export function streamCatalog(sys, cfg, site) {
       if (!sfo.TITLE || !sfo.TITLE_ID || sfo.CATEGORY !== 'DG') { excluded.unreadable++; return; }
       name = sfo.TITLE.replace(/[™®]/g, '').trim(); serial = sfo.TITLE_ID;
     }
-    const meta = byFile.get(rel) || metadata.find(g => key(g.name) === key(name));
     if (sys === 'xbox360') {
       // Disc-image release filenames are often codes. The enclosing release
       // directory is more useful; retain disc numbers so multi-disc games stay accessible.
       name = cleanStreamTitle(rel.split('/').length > 1 ? rel.split('/')[0] : name);
       const disc = rel.match(/(?:DVD|DIS[CK])\s*(\d)/i);
       if (disc && !new RegExp('dis[ck]\\s*' + disc[1], 'i').test(name)) name += ' — Disc ' + disc[1];
-    } else if (sys !== 'ps3' && meta?.name) name = meta.name;
+    }
+    // Match after release-folder cleanup, and never pick arbitrarily among
+    // ambiguous editions. Existing artwork/metadata can then be reused safely.
+    const titleKey = key(cleanStreamTitle(name.replace(/\s*[—-]\s*Disc\s*\d+$/i, '')));
+    const candidates = byName.get(titleKey) || [];
+    const meta = byFile.get(rel) || (candidates.length === 1 ? candidates[0] : null);
+    if (sys !== 'ps3' && sys !== 'xbox360' && meta?.name) name = meta.name;
     const id = serial || (sys === 'xbox360' ? key(name) : fs.realpathSync(full));
     if (seen.has(id)) { excluded.duplicates++; return; }
     seen.add(id);
     const art = sys === 'ps3' && fs.existsSync(path.join(full, 'PS3_GAME', 'ICON0.PNG'))
       ? `/stream/art?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(rel)}` : meta?.img;
-    games.push({ name, file: rel, ...(serial ? { serial } : {}), ...(art ? { img: art } : {}) });
+    const info = {};
+    for (const field of ['year', 'genre', 'developer', 'publisher', 'players', 'desc']) {
+      const value = meta?.[field];
+      if (typeof value === 'string' && value.trim()) info[field] = value.slice(0, field === 'desc' ? 20000 : 500);
+      else if (field === 'year' && Number.isInteger(value)) info.year = value;
+    }
+    if (meta?.id) info.metadataId = meta.id;
+    const disc = rel.match(/(?:DVD|DIS[CK])\s*(\d+)/i);
+    if (disc) info.disc = Number(disc[1]);
+    const curated = artwork.get(rel);
+    if (curated?.artNote) info.artNote = curated.artNote;
+    if (curated?.titleId) info.titleId = curated.titleId;
+    games.push({ name: curated?.name || name, file: rel, ...info, ...(serial ? { serial } : {}), ...((curated?.img || art) ? { img: curated?.img || art } : {}) });
   };
   const walk = (dir, rel, depth) => {
     if (depth > 3) return;
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name)); } catch { return; }
     for (const e of entries) {
+      if (e.name.startsWith('._') || e.name === '__MACOSX') { excluded.sidecars++; continue; }
       const full = path.join(dir, e.name), relative = rel ? rel + '/' + e.name : e.name;
       if (e.isDirectory() && cfg.folderMarker && fs.existsSync(path.join(full, cfg.folderMarker))) { add(full, relative, true); continue; }
       if (e.isDirectory()) walk(full, relative, depth + 1);
@@ -73,6 +113,28 @@ export function streamCatalog(sys, cfg, site) {
   games.sort((a,b) => a.name.localeCompare(b.name));
   return { games, excluded };
 }
+export function attachStreamChecks(games, sys, records = []) {
+  records = Array.isArray(records) ? records.filter(r => r && typeof r === 'object') : [];
+  for (const game of games) {
+    const record = records.find(r => r.sys === sys && (r.serial ? r.serial === game.serial : r.file === game.file));
+    const valid = record && ['boot', 'gameplay', 'issue'].includes(record.status) && /^\d{4}-\d{2}-\d{2}$/.test(record.date || '');
+    game.compatibility = valid ? {
+      status: record.status, date: record.date, device: record.device || '',
+      evidence: record.evidence || '', checks: record.checks || {}, issues: record.issues || [],
+    } : {status: 'untested'};
+  }
+  return games;
+}
+export function streamSummary(game) {
+  const {desc, developer, publisher, ...summary} = game;
+  return summary;
+}
+export function searchStreamCatalogs(catalogs, query, limit = 60) {
+  const terms = String(query).trim().split(/\s+/).map(key).filter(Boolean);
+  if (!terms.length) return [];
+  return Object.entries(catalogs).flatMap(([sys, games]) => games.filter(g => terms.every(t => key(g.name).includes(t))).map(g => ({...streamSummary(g), sys})))
+    .sort((a,b) => a.name.localeCompare(b.name) || a.sys.localeCompare(b.sys)).slice(0, Math.min(100, Math.max(1, limit)));
+}
 export function streamFailure(log) {
   if (/cubeb_pulse.*Assertion|pulse_stream_get_latency.*Assertion/i.test(log)) return 'The PS3 audio backend crashed. Restart the stream; if it repeats, check the host audio settings.';
   if (/Cannot stat|No such file or directory.*Games\/|failed to open.*(?:iso|chd)/i.test(log)) return 'The emulator cannot read this game. Check the ROM drive and its container mounts.';
@@ -80,6 +142,14 @@ export function streamFailure(log) {
   if (/Another instance of RPCS3|RPCS3\.buf.*exists/i.test(log)) return 'A previous PS3 instance is still open. Quit it before trying again.';
   if (/no suitable.*(?:GPU|Vulkan)|failed to (?:create|initialize).*Vulkan/i.test(log)) return 'The emulator could not start its graphics device. Check the host GPU.';
   return null;
+}
+export function streamOpenFailure(job, isCurrent) {
+  if (!job || !isCurrent) return 'This game session was replaced or is no longer available. Return to the console page to start again.';
+  if (job.phase === 'stopping' || job.phase === 'stopped' || job.stopped) return 'This game session has stopped. Return to the console page and start it again.';
+  if (job.phase === 'replaced') return 'Another game replaced this session. Return to the console page to open the current game.';
+  if (job.phase === 'failed') return 'The game did not start. Return to the console page and try again.';
+  if (job.phase === 'checking' || job.phase === 'starting') return 'The game is still preparing. Wait for the launch page to offer Open game stream, then try again.';
+  return 'This game session is no longer available. Return to the console page to start again.';
 }
 export function streamProcessPresent(stdout, pattern) {
   return String(stdout).split('\n').some(line => {
@@ -93,4 +163,17 @@ export function streamProcessPresent(stdout, pattern) {
 // never stop a newer launch that has taken over the shared container.
 export function ownsStreamSession(expected, current) {
   return !expected || expected === current?.id;
+}
+
+// A launch dialog polls the current job while nobody has opened the stream.
+// That poll keeps the idle cutoff ahead so a slow prepare is not quit.
+// A poll for an older job does not protect the game that replaced it.
+export function launchHoldFromJobPoll(job, latest, now, extendMs = 45000) {
+  if (!job || !latest || job.id !== latest.id) return 0;
+  if (job.cancelled || job.stopped) return 0;
+  if (job.phase === "stopped" || job.phase === "failed" || job.phase === "replaced" || job.phase === "stopping") return 0;
+  const at = Number(now);
+  const extra = Number(extendMs);
+  if (!Number.isFinite(at) || !Number.isFinite(extra) || extra <= 0) return 0;
+  return at + extra;
 }

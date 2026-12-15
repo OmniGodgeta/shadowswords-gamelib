@@ -1,0 +1,141 @@
+# Streamed game save storage (RV-05)
+
+Observed on the running host, 2026-12-12. A directory or mount proves where an
+emulator can write data; it does **not** prove that a game saved successfully or
+that its save loads after a new launch. None of the entries below is a verified
+per-user profile or a tested backup/restore workflow.
+
+| Stream | Current native data location | Storage durability and current evidence |
+|---|---|---|
+| PS2 / PCSX2 | `/home/ubuntu/.config/PCSX2/{memcards,sstates}` | Writable bind to the host's `~/.config/PCSX2`; also shared with desktop PCSX2. On 2026-12-13 both `Mcd001.ps2` and `Mcd002.ps2` were 8,650,752 bytes of `0xFF`. They are blank, not formatted cards with saves. Preserve host data and avoid concurrent desktop/stream writes. |
+| GameCube / Wii / Dolphin | `/home/ubuntu/.local/share/dolphin-emu/{GC,Wii}` | Both directories exist in the container writable layer. On 2026-12-13 the USA/EUR/JAP card folders and the Wii title folder contained no save files. A normal stop/start retains the layer; container recreation does not. |
+| Xbox / xemu | `/home/ubuntu/xbox-bios/xbox_hdd.qcow2` | Writable named volume `selkies-xemu-hdd`; HDD image exists. Back up the volume as one coherent image only while xemu is stopped. |
+| Wii U / Cemu | `/home/ubuntu/.local/share/Cemu/mlc01/usr/save` | Directory exists in the container writable layer. On 2026-12-13 it held system titles (`00050010`) and system account data, not a game title (`00050000`). The keys are separate read-only binds; do not copy them into a save backup. |
+| Nintendo 3DS / Panda3DS | `/home/ubuntu/.local/share/Alber` | Profile root exists in the container writable layer. On 2026-12-13 the only child was `sysdata`, and that directory is emulator key material, not a game save. Do not copy it into a backup. No per-title save directory was present. |
+| Switch / Citron | `/opt/citron/user/nand/user/save` | Directory exists in a writable host bind shared with the desktop install. On 2026-12-13 seven save directories were present under the user account. They were not opened and no game was relaunched to load one. Avoid concurrent writes and treat it as a shared profile. |
+| Dreamcast / Flycast | `/home/ubuntu/.local/share/flycast/` | `data/` holds BIOS files. Two 131,072-byte VMU images sit beside it: `MK-51035_vmu_save_A1.bin` and `vmu_save_A2.bin`, both dated 2026-12-11 00:20 UTC. Each has a valid root block and an empty directory: no save files. `dc_nvmem.bin` is separate and was touched later that day. |
+| Xbox 360 / Xenia | `/home/ubuntu/.local/share/Xenia` | Profile and config exist in the container writable layer. `content_root` and `storage_root` are empty in config. `cache1/autosave` exists and was empty on 2026-12-13. The `cache_host/modules` entries are shader caches, not game saves. A game-created save is still required. |
+| PS3 / RPCS3 | `/home/ubuntu/.config/rpcs3/dev_hdd0/home/00000001/savedata` | Directory and one title folder exist in the container writable layer. Preserve firmware, config and data before any container recreation. A directory alone is not a load test. |
+| Big Screen / ES-DE | `~/.local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/{saves,states}` | Separate host profile for the preview. It does not merge with the individual streams or desktop ES-DE. |
+
+The mount layout was checked with `docker inspect` using destination, type and
+read/write flag only. Paths were checked read-only inside containers. All ten
+`/stream/status` endpoints reported `stopped` during this audit.
+
+## Big Screen native save retention, 2026-12-13
+
+The Legend of Zelda: A Link to the Past (SNES, Snes9x) created a native
+8,192-byte SRAM file at
+`~/.local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves/Snes9x/The Legend of Zelda - A Link to the Past (NA).srm`.
+The game displayed its Player 1 profile with three hearts. After returning to
+ES-DE, the whole Big Screen session was exited, and a fresh session was
+started, the same release reopened that Player 1 profile and entered the
+opening sequence. The file remained in the dedicated Big Screen profile, not
+the desktop RetroArch save directory. This confirms profile retention across
+a full Big Screen restart. The stream's virtual Select control did not open
+the in-game Save and Quit menu; no mid-game progress restore or backup/restore
+was tested. Other emulator families remain unverified.
+
+## Big Screen native write, 2026-12-13
+
+A later direct RetroArch launch of the same SNES ROM used the game's Copy
+Player command to copy Player 1 onto empty Player 3. The 8,192-byte SRAM file
+changed only in the third 0x500-byte slot, which became byte-identical to
+slot 1 (17 nonzero bytes). Slot 1 still matched the pre-check snapshot and
+slot 2 stayed empty. SHA-256 after the copy was
+`10ff32046806f8c06dd66c67f73b0dda3d373e8c742d2804edec47ae7803a44c`.
+Stopping RetroArch left that hash unchanged. A new launch showed Player 1 and
+Player 3 both with three hearts, and Player 2 empty. Stopping that launch
+left the same hash. Player 3 remains that copy in the Big Screen profile.
+
+This launch was RetroArch inside the Big Screen profile bind, not a managed
+ES-DE session and not RetroVerse Exit. A second Escape showed "Press again to
+quit" and did not end the process; the process was stopped with SIGTERM after
+the file was already on disk. The copied profile is the existing three-heart
+file, not a new mid-game position. No backup or restore control is justified
+yet.
+
+## Focused PS3 follow-up, 2026-12-12
+
+LittleBigPlanet (`BCES00141`) was launched from its RetroVerse detail page.
+The new stream tab displayed live RPCS3 video, the game's title, and its
+tutorial scene. The stream's Exit action returned to the PS3 library and
+`/stream/status?sys=ps3` reported `stopped`. The savedata folder still held
+four files; its newest modification was from the prior day, so this run did
+not produce a new native save. Touch input attempts did not establish
+movement. This is a repeat boot/quit check, **not** a save/load pass.
+
+## PS3 savedata retention check, 2026-12-13
+
+Before another managed launch, copied the existing LittleBigPlanet profile
+(`BCES00141`) from RPCS3 to `/tmp/retroverse-ps3-savedata-before-test` and
+recorded SHA-256 hashes for its four files (4,823,816 bytes total). After two
+launch/quit sessions, recopied the live folder and compared it recursively;
+all filenames, sizes and hashes matched exactly. The latest stream rendered
+the game's opening cinematic, and RetroVerse Exit returned to the PS3 library;
+the status endpoint reported `stopped`. No in-game save was created or loaded.
+This is evidence that the existing files remained intact through launch/quit,
+not proof that RPCS3 or the game can load a native save after relaunch. Keep
+`saves: not_tested` until that game-level check succeeds.
+
+The same four hashes also matched after the 2026-12-13 graphics-profile
+boots: one launch at scale 150 and one restored launch at scale 100. Neither
+boot created or loaded an in-game save.
+
+## Browser battery saves, 2026-12-13
+
+EmulatorJS keeps a game's own save (SRAM / battery RAM) in IndexedDB through
+an IDBFS mount at `/data/saves` with `autoPersist`. The stable build's default
+"System Save interval" is 300 seconds. On the first browser session, if that
+default is still in place, RetroVerse sets it to 30 seconds and remembers
+that it did so. A different interval chosen in the emulator menu is left
+alone. `cmd_savefiles` is what writes that file. RetroVerse Exit does not call it. `exitPlayer()` also does not call
+`pause()` or `getState()`, because those calls froze N64 and PSX on the main
+thread and left the button on "Exiting…". A browser in-game save is therefore
+durable after EmulatorJS writes it on its interval or on its own exit.
+RetroVerse Exit does not mark the emulator stopped, so that exit write
+still runs. Cloud save-states under `/states/` are a
+different file and do not satisfy the native-save gate.
+
+On 2026-12-14 a headless browser started The Legend of Zelda (NES). The
+core wrote an 8KB `.srm` under IndexedDB `/data/saves`. RetroVerse Exit
+was still present after Exit during one headless check. That check
+blocked the emulator's own exit write, and that block has been removed
+so quitting saves the way it did before.
+A name was registered from the game's own screen. The file select showed
+the name and three hearts. After Exit and a relaunch, that same file
+select showed the name and three hearts again, and the save file's
+contents matched. A cloud save-state was not loaded for that check.
+This is the browser NES save. It does not cover the streamed consoles.
+
+On 2026-12-14 a headless browser started Super Mario Bros. (JU) on NES.
+The running core's save interval was 30 seconds and the page remembered
+that choice. Two seconds later the IndexedDB database `/data/saves` had
+no save file in it. The only missing request was the cloud auto
+save-state, which is absent until one is written. Exit was used. This
+does not show an in-game save surviving a quit and a relaunch.
+
+## Backup and restore gate
+
+1. Test one real in-game save per emulator family: launch, save in the game,
+   quit through RetroVerse, relaunch the same release, and load the save.
+   Record title, date, emulator, exact save path and observed result. An
+   emulator's save-state button is a separate test from native game saves.
+2. For layer-backed profiles, move the complete relevant profile to a
+   dedicated writable volume or host directory **after** taking a verified
+   offline copy. Do not recreate a container until its current writable layer
+   has been captured and checked. Preserve RPCS3 firmware/config and Cemu
+   installed data as well as saves.
+3. Add manual backup only for a tested profile. Require the owning game job
+   to be stopped, write to a temporary snapshot, record a manifest/checksum,
+   and atomically publish it. Show the time of the last *completed* backup.
+   A failed attempt must not replace the previous backup or delay Quit.
+4. Keep native profiles shared and clearly labelled until identity and
+   ownership are enforced server-side. Before per-user switching, define a
+   single writer, an explicit import step for the current shared profile,
+   conflict detection, and a recovery copy. Restore requires a stopped game,
+   a preview of the target and backup, and a reversible copy of the current
+   profile; never silently overwrite another person's progress.
+
+No backup/restore button or save-status claim should appear in the site before
+the corresponding console passes steps 1–3.

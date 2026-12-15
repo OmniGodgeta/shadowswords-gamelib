@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Prepare a private ES-DE prototype using software already on this PC.
+
+No downloads, owner-profile edits, public exposure or service restart.
+Run once, then configure the tailnet-only :8736 proxy separately.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from xml.etree import ElementTree as ET
+
+home = Path.home()
+here = Path(__file__).resolve().parent
+data = home / '.local/share/ssw-arcade/bigscreen'
+profile = data / 'home'
+esde = profile / 'ES-DE'
+for directory in [data / 'input', esde / 'settings', esde / 'custom_systems',
+                  esde / 'controllers',
+                  profile / '.config/retroarch', profile / '.cache',
+                  profile / '.local/share', profile / 'Games']:
+    directory.mkdir(parents=True, exist_ok=True)
+shared_tmp = data / 'tmp'
+shared_tmp.mkdir(exist_ok=True)
+shared_tmp.chmod(0o1777)
+mapping = '030081b85e0400008e02000014010000,X360 Controller,a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,guide:b8,leftshoulder:b4,rightshoulder:b5,leftstick:b9,rightstick:b10,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a3,righty:a4,lefttrigger:a2,righttrigger:a5,platform:Linux,'
+(esde / 'controllers/es_controller_mappings.cfg').write_text(mapping + '\n')
+
+# Restrict the prototype shelf to installed, simple RetroArch cores. More
+# consoles must pass a real launch/return test before being enabled here.
+systems = {
+    'snes': ('Super Nintendo', 'snes9x', '.sfc .smc .zip .7z'),
+    'nes': ('Nintendo Entertainment System', 'nestopia', '.nes .zip .7z'),
+    'gb': ('Game Boy', 'gambatte', '.gb .zip .7z'),
+    'gbc': ('Game Boy Color', 'gambatte', '.gbc .zip .7z'),
+    'gba': ('Game Boy Advance', 'mgba', '.gba .zip .7z'),
+    'megadrive': ('Mega Drive', 'genesis_plus_gx', '.md .gen .bin .zip .7z'),
+    'mastersystem': ('Master System', 'genesis_plus_gx', '.sms .zip .7z'),
+    'gamegear': ('Game Gear', 'genesis_plus_gx', '.gg .zip .7z'),
+}
+root = ET.Element('systemList')
+for system, (title, core, extensions) in systems.items():
+    if not Path(f'/usr/lib/libretro/{core}_libretro.so').exists():
+        continue
+    node = ET.SubElement(root, 'system')
+    for tag, value in {
+        'name': system, 'fullname': title,
+        'path': str(home / 'Games/roms' / system), 'extension': extensions,
+        'command': f'/usr/bin/retroarch --fullscreen --config {home}/.config/retroarch/retroarch.cfg -L /usr/lib/libretro/{core}_libretro.so %ROM%',
+        'platform': system, 'theme': system,
+    }.items():
+        ET.SubElement(node, tag).text = value
+    source = home / 'ES-DE/gamelists' / system
+    if source.exists() and not (esde / 'gamelists' / system).exists():
+        shutil.copytree(source, esde / 'gamelists' / system)
+ET.indent(root)
+ET.ElementTree(root).write(esde / 'custom_systems/es_systems.xml', encoding='utf-8', xml_declaration=True)
+# --force-kiosk + custom_systems only supplements defaults. Point unapproved
+# default systems at an empty ROM root, use explicit absolute approved paths.
+(profile / 'empty-roms').mkdir(exist_ok=True)
+settings = home / 'ES-DE/settings/es_settings.xml'
+text = settings.read_text()
+import re
+text = re.sub(r'(<string name="ROMDirectory" value=")[^"]*', r'\g<1>' + str(home / 'empty-roms'), text)
+text = re.sub(r'(<string name="ThemeFontSize" value=")[^"]*', r'\g<1>large', text)
+if not (esde / 'settings/es_settings.xml').exists():
+    (esde / 'settings/es_settings.xml').write_text(text)
+cfg = profile / '.config/retroarch/retroarch.cfg'
+if not cfg.exists():
+    cfg.write_text(f'''video_fullscreen = "true"
+video_driver = "gl"
+audio_driver = "pulse"
+input_driver = "x"
+input_joypad_driver = "sdl2"
+system_directory = "{home}/Games/bios"
+savefile_directory = "{home}/.local/share/retroarch/saves"
+savestate_directory = "{home}/.local/share/retroarch/states"
+input_exit_emulator = "escape"
+config_save_on_exit = "false"
+''')
+for name in ['saves', 'states']:
+    (profile / '.local/share/retroarch' / name).mkdir(parents=True, exist_ok=True)
+for name in ['selkies_input_interposer.so', 'libudev.so.1.0.0-fake']:
+    subprocess.run(['docker', 'cp', f'selkies-flycast:/usr/lib/x86_64-linux-gnu/{name}', str(data / 'input' / name)], check=True, stdout=subprocess.DEVNULL)
+shutil.copy2(here / 'session.py', data / 'session.py')
+shutil.copy2(here / 'return.py', data / 'return.py')
+inspect = subprocess.run(['docker', 'inspect', 'selkies-esde'], capture_output=True)
+if inspect.returncode:
+    auth = json.loads((home / '.local/share/ssw-arcade/stream-auth.json').read_text())
+    # Env file keeps credentials out of argv and terminal output.
+    with tempfile.NamedTemporaryFile(mode='w', prefix='retroverse-env-') as secret:
+        secret.write(f'SELKIES_BASIC_AUTH_USER={auth["user"]}\nSELKIES_BASIC_AUTH_PASSWORD={auth["pass"]}\n')
+        secret.flush()
+        subprocess.run(['docker', 'run', '-d', '--name', 'selkies-esde',
+            '--restart', 'unless-stopped', '--shm-size', '1g', '--gpus', 'all',
+            '--runtime', 'nvidia', '-p', '127.0.0.1:8102:8080',
+            '--env-file', secret.name, '-e', 'SELKIES_ENABLE_HTTPS=true',
+            '-e', 'SELKIES_COMMAND_ENABLED=false',
+            '-e', 'SELKIES_MANUAL_RESOLUTION=true', '-e', 'SELKIES_MANUAL_WIDTH=1280',
+            '-e', 'SELKIES_MANUAL_HEIGHT=720', '-e', 'SELKIES_ENABLE_RESIZE=false',
+            '-v', f'{shared_tmp}:/tmp',
+            'ghcr.io/selkies-project/selkies/desktop:main-ubuntu26.04'], check=True, stdout=subprocess.DEVNULL)
+# Use the same client installer as all console streams.
+subprocess.run(['python3', str(here.parent / 'stream-client/install.py'), 'selkies-esde'], check=True)
+print('Prepared isolated profile and selkies-esde on localhost:8102.')
