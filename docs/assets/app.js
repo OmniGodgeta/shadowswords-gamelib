@@ -447,6 +447,7 @@ function npBindDc(dc) {
     // If video already failed before the channel opened, re-send the mode switch.
     if (NP.videoFailed) try { dc.send(JSON.stringify({ t: "mode", video: false })); } catch { /* */ }
     npHookInput();
+    if (NP.role === "host") NP.linkedGuest = NP.primaryGuest;
     toast(NP.role === "host" ? "Player 1 linked — Player 2 is connected" : `Linked — you are Player ${(NP.myP || 1) + 1}`);
     // The host is the reference. Push its screen to the guest once on link-up,
     // then keep nudging it back in step: without a shared frame clock the two
@@ -798,8 +799,13 @@ function micProcess(raw) {
   const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
   const dest = ctx.createMediaStreamDestination();
   let node = src;
-  for (const n of [hp, low, presence, lp, comp, gate]) { if (!n) continue; node.connect(n); node = n; }
-  node.connect(analyser); node.connect(dest);
+  for (const n of [hp, low, presence, lp, comp]) { if (!n) continue; node.connect(n); node = n; }
+  // The gate must listen BEFORE itself. The analyser used to sit after the
+  // gate, so the first quiet moment closed it and it only ever heard its own
+  // silence again: open-mic voice went mute for good (real phone: the call
+  // was up, bytes flowed, nobody heard anything).
+  node.connect(analyser);
+  node.connect(gate); gate.connect(dest);
   const data = new Uint8Array(analyser.fftSize);
   const readLevel = () => {
     analyser.getByteTimeDomainData(data);
@@ -818,7 +824,7 @@ function micProcess(raw) {
     gate.gain.value = 1;
   }
   const stop = () => { clearInterval(timer); try { src.disconnect(); } catch { /* */ } };
-  return { stream: dest.stream, stop, level: readLevel };
+  return { stream: dest.stream, stop, level: readLevel, ctx };
 }
 async function npGetMic() {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -843,7 +849,18 @@ async function npGetMic() {
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         const raw = await ask();
-        const proc = micProcess(raw);
+        let proc = micProcess(raw);
+        // Joining from a link is not a user gesture, so the AudioContext can
+        // stay suspended and the processed stream is pure silence. Fall back
+        // to the raw mic (the browser's own noise suppression still applies).
+        if (proc.ctx && proc.ctx.state !== "running") {
+          await Promise.race([proc.ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+          if (proc.ctx.state !== "running") {
+            npLog("audio engine suspended — sending the unprocessed mic");
+            proc.stop();
+            proc = { stream: raw, stop: () => {}, level: () => 0 };
+          }
+        }
         NP._micRaw = raw; NP._micProc = proc;
         return proc.stream;
       }
@@ -1077,7 +1094,10 @@ async function npHandleSig(m) {
     // never re-offered at all: npOpenExtra skips ids it already has).
     if (NP.role === "host" && m.from) {
       if (m.from === NP.primaryGuest) {
-        if (Date.now() - (NP.pcAt || 0) > 5000) { npLog("Player 2 is back — re-offering"); npStartPc(true); npIndicator(); }
+        // Only someone we were actually linked with is "back". A first join
+        // also says hello, and re-offering then restarted its handshake
+        // (seen on a real phone: ~2 s lost on mobile data).
+        if (NP.linkedGuest === m.from && Date.now() - (NP.pcAt || 0) > 5000) { npLog("Player 2 is back — re-offering"); npStartPc(true); npIndicator(); }
       } else {
         const ex = NP.extras.get(m.from);
         if (ex && Date.now() - (ex.at || 0) > 5000) {
@@ -1205,6 +1225,7 @@ async function npHost({ sys, file, name, reuse }) {
   // becoming Player 2. Cleared on an explicit leave (see npForgetHost).
   LS.set("hostNp", { room: d.id, sys, file, t: Date.now() });
   rememberSession({ sys, file, name, room: d.id, np: true, role: "host" });
+  NP.linkedGuest = null;
   npCloseExtras();
   npStartPc(true);
   npPoll();
@@ -3419,8 +3440,12 @@ function chatWidget() {
       ? el("a", { className: "chat-who chat-who-link", href: `#/u/${encodeURIComponent(m.uname)}`,
           title: `View ${m.who || m.uname}'s profile`, textContent: m.who || m.uname })
       : el("span", { className: "chat-who", textContent: m.who || "Guest" });
+    // "started a voice party — join with code X" had no way to use the code.
+    const code = /join with code ([0-9a-f]{4,32})\b/i.exec(m.text || "")?.[1];
+    const joinBtn = code ? el("button", { className: "btn btn-primary sm", type: "button", textContent: "Join voice",
+      style: "margin-left:8px", onclick: () => partyJoinByCode(code) }) : null;
     list.append(el("div", { className: "chat-msg" }, whoEl,
-      el("span", { className: "chat-text", textContent: m.text })));
+      el("span", { className: "chat-text", textContent: m.text }), ...(joinBtn ? [joinBtn] : [])));
     list.scrollTop = list.scrollHeight;
   };
   const poll = async () => {
@@ -3566,6 +3591,14 @@ async function partyCreateStart(name) {
   toast(`Party ${d.id} started`);
   return d.id;
 }
+// Join a friend's party from a code or a ?party=<code> link.
+async function partyJoinByCode(code, watcher = false) {
+  if (!/^[0-9a-f]{4,32}$/i.test(String(code || ""))) { toast("That party code isn't valid"); return; }
+  if (PARTY.id === code) { toast("You're already in that party"); return; }
+  if (PARTY.id) { try { await partyLeave(); } catch { /* */ } }
+  try { await partyJoin(code); await partyJoinCall(!!watcher); }
+  catch (e) { toast(/no party/.test(String(e?.message)) ? "That party has ended" : `Couldn't join the party: ${e?.message || "server unavailable"}`); }
+}
 async function partyJoin(id) {
   const d = await partyPost("/party", { cid: CID, who: partyWho(), id });
   PARTY.after = 0;
@@ -3604,6 +3637,11 @@ async function partyJoinCall(watcher) {
     catch { toast("Mic unavailable — joining as a listener"); PARTY.watcher = true; }
   }
   if (PARTY.micTrack) PARTY.micTrack.enabled = !PARTY.muted;
+  // partyJoin() starts polling before the mic prompt resolves, so a peer's
+  // offer is often answered first on a listen-only connection. Put the mic on
+  // those connections and renegotiate (seen on a real phone: the call was up
+  // but the PC received 0 bytes of the phone's voice).
+  if (PARTY.micTrack && !PARTY.watcher) for (const [cid, pc] of PARTY.pcs) partyAttachMic(cid, pc);
   if (!PARTY.watcher) {
     // Honour the mic mode: PTT starts muted only if there is a way to talk.
     const pttReady = PAD_BINDS.ptt >= 0 || !!PAD_BINDS.pttKey;
@@ -3753,17 +3791,58 @@ function partyPeerFor(cid) {
     let a = document.getElementById("party-audio-" + cid);
     if (!a) { a = el("audio", { id: "party-audio-" + cid, className: "party-audio", autoplay: true, playsInline: true, style: "display:none" }); document.body.append(a); }
     a.srcObject = e.streams[0] || new MediaStream([e.track]);
-    a.play?.().catch(() => {});
+    // Some browsers (Facebook/Messenger's in-app browser, seen on a real
+    // phone) keep sound off until the page is tapped and still report the
+    // element as playing, so play() never rejects. Ask for a tap whenever
+    // the page has not been touched yet, and when play() does reject.
+    const p = a.play?.();
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) partySoundUnlock();
+    p?.catch?.(() => partySoundUnlock());
   };
   if (PARTY.micTrack && !PARTY.watcher) pc.addTrack(PARTY.micTrack, new MediaStream([PARTY.micTrack]));
   else pc.addTransceiver("audio", { direction: "recvonly" });
   PARTY.pcs.set(cid, pc);
   return pc;
 }
+function partySoundUnlock() {
+  if (document.getElementById("party-sound-unlock")) return;
+  const pill = el("button", { id: "party-sound-unlock", type: "button", textContent: "🔊 Tap to turn on party sound",
+    style: "position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:9998;padding:12px 18px;border-radius:999px;border:0;font:inherit;font-weight:600;background:var(--copper,#c8794a);color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.45)" });
+  const unlock = () => {
+    document.querySelectorAll(".party-audio").forEach((x) => x.play?.().catch(() => {}));
+    try { _micCtx?.resume?.(); } catch { /* */ }
+    pill.remove();
+    document.removeEventListener("pointerdown", unlock, true);
+  };
+  document.addEventListener("pointerdown", unlock, true);
+  pill.onclick = unlock;
+  uiRoot().append(pill);
+}
 async function partyFlushIce(pc) {
   if (!pc?.remoteDescription || !pc._pendingIce?.length) return;
   const pending = pc._pendingIce.splice(0);
   for (const ice of pending) { try { await pc.addIceCandidate(ice); } catch { /* */ } }
+}
+async function partyAttachMic(cid, pc, tries = 0) {
+  const track = PARTY.micTrack;
+  if (!track || PARTY.pcs.get(cid) !== pc || pc.connectionState === "closed") return;
+  if (pc.getSenders().some((s) => s.track === track)) return;
+  if (pc.signalingState !== "stable") {
+    if (tries < 10) setTimeout(() => partyAttachMic(cid, pc, tries + 1), 500);
+    return;
+  }
+  try {
+    // Prefer the transceiver the remote offer is using (it has a mid); the
+    // listen-only one made before the offer is unused and would add a
+    // second audio line.
+    const free = pc.getTransceivers().filter((t) => !t.stopped && t.receiver.track?.kind === "audio" && !t.sender.track);
+    const tr = free.find((t) => t.mid !== null) || free[0];
+    if (tr) { tr.direction = "sendrecv"; await tr.sender.replaceTrack(track); }
+    else pc.addTrack(track, new MediaStream([track]));
+    const o = await pc.createOffer(); await pc.setLocalDescription(o);
+    pc._offerGen = (pc._offerGen || 0) + 1;
+    partySendSig(cid, { sdp: pc.localDescription, gen: pc._offerGen });
+  } catch (e) { npLog(`party mic attach failed: ${e?.message || e}`); }
 }
 async function partyOffer(cid) {
   const pc = partyPeerFor(cid);
@@ -7620,8 +7699,43 @@ function bootPartyEngine() {
   if (!id) return;
   partyJoin(id).then(() => partyJoinCall(q.get("watcher") === "1")).catch(() => {});
 }
+// Support tool: ?diag=<netplay room id> makes this page report its call/audio
+// state to that room every 3 s, so a remote phone can be debugged from the
+// server (GET /np/sig?room=<id>). Only runs when the link asks for it.
+let _diagT = 0;
+function diagStart(room) {
+  if (_diagT || !/^[0-9a-f]{4,32}$/i.test(room)) return;
+  const send = async () => {
+    const d = { t: Date.now(), ua: navigator.userAgent, inApp: IN_APP, vis: document.visibilityState,
+      activated: !!navigator.userActivation?.hasBeenActive, ctx: _micCtx?.state || null,
+      party: PARTY.id, local: !!PARTY.local, muted: PARTY.muted, watcher: PARTY.watcher, peers: [], audio: [],
+      toast: document.getElementById("toast")?.textContent || "" };
+    for (const [cid, pc] of PARTY.pcs) {
+      const o = { cid: cid.slice(0, 6), state: pc.connectionState, sig: pc.signalingState,
+        tx: pc.getTransceivers().map((t) => `${t.direction}/${t.currentDirection}/${t.receiver.track?.readyState}${t.receiver.track?.muted ? "(muted)" : ""}`) };
+      try { (await pc.getStats()).forEach((r) => { if (r.type === "inbound-rtp" && r.kind === "audio") Object.assign(o, { inBytes: r.bytesReceived, inEnergy: +(r.totalAudioEnergy || 0).toFixed(3), inLevel: +(r.audioLevel || 0).toFixed(3), concealed: r.concealedSamples, total: r.totalSamplesReceived }); }); } catch { /* */ }
+      d.peers.push(o);
+    }
+    document.querySelectorAll(".party-audio").forEach((a) => d.audio.push({ id: a.id.slice(-6), paused: a.paused, muted: a.muted, vol: a.volume,
+      ready: a.readyState, t: +a.currentTime.toFixed(1), err: a.error?.code || null, inDom: document.body.contains(a), sinkId: a.sinkId ?? null,
+      tracks: (a.srcObject?.getAudioTracks?.() || []).map((t) => `${t.readyState}${t.enabled ? "" : "(off)"}${t.muted ? "(muted)" : ""}`) }));
+    try { await fetch(`${API}/np/sig`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ room, from: "diag-" + CID.slice(0, 8), payload: { diag: d } }) }); } catch { /* */ }
+  };
+  send(); _diagT = setInterval(send, 3000);
+}
 async function router() {
   if (new URLSearchParams(location.search).get("partyEngine")) { bootPartyEngine(); return; }
+  { const dg = new URLSearchParams(location.search).get("diag"); if (dg) diagStart(dg); }
+  {
+    // ?party=<code> on any page (not a game invite, which handles it below).
+    const q = new URLSearchParams(location.search);
+    const code = q.get("party");
+    if (code && !q.get("join") && !PARTY.id) {
+      try { history.replaceState(null, "", location.pathname + location.hash); } catch { /* */ }
+      _partyRestored = true;
+      partyJoinByCode(code, q.get("listen") === "1");
+    }
+  }
   partyRestoreAfterReload();
   const parts = parseHash();
   const [a, b] = parts;

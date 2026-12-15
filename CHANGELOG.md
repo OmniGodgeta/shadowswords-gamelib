@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.121
+Voice party, checked live with a real phone on mobile data (party audio
+energy is now measured on both ends, not just bytes).
+- Open-mic voice no longer goes silent for good. The noise gate measured the
+  level after itself, so the first quiet moment closed it and it only heard
+  its own silence after that. The call stayed up and sent empty audio.
+- A phone that joined from a link answered the other side's offer before the
+  mic prompt finished, on a listen-only connection, and never sent its voice.
+  The mic is now added to existing connections and renegotiated.
+- If the audio engine is still paused (joined without a tap), the raw mic is
+  sent instead of silence.
+- Facebook/Messenger's in-app browser keeps sound off until the page is
+  tapped while reporting it as playing. A "Tap to turn on party sound" button
+  now appears until the page is touched (also when play() is refused).
+- `?party=<code>` links open the party and join the call; chat lines that
+  carry a party code get a "Join voice" button.
+- Netplay: the host only re-offers on a guest's "hello" if that guest was
+  already linked (a first join used to get a needless second offer).
+- Support tool: `?diag=<netplay room id>` makes the page post its call and
+  audio state to that room every 3 s (read with `GET /np/sig`). Off unless the
+  link asks for it.
+- `tools/netplay-e2e.mjs party` now fails unless every member hears both
+  others.
+
 ## 3.116
 Multiplayer pass. Every item was reproduced with real headless browsers on
 this PC (`node tools/netplay-e2e.mjs`, new) and re-checked after the fix.

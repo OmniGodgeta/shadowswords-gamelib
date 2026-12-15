@@ -141,6 +141,13 @@ const scenarios = {
     for (const p of ps.slice(1)) await p.page.evaluate(async (id) => { await partyJoin(id); await partyJoinCall(false); }, id);
     const all = async (pred, ms, live = ps) => { const s0 = Date.now(); while (Date.now() - s0 < ms) { if ((await Promise.all(live.map(pst))).every(pred)) return Date.now() - s0; await sleep(300); } return -1; };
     let t = await all((s) => s.up === 2, 30000); check(t >= 0, `3-way call connected in ${t} ms`);
+    // "Connected" is not "hearing each other": every member must receive
+    // audio from both others (a listen-only race once sent 0 bytes).
+    // Measure sound energy, not bytes: silent Opus frames still cost bytes,
+    // and a stuck noise gate once sent nothing but silence.
+    const audio = (p) => p.page.evaluate(async () => { const r = []; for (const pc of PARTY.pcs.values()) { let e = 0; (await pc.getStats()).forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "audio") e += x.totalAudioEnergy || 0; }); r.push(e); } return r; });
+    await sleep(5000);
+    for (const p of ps) { const r = await audio(p); check(r.length === 2 && r.every((e) => e > 0.001), `${p.name} hears both others (energy ${r.map((e) => e.toFixed(3))})`); }
     await ps[1].page.evaluate(() => partyToggleMute());
     t = await all((s) => s.muted, 5000); check(t >= 0, `mute seen by everyone in ${t} ms`);
     await ps[1].page.evaluate(() => partyToggleMute());
