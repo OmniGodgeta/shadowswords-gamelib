@@ -1,5 +1,528 @@
 # Changelog
 
+## 3.115
+- Exit lets the emulator write its save again. Marking the emulator stopped
+  on the way out had skipped that write. A netplay signal after Exit no
+  longer marks the host as back; reopening the room does. `ssw-v3.114`.
+
+## 3.114
+- Exit tells the server the player left. It used to clear the playing flag
+  first, so the leave notice never went out and a netplay room stayed open.
+  Exit still does not call into the core. `ssw-v3.113`.
+
+## 3.113
+- Leaving a browser game no longer deletes its battery save. The emulator's
+  exit handler was restarting the core and writing that blank memory over
+  the save. Exit still does not call into the core. A name registered in
+  The Legend of Zelda on NES was still on the file select after Exit and a
+  relaunch. `ssw-v3.112`.
+
+## 3.112
+- Muting a voice party tells the other people immediately. The member list
+  used to wait for the 10-second refresh, so a muted person still looked like
+  they were talking. `ssw-v3.111`.
+
+## 3.111
+- A rebuilt voice-party offer is answered on a fresh connection when the old
+  one rejects it. The offer used to be dropped, so the call stayed down.
+  Closing one side of a two-browser listener call linked it again in about
+  4 seconds. `ssw-v3.110`.
+
+## 3.110
+- A voice-party link that stays disconnected, or never leaves "connecting",
+  is rebuilt. An answer for an older offer is ignored, so a reconnect cannot
+  apply it to the new offer. Two browsers on this PC connected a listener
+  call in about one second. `ssw-v3.109`.
+
+## 3.109
+- Netplay: a guest could send a press marked as Player 1 and the host would
+  apply it to Player 1. A press from Player 2's connection is now applied as
+  Player 2, and a press from a later player's connection is applied as that
+  player's seat. An older press for the same button is still dropped.
+  `ssw-v3.108`.
+
+## 3.108
+- Netplay: after the host's connection dropped, the two players never linked
+  again. The guest's reconnect answered the host's previous offer, and the
+  host applied that stale answer to its new offer, so the data channel never
+  opened. The host now sends one offer and numbers it. The guest ignores an
+  offer it has already answered, and the host ignores an answer for an older
+  offer. Checked with two browsers on this PC: a fresh link, a guest-side
+  drop, and a host-side drop all reconnected. `ssw-v3.107`.
+
+## 3.107
+- The server no longer quits a game about a minute after launch just because
+  the stream tab is not open yet. The launch dialog’s status check keeps that
+  session alive. A check for an older session does not protect the newer game.
+  The running server was updated and restarted while every emulator slot
+  was stopped and no netplay room was open.
+
+## 3.106
+- An old launch dialog no longer offers another quit after the server says a
+  newer game replaced that session. The newer game stays running. `ssw-v3.106`.
+
+## 3.105
+- The launch dialog no longer quits a game at two minutes. It waits up to
+  ten minutes while the emulator is still starting, and it leaves a running
+  game alone until you open the stream, quit, or the session stops.
+  `ssw-v3.105`.
+
+## 3.104
+- Surprise me no longer picks a metadata database or a split-archive part.
+  It still opens a real browser game. `ssw-v3.104`.
+
+## 3.103
+- The catalog page for a multi-disc game links the other disc. Repeated
+  disc numbers, such as two regional copies of the same disc, are not
+  linked together. `ssw-v3.103`.
+
+## 3.102
+- A streamed game page links the other discs of that same release. Grandia
+  III and Devil May Cry 2 now show both discs. A different game with a
+  similar name is not included. `ssw-v3.102`.
+
+## 3.101
+- A browser game writes its own save about every 30 seconds instead of
+  waiting for the emulator's five-minute default. A chosen interval is left
+  alone. Exit still does not call into the emulator. `ssw-v3.101`.
+
+## 3.100
+- Search uses the same title the console shelf shows. Super Smash Bros. for
+  Wii U and Xenoblade Chronicles X can be found by those names. A title that
+  was already correct is unchanged. `ssw-v3.100`.
+
+## 3.99
+- A metadata file opened directly says it is not a separate game. It does not
+  call that file a save. The shelf uses the same wording for every hidden
+  extra file. `ssw-v3.99`.
+
+## 3.98
+- A catalog file that is an update archive in the same folder as one prepared
+  game now offers that game. Xenoblade Chronicles X no longer appears as
+  Update v32. Split-archive parts, metadata databases, and a lone tmd file
+  stay off the shelf. `ssw-v3.98`.
+
+## 3.97
+- A Wii U catalog page for an internal program file now offers the prepared
+  game folder when that folder is on the stream list. Super Smash Bros. for
+  Wii U opens that folder’s stream page. The game is not started from the
+  catalog page. `ssw-v3.97`.
+
+## 3.96
+- A Wii U shelf row whose name was only the internal program file now uses
+  the game folder name. Super Smash Bros. for Wii U no longer appears as
+  cross_f. A row that already has a game title is left as it is. `ssw-v3.96`.
+
+## 3.95
+- The search box no longer suggests a save dump when the query is its title
+  id or account hash. A real game name still suggests that game. `ssw-v3.95`.
+
+## 3.94
+- Search no longer lists a save file once that console’s catalog is loaded.
+  The Switch title-id dump stays out of the results. The game itself still
+  matches its own name. `ssw-v3.94`.
+
+## 3.93
+- The Switch shelf says the hidden save files are not separate games.
+
+## 3.92
+- A console shelf hides a file that lives under a save folder. The Switch
+  shelf no longer lists those dumps as games. Opening one directly says it
+  is a save file. `ssw-v3.92`.
+
+## 3.91
+- Opening Play on an unprepared streamed file stays on a short explanation
+  and a link to that console’s prepared list. It no longer opens a stream
+  page for a copy that cannot launch. A prepared game still opens its stream
+  page. `ssw-v3.91`.
+
+## 3.90
+- A catalog page offers Play via live stream only when that file is a
+  prepared stream. A save or other unprepared copy says so and links to the
+  console’s prepared list instead. `ssw-v3.90`.
+
+## 3.89
+- A browser game that fails to start shows the reason and returns to the
+  library page. A missing file says so. A console with no browser emulator
+  says so. The page no longer stays in the playing screen on that failure.
+  `ssw-v3.89`.
+
+## 3.88
+- Continue Playing says a browser game opens in the browser and that a cloud
+  save-state loads only when one exists. Nintendo 64 stays out of that
+  automatic load. The game’s own save is named as a separate thing. The
+  cloud-saves page says the same: those files are emulator snapshots.
+  `ssw-v3.88`.
+
+## 3.87
+- Opening Play on a streamed game goes to that game’s stream page. It had
+  tried the browser emulator, which has no core for it, and stopped on
+  “Couldn't load that ROM.” A browser game still opens in the browser.
+  `ssw-v3.87`.
+
+## 3.86
+- A browser console’s Play page says the games run in the browser. It had
+  called that a stream from the home server. `ssw-v3.86`.
+
+## 3.85
+- Library “playable only” keeps a streamed console on this site. PlayStation 3
+  and GameCube had disappeared from that filter because they have no browser
+  core. A console that cannot be played here still stays out. `ssw-v3.85`.
+
+## 3.84
+- The 2+ players filter includes a count of 10 or 1–10. Those titles
+  had been left out because the check only looked for a single digit
+  from 2 to 9. A count of 1 or 0 still stays out. `ssw-v3.84`.
+
+## 3.83
+- Mr. Doo on the Archimedes shelf no longer points at a cover file that
+  is not there. The tile uses the console sleeve. A later catalog build
+  drops a local cover path when that file was not written.
+
+## 3.82
+- Game.com is the handheld on a clear field. The tile had been that
+  machine on black cloth, with a game cartridge above it. `ssw-v3.82`.
+
+## 3.81
+- The Archimedes tile keeps its keyboard. The pale blue backdrop is the
+  same brightness as the keys, and the usual light flood had erased them.
+  `ssw-v3.81`.
+
+## 3.80
+- Adventure Vision is the tabletop console. The Game Master is the
+  handheld. Both shelves had no picture.
+
+## 3.79
+- Casio Loopy, the PV-1000, Studio II, and Super A'Can show the
+  console and its controller. Those shelves had no picture.
+
+## 3.78
+- Watara Supervision is the handheld. The tile had been a game
+  cartridge with a price tag. `ssw-v3.78`.
+
+## 3.77
+- ColecoVision shows the console and its controller. The tile had been
+  the console with an expansion module attached. `ssw-v3.77`.
+- Arcadia 2001 is the Emerson console with both controllers. The tile
+  had been a clone on a particle-board table.
+- Super Cassette Vision keeps its light gray case and controller. The
+  white plastic had been erased.
+
+## 3.76
+- The Color Computer keeps its whole gray case, and the white studio
+  shadow is gone. `ssw-v3.76`.
+
+## 3.75
+- The Color Computer studio shadow was removed. `ssw-v3.75`.
+
+## 3.74
+- Game Boy Color is the atomic purple handheld. The tile had been a
+  Mirinda promotion. `ssw-v3.74`.
+- The TRS-80 Color Computer is the gray machine on a clear field. The
+  tile had been the computer on a wood table.
+- Atari 5200 shows the console with its controller. The storage door
+  had been open and empty.
+- Channel F shows the console with both controllers attached.
+
+## 3.73
+- Xbox shows the closed console and the Duke controller. The tile had
+  been the opened chassis. `ssw-v3.73`.
+- PlayStation 2 shows the original console and a DualShock. The tile
+  had been the back of the slim model.
+- Wii U shows the console and the GamePad.
+
+## 3.72
+- Neo Geo CD shows the front of the console and its controller. The
+  tile had been the rear ports. `ssw-v3.72`.
+- Atari ST shows the 1040STf with its monitor, keyboard and mouse. The
+  tile had been the rear connectors.
+- PC Engine CD is a Duo, and TurboGrafx-CD is a TurboDuo. Both shelves
+  had been showing the cartridge console.
+
+## 3.71
+- Thomson MO/TO sits with the other computers and shows one MO5.
+  `ssw-v3.71`.
+- Tiger Game.com shows the handheld. The shelf had no picture. The
+  Leapster photos found so far include a child, so that shelf stays empty.
+
+## 3.70
+- Amstrad CPC is the CPC 464 with its monitor and keyboard. The old
+  file was a console without a keyboard, and the tile had been eaten
+  down to scraps. `ssw-v3.70`.
+- Oric is one Atmos keyboard on a clear field. The shelf had no picture.
+- Thomson MO/TO shows one MO5. The shelf had no picture.
+
+## 3.69
+- NES, Nintendo 3DS, SAM Coupé and Mega Duck show the whole machine
+  again. The light shell had been removed with the backdrop. `ssw-v3.69`.
+
+## 3.68
+- Master System, PlayStation 4, Commodore 64, VIC-20, PC-FX, SG-1000,
+  Atari 8-bit, Satellaview and Wii show the whole machine again. The
+  light plastic had been removed with the white backdrop. `ssw-v3.68`.
+
+## 3.67
+- Nintendo DS is the blue original, open. Switch is the console in the
+  dock with the controllers, instead of the back of the tablet.
+  `ssw-v3.67`.
+- Capcom Play System is one Street Fighter II cabinet. The shelf had no
+  picture. Capcom Play System 2 and Naomi 2 still do not: the only public
+  files were a sports field, a chip close-up, or a workbench with several
+  parts.
+
+## 3.66
+- BBC Micro is the computer from the front, and the Electron is the
+  keyboard unit. The old shots were a cluttered desk and the rear edge
+  connector. `ssw-v3.66`.
+- MS-DOS now shows an IBM PC from the front. The catalog had no photo,
+  and the file on disk was the rear panel.
+- PlayStation and Dreamcast tiles show the console and controller. The
+  old files had been eaten down to a few fragments, so the shelf had no
+  picture. Xbox 360, Switch, PC Engine, Jaguar and WonderSwan were
+  already on disk and are now linked.
+
+## 3.65
+- Model 2 is the Sega Rally twin cabinet, and Model 3 is the Daytona USA 2
+  cabinet. Both had been a circuit board from a different board set.
+  `ssw-v3.65`.
+
+## 3.64
+- Naomi’s tile is the F355 Challenge cabinet, and Atomiswave’s tile is the
+  orange hardware unit. Naomi had been a circuit board from a different
+  board set. `ssw-v3.64`.
+
+## 3.63
+- Amiga, Amiga 500, PlayStation 5 and the arcade tile now show the machine.
+  The old shots were rear ports, a room behind a PlayStation 5, and people
+  at a driving cabinet. `ssw-v3.63`.
+
+## 3.62
+- PlayStation 3, Atari 2600 and Apple II tiles now show one machine.
+  The old shots were the back of a PS3, a museum kiosk, and three computers
+  in one frame. The Apple II paper edge is cleared. `ssw-v3.62`.
+
+## 3.60
+- A streamed game page now says picture presets change the video stream’s
+  frame rate and bitrate, and do not change the emulator’s internal
+  resolution. `ssw-v3.60`.
+- Save notes now record two Dreamcast VMU images. Both are formatted and
+  empty, so there is no save to reload. Xenia, Dolphin and 3DS still have
+  no game save either.
+- LittleBigPlanet’s output after the skip keys peaked at 4974 of 32767 over
+  two seconds. The game page still says audio listening is not checked,
+  because nobody listened on a speaker.
+- PS2 memory cards are blank, Wii U has system data only, and Switch has
+  seven unopened save directories on the shared desktop NAND. None of those
+  was reloaded.
+- The running server now keeps a party turn queue. Request and cancel work.
+  Accept and decline stay refused, because this host has no stream role
+  tokens and a request must not hand over the controls.
+- A secure stream reconnect on this host now returns a refusal instead of
+  falling through. There are still no role tokens, so it cannot open a
+  session.
+
+## 3.59
+- GameCube and SNES tiles use a single console and controller. The old shots
+  were a purple cube on a broken green mat and an SNES set with extra purple
+  shapes. A cut-out source is no longer flooded, which was erasing white
+  plastic. `ssw-v3.59`.
+- LittleBigPlanet’s game page now records the credits-hill reading: 27.13 FPS
+  at scale 150, graphics processor near 5%. Physical controller, audio
+  listening and an in-game save stay unchecked.
+
+## 3.58
+- Console tiles use one hardware photo instead of the Wikipedia lead image,
+  which was often a collage. 72 photos were replaced. PS3 is one console.
+  GameCube and SNES still carry a leftover mat from the source file.
+  `ssw-v3.58`.
+- LittleBigPlanet at scale 150 held about 27 FPS on the credits hill, with
+  the GPU near 5%. That scene has more on screen than the empty opening
+  path. A made level is still unmeasured. Saves were unchanged.
+
+## 3.57
+- LittleBigPlanet now uses a per-game RPCS3 profile (resolution scale 150,
+  16x anisotropic filtering) only while that file is present. Other PS3 games
+  stay on the shared Vulkan default. A restore boot returned this title to
+  scale 100, and the four existing savedata files were unchanged. The other
+  stream emulators were inventoried and left on their stored settings.
+- A LittleBigPlanet boot on the scale-150 profile reached the studio-card
+  sequence, and a two-second capture from its FAudio device was not silent.
+  Existing savedata hashes were unchanged. Frame pacing, input and a
+  same-scene comparison remain open.
+- The Stream dialog follows a standard controller while it is open: D-pad or
+  left stick moves, A activates, B closes, and the preset list changes in
+  place. The pad is ignored once the dialog closes. Installed into all ten
+  stream containers without restarting them. A physical controller press on a
+  live stream remains open.
+- Console pages hide the genre menu when none is known, and say how many
+  titles are missing a genre or player count when that list covers under 80%.
+  Titles without a player count stay out of 2+ players. `ssw-v3.57`. Android
+  APK remains deferred.
+- Big Screen Zelda: Copy Player wrote the existing three-heart profile into
+  empty Player 3. A new RetroArch launch showed that slot. Player 1 was
+  unchanged. This was not RetroVerse Exit and not a mid-game save. No backup
+  control was added.
+- LittleBigPlanet scale 150 and scale 100 were compared on the same opening
+  shot, Sackboy standing under the circular door. The scale-150 frame keeps a
+  clearer zipper and floor edge. Savedata hashes were unchanged, and the
+  controller profile was restored to the SDL pad afterward.
+- RPCS3's own counter read 29.97 FPS on that scale-150 opening shot, with the
+  RSX at 4.6%. The counter was turned back off. This is one quiet shot, not a
+  busy level.
+- Roadmap only: RV-10 is press-to-step play speed on L2 and R2 (fast ×2, ×4,
+  ×10, ×20, ×50; slow by the same steps). RV-11 is one clean console photo
+  per tile. Neither is built.
+
+## 3.56
+- RV-07 first slice: added a private Play next list with rename, reorder,
+  remove, catalog availability labels and add-from-favorites. Signed-in lists
+  sync through existing account settings; signed-out lists stay on this device.
+- Updated the service-worker and asset cache versions to 3.56. No account API
+  changes, APK build, commit, push or public mirror deploy.
+
+## 3.55
+- RV-06 first slice: party listeners can request or cancel a turn; the current
+  player keeps control while a five-minute request appears in the party panel.
+  Requests are idempotent per watcher and disappear when cancelled, expired,
+  or when that watcher leaves. Two-client live validation remains open.
+- Handoff audit: Selkies player-role fragments are not bound to RetroVerse
+  party identities. Server-issued viewer/controller tokens must precede
+  Accept or control-transfer UI.
+- A disposable network-isolated Selkies probe verified that master tokens can
+  provision viewer/controller roles; the running containers still require a
+  data-preserving migration before turn handoff can be enabled.
+- `ssw-v3.55`, both asset queries 3.55. Android APK remains deferred.
+
+## 3.54
+- Big Screen native save check: an SNES Zelda Player 1 profile survived a full
+  ES-DE session exit and restart. The virtual Select control did not open the
+  game's Save and Quit menu; manual save and mid-game restore remain unverified.
+- Stale stream redirects now explain whether a launch is still preparing,
+  already stopped, replaced or unavailable. Synced the server modules and
+  restarted the live service while all ten emulator slots were stopped;
+  health returned OK.
+- Added a read-only catalog artwork coverage report that checks local files,
+  remote references, broken paths and missing images; supports per-system
+  missing-row review. Audit: 56,030 rows, 31,630 image references, one broken
+  local path, and 24,399 without an image. Streamed-console gaps are mostly
+  support files except 31 Dreamcast rows requiring individual review.
+- Stream controls now expose the dialog relationship to assistive technology,
+  show visible keyboard focus and place focus on the primary available action;
+  closing returns focus to the Stream button. Native Tab/Escape behavior is
+  retained. Physical gamepad navigation remains unverified.
+- PS3 controller repair: seeded the missing player-one SDL profile and switched managed RPCS3 launches to `--no-gui --fullscreen` after the GUI pad thread stalled on startup. The game pad thread loads the streamed Xbox virtual controller. LittleBigPlanet accepted streamed A/Cross (jump) and Menu (pause/resume). Analog movement through mouse-adapted touch input remains unverified; physical controller and phone checks remain open. Tracked profile, Dockerfile seed and a stopped-emulator installer preserve the fix for future setups.
+- Recently streamed appears on Home and Play, with last-opened dates and a Clear streamed history action. It is stored only in this browser. Each entry opens its game page for an explicit launch. The copy explains that in-game saves are loaded inside the emulator or game; no automatic native-save restore is claimed.
+- Super + Space Start/Stop Retroverse menu script now covers all ten active stream containers, including Flycast, Xenia, RPCS3 and ES-DE. The installed `selkies-start.service` and its tracked source now include ES-DE. Reloaded user service definitions without interrupting running streams.
+- `ssw-v3.54`, both asset queries 3.54. Android APK remains deferred.
+
+## 3.53
+- RV-05 first slice: successful streamed launches enter a private local Recently streamed list on Home. Entries open their detail page and require an explicit Play action; in-game saves are console-dependent. No game is recorded when launch fails.
+- `ssw-v3.53`, both asset queries 3.53. Android APK deferred.
+
+## 3.52
+- Rebuilt regular console catalogs from ES-DE with box covers prioritized over composite miximages. Prepared shelves now have Xbox 98/98, Xbox 360 32/32, PS3 19/19, GameCube 647/647, Wii U 33/33 and Switch 111/111 covers. Regular Xbox is 99/99 and PS3 19/19.
+- Exact local and platform cover matches live in `stream-art.json`; 1,929 reviewed mappings. Mac resource sidecars are omitted from stream lists. Regular Xbox 360 catalog now lists 32 prepared games instead of 57 assorted files.
+- Remaining obscure arcade/prototype and support-file gaps are tracked for review. `ssw-v3.52`; no APK, commit/push or public mirror deploy.
+
+## 3.50
+- Xbox 360 prepared shelf artwork: 3/32 → 32/32 entries, using 28 local,
+  hash-versioned WebP images. Reviewed every distinct cover; replaced wrong
+  Army of Two and Battlefield 4 expansion artwork. No remote hotlinks.
+- Disc execution-info title IDs verified most matches. Corrected the release
+  labelled Tomb Raider to Rise of the Tomb Raider (53510823). Different discs
+  remain selectable; Metal Gear Solid disc 2 uses Peace Walker HD artwork.
+- `stream-art.json` records exact file/legacy descriptor mappings, sources and
+  hashes. `catalog_art.py` applies these on future builds; the targeted refresh
+  updates existing data/search without a whole-library rebuild. Assets live
+  in tracked `docs/assets/stream-covers/`, outside ignored build output.
+- Some title-ID images show standard/Deluxe packaging rather than the specific
+  physical edition; detail pages disclose that. Compatibility is unchanged.
+- Browser: all 32 images loaded; corrected Rise detail title/cover checked.
+  Hash/provenance, exact-match/fallback tests, build mapping and smoke checks
+  passed. Live support module updated after all stream jobs were confirmed idle.
+- `ssw-v3.50`, both asset queries 3.50. No APK, commit/push or mirror deploy.
+
+## 3.49
+- Homepage distinguishes total catalog entries from games in browser-supported
+  systems, using summed catalog counts instead of calling 46 systems games.
+  Current data: 56,078 total, 22,796 across 46 browser-supported systems.
+  These describe catalog support, not individually verified compatibility.
+- Streamed detail pages include an expandable full description on phones.
+- `ssw-v3.49`, both asset queries 3.49; self-hosted only. APK deferred.
+
+## 3.48
+- Streamed console shelves and global search now open release detail pages
+  with metadata, explicit play method, controller guidance, selected file,
+  related discs, dated compatibility evidence and honest unknown values.
+- Added canonical `stream-checks.json`: prior observed boot/Quit evidence for
+  Crazy Taxi, Halo 3, LittleBigPlanet and Kingdom Hearts HD 1.5. Gameplay,
+  physical controller, audio listening and save reload remain unverified.
+- Cleaned release names reuse unambiguous existing metadata. Xbox 360 artwork
+  improved from 2/32 to 3/32; remaining artwork sourcing is on the roadmap.
+- Added exact prepared-file detail/search APIs; long metadata stays out of
+  list results. Discovery indexes are reused for five minutes and cold scans
+  yield between consoles. Live server and support module were synchronized.
+- Report options now have visible labels, include cover/title corrections,
+  and handle HTTP failures. QA cancelled the dialog without sending reports.
+- Focused catalog/UI/controller/stream tests and live API checks passed;
+  browser search-to-detail, compatibility filtering and 390px layout checked.
+- No new commit/push, public-mirror deployment or Android APK in this pass.
+
+## 3.47
+- Shared stream controls now cover all console containers: PS2, GameCube/Wii,
+  Xbox, Wii U, 3DS, Switch, Dreamcast/Flycast boards, Xbox 360 and PS3, plus
+  Big Screen. Presets preserve each stream's current resolution. Session
+  redirects carry the console ID and launch ID for reconnect/confirmed Exit.
+- Watch and Player 2–4 reconnect in their existing role, with host quality
+  controls disabled and Leave instead of host Quit. Joined browser windows
+  no longer arm the host-game close watcher. Android lifecycle behavior is
+  unchanged; the APK remains deferred.
+- Shared sources moved to `server/stream-client/`; run its `install.py` after
+  rebuilding/recreating containers. Big Screen setup delegates to that installer.
+  Source and active web roots are hash-versioned without restarting games.
+- Dreamcast, Xbox 360 and PS3 passed preset, same-job reconnect and confirmed
+  Exit checks. Watch-mode checks and authenticated asset delivery on all ten
+  containers passed. Remaining consoles still need per-game device checks.
+- Roadmap RV-09 records the owner's best-visuals/maximum-graphics and compatible
+  visual-mod request. No mods were downloaded or installed in this pass.
+- `ssw-v3.47`, both `?v=3.47`. Self-hosted only; no new commit/push or APK.
+
+## 3.46
+- Big Screen's Stream panel adds Lower bandwidth (30 fps/4 Mbps target),
+  Balanced (60 fps/8 Mbps) and Sharper picture (60 fps/16 Mbps). Presets use
+  Selkies' supported settings messages and CBR mode; server limits are checked.
+  The remote desktop stays at 1280×720. Bitrate targets are not data-use caps.
+- Reconnect checks the same launch ID before reopening the stream. Ended or
+  replaced sessions show a return path rather than starting another emulator.
+  Available stream fps and round-trip latency are shown; missing/stale metrics
+  stay hidden. Phone layout and same-session reconnect were browser-tested;
+  real-phone network interruption tests remain. No Android APK work in this pass.
+- Dedicated client setup now copies/hash-versions `stream-controls.mjs` with
+  its overlay. Big Screen only for this first slice; other streams follow later.
+- `ssw-v3.46`, both `?v=3.46`. Self-hosted; no commit/push or mirror deploy.
+
+## 3.45
+- Big Screen preview in Play streams the installed ES-DE in an isolated
+  profile and virtual desktop. Eight classic Nintendo/Sega systems use the
+  installed RetroArch cores. Games and media are read-only; preview saves
+  stay separate from the owner's desktop profile.
+- The dedicated client has Touch controls, Library (quit only its game),
+  and Exit (wait for confirmed session shutdown). A fixed 1280×720 desktop
+  keeps ES-DE stable through phone rotation. New private stream: :8736 →
+  localhost:8102, container `selkies-esde`. Setup and runtime sources are in
+  `server/selkies-esde/`; no emulator downloads required.
+- Android source recognizes :8736 for rotation and leaving the stream. This
+  requires a rebuilt APK; the current published APK has not been updated.
+- `ssw-v3.45`, both `?v=3.45`. Self-hosted preview; physical-phone/controller
+  and listening checks remain before treating it as a finished release.
+
+## 3.44
+- Stream preparation stays in the console page. Open game stream is a direct
+  user-gesture navigation tied to the current launch, rather than a blank tab
+  waiting for its opener to redirect it. Detached popup handles cannot issue
+  a premature quit. Expired or replaced links show a return-to-library page.
+- `ssw-v3.44`, both `?v=3.44`.
+
 ## 3.43
 - Stream shelves use existing metadata and artwork. Prepared PS3 disc dumps
   use their own titles and icons; duplicate serials, packages, unprepared ISOs

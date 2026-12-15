@@ -1,3 +1,311 @@
+## Session 2026-12-13: LittleBigPlanet credits hill
+
+- Past the empty path. Credits hill (“Who are…”, clouds, photographs): 27.13
+  FPS, SPU 7.3%, RSX 5.0%. More scenery than the pod, GPU still nearly idle.
+- Stopped. Config `d7f29424…` (overlay off, scale 150). Pad `9d251f44…` (SDL).
+  Four savedata hashes unchanged.
+
+## Session 2026-12-13: LittleBigPlanet walked the opening path
+
+- Cross skipped the movie. Standing under the door: 29.72 FPS, RSX 5.1%.
+  Walking right: 29.96 FPS, RSX 5.2%. Title card on that path: 27.16 FPS,
+  RSX 4.7%, SPU about 7%. Still the dark opening, not a busy level.
+- Stopped. Config `d7f29424…` (overlay off, scale 150). Pad `9d251f44…` (SDL).
+  Four savedata hashes unchanged.
+
+## Session 2026-12-13: LittleBigPlanet still on the opening shot
+
+- Overlay on for one boot. Intro movie: 29.97 FPS, RSX 4.3%.
+- Keyboard Start opened the pause menu on the pod (Restart Level), 27.03–27.98
+  FPS, SPU about 7%, RSX 4.3–5.2%. Not a later level.
+- Stopped. Config hash `d7f29424…` (overlay off, scale 150). Pad hash
+  `9d251f44…` (SDL). Four savedata hashes unchanged.
+- A busier scene still needs a session that stays up past the launch hold
+  without the pause menu covering the shot.
+
+## Session 2026-12-13: later requests
+
+- RV-10, not started: replace hold-to-toggle L2/R2 speed with one step per
+  press. Fast is ×2, ×4, ×10, ×20, ×50. Slow is the inverse. Opposite trigger
+  walks back to ×1. Browser cores first. No speed change on a netplay link.
+- RV-11: GameCube and SNES were replaced again after the first files still
+  showed a mat, and a flood fill then erased the white shells. Current files
+  are the silver GameCube set and the SNES model 2 set. Cache query `?v=3`,
+  shell `ssw-v3.59`. Do not invent game covers.
+
+## Session 2026-12-13: LittleBigPlanet frame time
+
+- Overlay was on only for one scale-150 boot. On Sackboy seated under the
+  door it read FPS 29.97, PPU 1.0%, SPU 6.8%, RSX 4.6%, total 12.5%.
+  Graphics file restored to `d7f29424…` (overlay off, font 10, scale 150).
+  SDL pad restored to `9d251f44…`. Four savedata hashes unchanged. Do not
+  treat this quiet shot as the pace of a busy level. No mod. No commit.
+
+## Session 2026-12-13: LittleBigPlanet same scene
+
+- Temporary keyboard profile (Cross = X) skipped the intro on both boots.
+  Scale 150 and scale 100 both showed Sackboy standing under the circular
+  door. Edge strength of that crop was 7.31 at scale 150 and 4.43 at scale
+  100. Not a pixel-locked pause. Scale-150 10 Hz sample: 18/20 frames
+  differed. `/stream/stop` both times. Four savedata hashes unchanged.
+  SDL Default.yml restored to `9d251f44…`; scale-150 profile reinstalled.
+  Do not treat the sample as emulator frame time. No mod. No commit.
+
+## Session 2026-12-13: Big Screen Zelda save write
+
+- Direct RetroArch 1.22.2 + Snes9x in the Big Screen profile (not the managed
+  ES-DE unit). Copy Player copied the three-heart Player 1 SRAM slot onto
+  empty Player 3. Slot 1 still matched the pre-check file; slot 2 stayed
+  empty; slot 3 became byte-identical to slot 1. Hash
+  `10ff32046806f8c06dd66c67f73b0dda3d373e8c742d2804edec47ae7803a44c`
+  survived SIGTERM and a second launch, whose file select showed both slots.
+  Escape arms "Press again to quit" but a second Escape did not exit.
+  Not a RetroVerse quit, not mid-game Save and Quit, and not a backup UI.
+  Player 3 now holds that copy. No commit.
+
+## Session 2026-12-13: RV-09 LittleBigPlanet graphics profile
+
+- Per-game file `config_BCES00141.yml` (marker
+  `retroverse-lbp-enhanced-2026-12-13`) sets Resolution Scale 150 and
+  Anisotropic Filter Override 16. Shared `config.yml` stays scale 100 /
+  anisotropic 0. CLI boot ignores the file unless `--config` names it; the
+  managed launch adds that flag only when the file is readable.
+- Verified while every stream slot was stopped. Enhanced boot logged
+  `mode=config override` and scale 150 on the RTX 5070, then the Sony splash.
+  `--restore` removed the file; the next boot logged an empty config path and
+  scale 100. Both quits left the four BCES00141 savedata hashes unchanged.
+  The profile was installed again afterward. Same-scene picture comparison,
+  remote stream, pacing, input, audio and mods remain open. No commit.
+- Console pages now hide an empty genre menu and, under 80% coverage, say how
+  many titles lack a genre or player count. Checked live: Xbox 360 shows
+  "6 of 32" and a genre pick narrows the shelf; PS3 has neither menu nor note;
+  SNES keeps both filters and stays quiet. Home preview video still played.
+  `ssw-v3.57`. No commit.
+- Stream dialog controller navigation is in `stream-controls.mjs` and installed
+  in all ten containers while every slot was stopped. Tests cover edge
+  repeats, the preset list, and B closing the dialog. A physical pad on a
+  live stream was not pressed. No commit.
+- Scale-150 LittleBigPlanet boot reached the Testology/FMOD cards. FAudio
+  opened at 48 kHz stereo; a 2 s capture peaked at 6491/32767. Four savedata
+  hashes unchanged and the slot stopped. Do not treat the 60 fps grab count
+  as game frame pacing. Input, same-scene comparison and mods remain open.
+  No commit.
+
+## Session 2026-12-13: RV-06 handoff hardening + RV-08 feasibility
+
+- Added server-issued Selkies owner/viewer roles, owner-authorized turn
+  acceptance/decline, handoff, and secure stop/return checks. Stream tokens are
+  intentionally memory-only; arcade-server startup now clears retained token
+  tables before binding HTTP, and a system stays blocked if cleanup fails.
+  Secure route access also requires the current running job. Focused tests pass.
+- Live stream containers remain in legacy mode: none has a master token. Do
+  not enable secure mode until a maintenance window and exact container-layer
+  backups are prepared; two-client handoff still needs host validation.
+- EmulatorJS supports listing RA metadata/progress but has no unlock client.
+  The host has RetroArch and installed supported cores (Snes9x, Gambatte,
+  mGBA); the viable route is ES-DE/RetroArch for supported games. A real
+  unlock proof still requires a test account and matching supported ROM hash.
+  Never record RA account or credential values here.
+
+## Session 2026-12-12: RV-05 streamed history (3.54)
+
+- Full roadmap goal armed at the owner's request; continue RV01–RV09 and
+  requested follow-ups autonomously. Android APK stays deferred.
+- PS3 input audit found no input_configs profile; log explicitly fell back to
+  Keyboard. SDL enumeration with SESSION_ENV sees four Xbox 360 Controller
+  devices. Added player-one SDL Default.yml and safe seed installer, plus a
+  Dockerfile COPY. GUI launch with SDL stalled before a window; supported
+  --no-gui --fullscreen cleared it and the actual Pad Thread loaded SDL.
+  Live source synchronized after all managed jobs were idle. Game input
+  verification showed A/Cross triggers jump and Menu pauses/resumes
+  LittleBigPlanet; mapped analog movement via mouse adapter remains
+  inconclusive. A later browser check found the PS3 route redirected to Home
+  with no active video, so do not claim analog or physical-device verification.
+  Site/netplay had been inactive; started them.
+- Follow-up RV-05 audit documented all ten streams' native storage in
+  `server/SAVE-STORAGE.md`. PS2, Xbox HDD and Switch have writable bind/volume
+  persistence; Big Screen has a separate host profile. Dolphin, Cemu,
+  Panda3DS, Flycast, Xenia and RPCS3 depend on container writable layers.
+  RPCS3 has one savedata folder; Xenia has no created content folder yet.
+  All `/stream/status` endpoints were stopped during the audit. No save/load
+  guarantee or backup UI was added without a real in-game test.
+- Live PS3 LittleBigPlanet follow-up on 2026-12-12: launched through detail
+  page, video showed title and tutorial scene, stream Exit returned to the
+  library, status `stopped`. BCES00141 savedata has four files, newest from
+  2026-12-11, so no new save was created. Touch movement was inconclusive.
+- Recently streamed is local browser history of successful launch jobs, not a
+  save-state or guaranteed resume. Added Home+Play shelf, last-opened date and
+  user-triggered Clear streamed history. Reopen goes to the exact prepared
+  release detail page; Play remains an explicit action. Native-save backup and
+  restore await per-console save/quit/relaunch evidence. APK deferred.
+- Super + Space menu entries invoke `~/.local/bin/retroverse-menu-control`.
+  Its Start/Stop list was stale at six containers; updated to all ten current
+  streams (including Flycast, Xenia, RPCS3, ES-DE). ROM mount check passed and
+  all ten containers were healthy, with arcade services active. Updated the
+  tracked and installed `selkies-start.service` to include ES-DE and reloaded
+  user systemd definitions. Syntax checked; neither Start nor Stop was run, so
+  end-to-end toggle behavior remains untested. No stream was interrupted.
+- RV-05 read-only mount audit: current Flycast, Xenia, RPCS3 and Dolphin
+  containers have no writable save-data mounts, so their emulator profiles
+  live in writable layers and must be preserved before recreation. Big Screen
+  uses the separate host profile under `~/.local/share/ssw-arcade/bigscreen/`.
+  Real in-game save/quit/relaunch checks remain outstanding.
+
+## Session 2026-12-12: cross-console box art and streamed recents (3.53)
+
+- Rebuilt all regular catalogs with ES-DE covers preferred over miximages and curated `stream-art.json` exact matches. 15,130 of 15,131 image conversions succeeded; staged data published atomically. Xbox360 regular library 57 assorted files -> 32 prepared ISO entries with 32 covers; old IDs retained by targeted refresh. Source build.py now uses prepared-release selectors for Xbox360 and PS3. Regular Xbox99/99, PS319/19; prepared Xbox98/98, Xbox36032/32, PS319/19, GC647/647, WiiU33/33, Switch111/111.
+- Total catalog count changed 56,078 -> 56,030 after Xbox360/PS3 cleanup. `stream-art.json` has 1,929 exact mappings with source and output hashes; tracked assets under docs/assets/stream-covers. Source metadata sidecars are excluded from streamed Naomi lists. Remaining obscure arcade/prototype and support-file rows require audit.
+- Live stream helper synchronized and arcade server restarted after all managed jobs idle. RV05 first slice stores successful streamed launches in local `stream-recent`, Home opens detail page for explicit relaunch. Save verification remains separate. Android APK deferred; no commit/push/mirror deploy.
+
+## Session 2026-12-11: Xbox 360 covers (3.50, uncommitted)
+
+- Prepared Xbox360 shelf: 3/32 → 32/32 cover entries, 28 distinct local WebPs.
+  All images were visually reviewed and all 32 browser images loaded. Cached
+  title-ID CDN images and reused ES-DE art are under docs/assets/stream-covers/;
+  keep tracked, unlike ignored docs/media. Source hashes/mappings: stream-art.json.
+- Read only XDVDFS/default.xex execution-info headers to identify most games.
+  Tomb Raider folder actually holds Rise of the Tomb Raider, title ID53510823.
+  Original ES-DE Army of Two cover was wrong game; Battlefield4 was Final Stand
+  DLC art. Replaced both with Microsoft's correct base-game box art.
+- Xbox CDN pattern: https://download-ssl.xbox.com/content/images/
+  66acd000-77fe-1000-9115-d802<TITLEID lowercase>/1033/boxartlg.jpg.
+  image.xboxlive.com has a certificate mismatch; no TLS bypass used. Libretro
+  Xbox360 repository has only 12 covers, unsuitable for this collection.
+- catalog_art.py shares curated mapping with build.py; run
+  python3 tools/refresh-stream-art.py for a targeted current-data/search update.
+  It updated 30 legacy entries using 51 exact release/descriptor mappings.
+  No full build or underlying game/ES-DE changes. Title-level packaging caveats
+  on FableII, MortalKombat and Titanfall are exposed via detail artNote.
+- Live support module synchronized and service restarted only after every
+  configured stream phase was stopped/failed. Tests and all image URLs pass.
+  Asset coordination claim appended to external ASSET_COORDINATION.md.
+  Android APK stays deferred; no commits/push/public mirror deploy this pass.
+
+## Session 2026-12-11: streamed details and catalog wording (3.48–3.49)
+
+- RV-04 first slice: prepared-release detail/search APIs, cleaned-name matching,
+  compatibility filter and canonical root `stream-checks.json`. Preserve exact
+  sys/file or serial matches; boot observations never imply verified gameplay.
+- Detail UI includes metadata, full description, controls, report labels and
+  related discs. Browser Halo3 search→detail and 390px layout passed. Earlier
+  search-heading wait used the wrong exact accessible name (decorative prefix);
+  results were present. Warm local search: 0.06s library, <0.01s streams.
+- Both live server modules match repo sources. Cold discovery yields between
+  consoles; cached index lasts five minutes. No games were launched this pass.
+- Homepage count bug: 46 was system count, not game count. Sum playable-system
+  catalog counts: 22,796 of 56,078 entries, across 46 systems. UI now states
+  browser support without claiming individual game compatibility.
+- Cover roadmap: Xbox360 exact/unique metadata matching recovered one cover,
+  2/32→3/32. Remaining 29 need sourced artwork; no asset downloads performed.
+- SW/index now 3.49. APK, commit/push and public mirror remain deferred. All
+  prior uncommitted work is preserved. Do not submit QA reports (Discord).
+
+## Session 2026-12-11: console stream controls rollout (3.47, uncommitted)
+
+- User asked to extend controls to other consoles and keep the APK deferred.
+  Moved overlay/module to `server/stream-client/`. `install.py` patches all ten
+  existing containers' source + working web roots, keeping an index backup and
+  hashing both files. Big Screen setup delegates to the shared installer.
+  Recreating/rebuilding a container requires rerunning the installer.
+- `/stream/open?job` now supplies rvjob+rvsys for every console. Legacy tickets
+  attach the current starting/running job when available. No managed job means
+  no owner toolbar on a plain emulator desktop URL. Back/Exit routes use rvsys.
+- Watch/#player2–4 retain their fragment through reconnect. They cannot apply
+  presets or send Exit; Leave only navigates away. `openStreamTicket` no longer
+  arms watchStreamWindow for joined views, preventing a closed browser viewer
+  from quitting the host. Tests cover that guard. Existing Android lifecycle
+  stops remain unchanged and need validation with the later native APK.
+- Role/preset/range tests passed. Authenticated HTTP checked matching module,
+  versioned index/overlay on all ten private stream ports. Ports: Flycast8091,
+  Citron8098 (do not swap those when auditing), PS28090, Dolphin8092, Xemu8093,
+  Cemu8094, Panda3DS8097, Xenia8099, RPCS38101, ES-DE8102.
+- Browser checks: Dreamcast/Crazy Taxi, PS3/LittleBigPlanet, Xbox360/Halo3 each
+  reached measured30fps, reconnected with the same job ID, and confirmed Exit
+  returned to their console page. Encoder logs confirmed NVENC H264 CBR4000/30
+  on all three. Balanced targets restored. These are stream-control checks,
+  not a new full gameplay/controller/save compatibility claim for every game.
+- Dreamcast Watch: same job/#shared, disabled preset, no Exit; reconnect kept
+  #shared and leaving did not stop owner. All test jobs ended stopped.
+- Side note from owner: wants best visual experience/maximum graphics, including
+  compatible game mods. Added RV-09 per-game enhanced/maximum-stable profiles,
+  upscaling/filtering/shaders/patch/mod assessment, A/B visuals and performance,
+  reversible configs and original saves/game preservation. Roadmap only;
+  no mod downloads or installations performed.
+- Shell/cache3.47. Focused stream tests and syntax checks passed. No Android
+  edits/build/release in this pass, no new commit/push/public mirror deployment.
+
+## Session 2026-12-11: RV-03 stream controls first slice (3.46, uncommitted)
+
+- Owner explicitly deferred a new Android APK and asked to continue the roadmap.
+  Only the site/dedicated Big Screen client changed in this pass.
+- `server/selkies-esde/stream-controls.mjs` adds Stream dialog, 30fps/4000kbps,
+  60/8000 and 60/16000 presets via Selkies' existing same-origin settings
+  messages. CBR is necessary for bitrate targets to affect the encoder.
+  Server ranges/locks are checked; no resolution or encoder replacement.
+- The public client messages used are `serverSettings`, `settings`, `getStats`,
+  `stats` and `pipelineStatusUpdate`. WebSocket stats expose clientFps and
+  network.latency_ms; unavailable/stale metrics are hidden. Do not invent
+  latency or confuse stream fps with emulator speed. A bitrate target is not
+  a total-traffic cap. Stored preset labels say Last selected, not Applied.
+- Setup copies/hash-versions both overlay and module. It patches the installed
+  Selkies web source and working /tmp/selkies_web* directories without restarting
+  the container or a game. Run setup after module/overlay changes to activate.
+- Reconnect reads the exact job then navigates `/stream/open?job=…`. No launch
+  or takeover request. Ended/mismatched jobs are rejected; offline/server errors
+  get readable retry guidance. Existing stop/idle behavior is retained.
+- Verified through UI: preset switched measured stream fps60→30→60; phone-size
+  390×844 Stream dialog fit; reconnect kept the identical job ID and resumed60fps.
+  Encoder logs: H264 NVENC CBR4000 at30fps and CBR16000 at60fps, both1280×720.
+  Balanced8000 target was restored; Exit confirmed the whole session stopped.
+- `tools/stream-controls.test.mjs` covers supported presets, host locks/ranges,
+  ended/replaced/mismatched jobs and readable network/invalid-response failures.
+- RV-03 remains partial: Big Screen only. Other consoles, physical phone Wi-Fi
+  and real network-drop checks, plus gamepad navigation of the panel remain.
+  Shell/cache3.46. No new APK, commit, push or public mirror deploy.
+
+## Session 2026-12-11: PS3 redirect fix and Big Screen preview (3.44–3.45, uncommitted)
+
+- PS3 preparation no longer opens an empty popup. Open game stream is a
+  user-gesture `/stream/open?job=…` redirect; invalid/replaced jobs get HTTP409
+  with a return page. Detached popup handles cannot send a premature quit.
+  Kingdom Hearts HD 1.5 ReMIX displayed its system-data prompt; the exact
+  test job's Quit stopped RPCS3. Previous LittleBigPlanet boot remains valid.
+- RPCS3 runtime audio uses FAudio after Cubeb/Pulse asserted in
+  pulse_stream_get_latency. The config backup is beside its config.yml.
+  This is a live container repair, not a ROM or firmware download.
+- Big Screen sources: `server/selkies-esde/`. Installed ES-DE/RetroArch run
+  through bwrap on the dedicated `selkies-esde` X display. :8736 tailnet-only
+  proxies localhost:8102 (HTTPS). The owner desktop/profile are not streamed.
+  Runtime/profile/saves/socket directory: ~/.local/share/ssw-arcade/bigscreen.
+  Setup copies session.py/return.py and injects a hash-versioned overlay into
+  both source and working Selkies web directories. Copy the server module to
+  ~/arcade-server.mjs for activation, alongside ~/stream-support.mjs.
+- Fixed 1280×720 is required: dynamic remote resizes corrupted ES-DE after
+  phone rotation. session.py creates/selects the X mode before launch; the
+  container disables dynamic resize and forces manual width/height.
+- Virtual pad measured via SDL: SIX axes, ELEVEN buttons, ONE D-pad hat.
+  Do not use browser indices (17 buttons/four axes) in SDL's mapping. Native
+  Back/Start=6/7, sticks=9/10, D-pad=h0.*, triggers=axes2/5. ES-DE's per-profile
+  controllers/es_controller_mappings.cfg and session env agree.
+- Selkies' pad clusters normally listen for touch events only; a mouse click
+  was not a valid initial test. The dedicated overlay adds mouse/pen support
+  through that same pad event path. Actual-finger testing still needs a phone.
+  There is no controller-to-keyboard bridge or navigate endpoint in the final
+  source or live data directory.
+- D-pad changed console/game, A selected, B returned, Start opened ES-DE menu.
+  3 Ninjas Kick Back (SNES) booted and on-screen Start reached its game menu.
+  Library SIGINTs only RetroArch in the session's cgroup; treat zombie children
+  as exited while ES-DE reaps them. Exit waits for the entire transient unit's
+  stop before returning. Both flows passed. No active test session remains.
+- Viewport checks: 844×390 and 390×844; these are not physical phone evidence.
+  Still needs physical touch/controller, audio listening, save/reload and one
+  game per other enabled system. Current preview library: 11,326 entries.
+- Companion app source adds :8736→bigscreen for rotation/lifecycle quit.
+  flutter analyze lib/main.dart passed. No new APK/version/release was made.
+- Focused stream catalog/controller/launch UI checks passed; expired open,
+  stale return and stale stop were HTTP409. Docs shell/cache is 3.45.
+  These changes remain uncommitted; no public mirror deployment in this pass.
+
 ## Session 2026-12-11: prepared catalog, launch feedback and controller setup (3.43)
 
 - User authorized these three features plus committing/pushing the previous
