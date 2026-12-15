@@ -10,6 +10,18 @@
   token is still refused.
 - `tools/stream-handoff-e2e.mjs`: two-browser live check of owner launch,
   viewer watch, outsider refusal, turn request/accept and owner-only stop.
+- All 10 stream containers migrated to secure mode (old ones kept as
+  `<name>-legacy`). Secure containers: basic auth off (token-gated), Selkies
+  shell commands off, ports bound to 127.0.0.1 (PS2, Dolphin, Xemu, Cemu and
+  Panda3DS used to listen on all interfaces).
+- `/stream/open` also passes the session token as `?token=` (Selkies' client
+  reads it there; it ignored the fragment and every secure stream got 401).
+- The token file is reloaded when it changes, and a console listed as secure
+  without a token is refused instead of starting unsecured.
+- Live handoff test passes 15/15 on PS2 and on Big Screen: owner controls,
+  party friend watches as viewer, no token = no picture, outsider refused,
+  turn request -> owner accept -> friend controls Player 1 while the owner
+  keeps the session, only the owner can stop.
 - Live deploy: `~/arcade-server.mjs` synced.
 
 ## 3.121

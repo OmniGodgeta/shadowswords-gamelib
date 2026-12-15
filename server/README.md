@@ -71,6 +71,31 @@ with a secure marker blocks all streams instead of silently falling back to
 legacy access. Do not mark a container until its master token has been set and
 its existing writable profile has been backed up.
 
+**All 10 containers are secure as of 2026-12-15.** Use the tool, never hand
+edits: `python3 tools/selkies-secure-migrate.py status|migrate <name>|rollback <name>`.
+`migrate` snapshots the container (`<name>:pre-secure` image), keeps the old
+one as `<name>-legacy`, and recreates it with identical binds/GPU/env plus:
+- `SELKIES_MASTER_TOKEN` (stored only in the 0600 token file),
+- `SELKIES_ENABLE_BASIC_AUTH=false`: the stream is gated by server-issued
+  session tokens; a password prompt would block secure links,
+- `SELKIES_COMMAND_ENABLED=false`: RetroVerse never uses Selkies' shell
+  channel, and a friend holding a turn must not get one,
+- ports bound to `127.0.0.1` (Tailscale serve proxies there).
+
+Selkies' client reads its session token from `?token=`; the RetroVerse
+overlay reads `#token=…&rvrole=…`. `/stream/open` sets both. The server
+reloads the token file when it changes, and refuses a console listed as
+secure that has no usable token. Without a token the stream page loads but
+shows nothing (no direct desktop access; roll back a container to get one).
+After rebuilding a container from its image, rerun the migration (and the
+stream-client installer if the overlay is missing).
+
+Live check (launches and stops a real game):
+`node tools/stream-handoff-e2e.mjs` (PS2) or
+`SYS=bigscreen FILE=es-de STREAM_URL=https://retroverse.tail51f9d6.ts.net:8736/ node tools/stream-handoff-e2e.mjs`.
+Watch VRAM first: a loaded Ollama model (~8 GB) plus a stream can exhaust
+the 12 GB card and deadlock the NVIDIA driver (happened 2026-12-15).
+
 ```bash
 # 1. server + save-states
 cp arcade-server.mjs ~/arcade-server.mjs

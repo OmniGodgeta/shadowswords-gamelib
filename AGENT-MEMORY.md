@@ -1,3 +1,16 @@
+## Session 2026-12-15: Phase 1 multiplayer + Phase 3 secure streams
+
+- Site 3.121: netplay + voice party verified with a real phone on mobile
+  data. Party audio bugs only a real phone showed: noise gate locked shut,
+  mic missing on connections answered before the prompt, Facebook/Messenger
+  in-app browser needs a tap for sound. Debug a remote page with
+  `?diag=<np room id>` (posts state to `/np/sig`).
+- All 10 Selkies containers are now secure (see server/README.md "Secure
+  stream sessions"). `-legacy` containers and `:pre-secure` images are the
+  rollback path; delete them only after the owner has played on the new ones.
+- 14:26 the NVIDIA driver deadlocked on VRAM exhaustion (Ollama model ~8 GB
+  plus desktop); reboot needed. Check VRAM before stream tests.
+
 ## Session 2026-12-13: LittleBigPlanet credits hill
 
 - Past the empty path. Credits hill (“Who are…”, clouds, photographs): 27.13

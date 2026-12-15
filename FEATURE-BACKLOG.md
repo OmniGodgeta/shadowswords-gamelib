@@ -452,6 +452,14 @@ Exact host ports, GPU/runtime, restart policy, bind mounts and read/write modes
 were inventoried; ROM, firmware, keys and game files are mounted read-only,
 while intended emulator settings/state paths remain writable. The mount list
 must be recreated exactly in any token migration.
+**Secure mode live (2026-12-15):** all 10 containers migrated
+(`tools/selkies-secure-migrate.py`). `tools/stream-handoff-e2e.mjs` passes
+15/15 live on PS2 and Big Screen (owner, viewer, no-token, outsider, request,
+accept, control moves, owner-only stop). Still open: a real phone as the
+friend taking a turn; whether people talking in the call (not just
+listeners) may request turns (today only listeners can); a "take control
+back" button for the owner; whether a turn should give keyboard/mouse
+(`mk_control`) or the gamepad only.
 **Dependencies:** RV-01 ownership protection; Big Screen uses the same rules.
 **Done when:** two real clients can join, hand off and leave without killing
 another person's session, duplicating voice or silently restarting the game.

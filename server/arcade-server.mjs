@@ -968,9 +968,16 @@ const STREAM_SECURITY_BLOCKED = new Set();
 let STREAM_MASTERS_LOADED = false;
 let STREAM_MASTERS_INVALID = false;
 let STREAM_MASTERS_CACHE = {};
+let STREAM_MASTERS_MTIME = -1;
 function streamMasters() {
-  if (STREAM_MASTERS_LOADED) return STREAM_MASTERS_INVALID ? null : STREAM_MASTERS_CACHE;
-  STREAM_MASTERS_LOADED = true;
+  // Reload when the file changes (tools/selkies-secure-migrate.py writes it
+  // while the server runs); a stale cache once let a newly secured console
+  // start through the old unsecured path.
+  let mtime = 0;
+  try { mtime = fs.statSync(STREAM_MASTERS_FILE).mtimeMs; } catch { mtime = 0; }
+  if (STREAM_MASTERS_LOADED && mtime === STREAM_MASTERS_MTIME) return STREAM_MASTERS_INVALID ? null : STREAM_MASTERS_CACHE;
+  STREAM_MASTERS_LOADED = true; STREAM_MASTERS_MTIME = mtime;
+  STREAM_MASTERS_INVALID = false; STREAM_MASTERS_CACHE = {};
   try {
     const st = fs.statSync(STREAM_MASTERS_FILE);
     if (!st.isFile() || (st.mode & 0o077)) { STREAM_MASTERS_INVALID = true; return null; }
@@ -987,6 +994,13 @@ function streamSecureContainers() {
     const parsed = JSON.parse(fs.readFileSync(STREAM_SECURE_SYSTEMS_FILE, "utf8"));
     return Array.isArray(parsed) && parsed.every(x => typeof x === "string") ? parsed : null;
   } catch (error) { return error.code === "ENOENT" ? [] : null; }
+}
+// A console listed as secure but without a usable master token must never
+// fall back to the unsecured launch path.
+function streamSecureButMissing(sys) {
+  const container = STREAM_SYSTEMS[sys]?.container;
+  const listed = streamSecureContainers();
+  return !!container && (listed === null || listed.includes(container)) && !streamMaster(sys);
 }
 function streamMaster(sys) {
   const container = STREAM_SYSTEMS[sys]?.container;
@@ -1466,7 +1480,7 @@ async function launchStreamGame(req, res, sys, body) {
   // A secured console that was blocked at startup (its container was still
   // booting) is retried by ensureStreamSecurityReady below. Only a console
   // with no usable master token stays refused, so it never runs unsecured.
-  if (STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) {
+  if ((STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) || streamSecureButMissing(sys)) {
     jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return;
   }
   if (streamMaster(sys)) {
@@ -2654,7 +2668,7 @@ const server = http.createServer(async (req, res) => {
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
         const sys = String(body.sys || "");
         let jobId = null, sessionToken = "";
-        if (STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) { jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return; }
+        if ((STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) || streamSecureButMissing(sys)) { jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return; }
         if (streamMaster(sys)) {
           if (!await ensureStreamSecurityReady(sys)) { jsonRes(res, 503, { error: "This stream is locked until the previous secure session can be cleared. Try again shortly." }); return; }
           const cfg = STREAM_SYSTEMS[sys], job = cfg && latestStreamJob.get(cfg.container);
