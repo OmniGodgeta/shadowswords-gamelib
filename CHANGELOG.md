@@ -1,5 +1,12 @@
 # Changelog
 
+## Server (2026-12-15, GPU guard)
+- `/stream/launch` refuses to start a console when the card has less than
+  2 GB of free video memory ("The graphics card is busy…") or when
+  `nvidia-smi` does not answer within 4 s (a wedged driver). Replacing a game
+  on an already-running console is not checked. Override with
+  `SSW_MIN_FREE_VRAM_MB`. Live: refusal verified, PS2 e2e still 27/27.
+
 ## 3.126
 - Search: the search box covers the whole top bar and phones have no Escape
   key, so a phone was stuck behind it (results page included). It now has a

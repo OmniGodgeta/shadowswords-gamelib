@@ -94,7 +94,8 @@ Live check (launches and stops a real game):
 `node tools/stream-handoff-e2e.mjs` (PS2) or
 `SYS=bigscreen FILE=es-de STREAM_URL=https://retroverse.tail51f9d6.ts.net:8736/ node tools/stream-handoff-e2e.mjs`.
 Watch VRAM first: a loaded Ollama model (~8 GB) plus a stream can exhaust
-the 12 GB card and deadlock the NVIDIA driver (happened 2026-12-15).
+the 12 GB card and deadlock the NVIDIA driver (happened 2026-12-15). The
+server now refuses launches below 2 GB free (`SSW_MIN_FREE_VRAM_MB`).
 
 ```bash
 # 1. server + save-states

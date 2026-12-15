@@ -1491,6 +1491,20 @@ function monitorStreamJob(job, cfg) {
   };
   setTimeout(check, 1000).unref?.();
 }
+// GPU guard. 2026-12-15 the 12 GB card ran out of video memory (a local
+// Ollama model held ~8 GB) and the NVIDIA driver deadlocked the whole desktop
+// until a reboot. Refuse a launch when free VRAM is below the floor, and when
+// nvidia-smi does not answer (a wedged driver would hang the container start).
+const STREAM_MIN_FREE_VRAM_MB = Number(process.env.SSW_MIN_FREE_VRAM_MB || 2048);
+function gpuFreeMb() {
+  return new Promise((resolve) => {
+    execFile("nvidia-smi", ["--query-gpu=memory.free", "--format=csv,noheader,nounits"], { timeout: 4000 }, (err, out) => {
+      if (err) { resolve(err.code === "ENOENT" ? Infinity : -1); return; }
+      const mb = Math.max(...String(out).trim().split(/\s+/).map(Number).filter(Number.isFinite));
+      resolve(Number.isFinite(mb) ? mb : -1);
+    });
+  });
+}
 // The party's live secure stream (if any) and who holds which seat, sent
 // with every party update so the panel can show Ask to play / Take back.
 function partyStreamJob(p) {
@@ -1536,6 +1550,16 @@ async function launchStreamGame(req, res, sys, body) {
   // with no usable master token stays refused, so it never runs unsecured.
   if ((STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) || streamSecureButMissing(sys)) {
     jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return;
+  }
+  // Replacing a game on a console that is already running reuses its VRAM.
+  if (!streamNowPlaying[cfg.container]) {
+    const free = await gpuFreeMb();
+    if (free < STREAM_MIN_FREE_VRAM_MB) {
+      jsonRes(res, 503, { error: free < 0
+        ? "The graphics card is not responding, so the game was not started. Restart the PC if this keeps happening."
+        : `The graphics card is busy (${Math.round(free / 1024 * 10) / 10} GB free, needs ${STREAM_MIN_FREE_VRAM_MB / 1024} GB). Close a game or AI model on the PC and try again.` });
+      return;
+    }
   }
   if (streamMaster(sys)) {
     if (!await ensureStreamSecurityReady(sys)) {
