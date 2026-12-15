@@ -1463,7 +1463,10 @@ async function launchStreamGame(req, res, sys, body) {
   const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false, ownerCid, partyId: partyId || null };
   const asyncResponse = body?.async === true;
   let ownerToken = "";
-  if (STREAM_SECURITY_BLOCKED.has(sys)) {
+  // A secured console that was blocked at startup (its container was still
+  // booting) is retried by ensureStreamSecurityReady below. Only a console
+  // with no usable master token stays refused, so it never runs unsecured.
+  if (STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) {
     jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return;
   }
   if (streamMaster(sys)) {
@@ -2647,7 +2650,7 @@ const server = http.createServer(async (req, res) => {
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
         const sys = String(body.sys || "");
         let jobId = null, sessionToken = "";
-        if (STREAM_SECURITY_BLOCKED.has(sys)) { jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return; }
+        if (STREAM_SECURITY_BLOCKED.has(sys) && !streamMaster(sys)) { jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return; }
         if (streamMaster(sys)) {
           if (!await ensureStreamSecurityReady(sys)) { jsonRes(res, 503, { error: "This stream is locked until the previous secure session can be cleared. Try again shortly." }); return; }
           const cfg = STREAM_SYSTEMS[sys], job = cfg && latestStreamJob.get(cfg.container);

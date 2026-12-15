@@ -1,5 +1,17 @@
 # Changelog
 
+## Server (2026-12-15, Phase 3 start)
+- Secure (master-token) streams: `tools/selkies-secure-migrate.py`
+  migrate/rollback/status. PS2 is the first migrated container (old one kept
+  as `selkies-ps2-legacy`, snapshot image `selkies-ps2:pre-secure`).
+- A secured console that was still booting when arcade-server started was
+  blocked and never retried (launch refused it before the retry). It now
+  retries on launch and on watch tickets; a console with no usable master
+  token is still refused.
+- `tools/stream-handoff-e2e.mjs`: two-browser live check of owner launch,
+  viewer watch, outsider refusal, turn request/accept and owner-only stop.
+- Live deploy: `~/arcade-server.mjs` synced.
+
 ## 3.121
 Voice party, checked live with a real phone on mobile data (party audio
 energy is now measured on both ends, not just bytes).
