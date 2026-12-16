@@ -1749,3 +1749,12 @@ html.stream-frame-open, html.stream-frame-open body { overflow: hidden; }
   .movie-player .tv-player-card { max-width: 100vw; border-radius: 0; border: 0; padding: 6px 10px; }
   .movie-player .tv-video { max-height: calc(100vh - 56px); border-radius: 0; }
 }
+
+/* Stream launch progress (approximate; full only once the emulator runs) */
+.stream-progress { height: 8px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); overflow: hidden; margin: 4px 0 12px; }
+.stream-progress-fill { height: 100%; width: 2%; border-radius: inherit; transition: width .25s linear;
+  background: linear-gradient(90deg, #b8742c, #e4b15a, #ffd88a, #e4b15a); background-size: 200% 100%; animation: stream-progress-shine 1.4s linear infinite; }
+.stream-progress.done .stream-progress-fill { animation: none; background: #e4b15a; }
+.stream-progress.bad .stream-progress-fill { background: var(--pink, #e07a3d); }
+@keyframes stream-progress-shine { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .stream-progress-fill { animation: none; } }

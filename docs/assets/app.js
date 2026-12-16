@@ -3200,6 +3200,22 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   const dialog = streamDialog(`${gameName} — ${sysName}`);
   const phase = el("h3", { className: "stream-phase", textContent: "Checking game files" });
   const message = el("p", { role: "status", ariaLive: "polite", textContent: "Contacting the home server…" });
+  // Approximate progress: each phase has a band, and the bar creeps toward
+  // the band's top while waiting so a long boot never looks frozen. It only
+  // reaches 100% when the server reports the emulator running.
+  const barFill = el("div", { className: "stream-progress-fill" });
+  const bar = el("div", { className: "stream-progress", role: "progressbar", ariaLabel: "Launch progress", ariaValueMin: "0", ariaValueMax: "100" }, barFill);
+  const bands = { checking: [3, 18], stopping: [18, 32], starting: [32, 94], running: [100, 100] };
+  const progress = { v: 2, cap: 12, done: false };
+  const setBand = (ph) => { const b = bands[ph]; if (!b) return; progress.v = Math.max(progress.v, b[0]); progress.cap = Math.max(progress.cap, b[1]); };
+  const barTick = setInterval(() => {
+    if (!bar.isConnected && progress.started) { clearInterval(barTick); return; }
+    progress.started = true;
+    if (!progress.done) progress.v += Math.max(0.05, (progress.cap - progress.v) * (sys === "ps3" ? 0.008 : 0.025));
+    const v = Math.min(progress.done ? 100 : progress.cap, progress.v);
+    barFill.style.width = v.toFixed(1) + "%"; bar.setAttribute("aria-valuenow", String(Math.round(v)));
+  }, 250);
+  const barEnd = (ok) => { progress.done = true; progress.v = 100; bar.classList.toggle("bad", !ok); bar.classList.add("done"); };
   const actions = el("div", { className: "stream-actions" });
   const quit = el("button", { className: "btn", textContent: "Cancel launch", type: "button" });
   const done = el("button", { className: "btn", textContent: "Close progress", type: "button", hidden: true, onclick: () => dialog.close() });
@@ -3252,11 +3268,12 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   dialog.addEventListener("cancel", e => { if (!session.opened) { e.preventDefault(); stop(); } });
   dialog.addEventListener("close", () => { session.closed = true; }, { once: true });
   actions.append(open, quit, el("button", { className: "btn", type: "button", textContent: "Controller setup", onclick: () => streamControllerSetup(sys) }), retry, done);
-  dialog.append(phase, message, el("p", { className: "hint", textContent: sys === "bigscreen" ? "Choose Open game stream when ready. Use Touch controls on a phone, Library to return from a game, and Exit to end the session." : "When preparation finishes, choose Open game stream. First-time PS3 launches may take several minutes to prepare graphics. Keep this page open until you enter the stream." }), actions);
+  dialog.append(phase, bar, message, el("p", { className: "hint", textContent: sys === "bigscreen" ? "Choose Open game stream when ready. Use Touch controls on a phone, Library to return from a game, and Exit to end the session." : "When preparation finishes, choose Open game stream. First-time PS3 launches may take several minutes to prepare graphics. Keep this page open until you enter the stream." }), actions);
   const fail = e => {
     if (session.cancelled) return;
     try { win?.close(); } catch { /* already closed */ }
     phase.textContent = "Game did not start"; message.textContent = e.message || "The home server could not start the game.";
+    barEnd(false);
     open.hidden = true;
     message.setAttribute("role", "alert"); quit.hidden = true; retry.hidden = false; done.hidden = false;
   };
@@ -3282,10 +3299,11 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
       const labels = { checking: "Checking game files", stopping: "Closing previous game", starting: "Starting emulator", running: "Emulator running", failed: "Game did not start", stopped: "Emulator stopped" };
       phase.textContent = labels[state.phase] || "Starting game";
       message.textContent = state.message;
+      setBand(state.phase);
       if (state.phase === "failed" || state.phase === "replaced") throw new Error(state.message);
       if (state.phase === "stopped") { open.hidden = true; quit.hidden = true; done.hidden = false; return; }
       if (state.phase === "running") {
-        running = true;
+        running = true; barEnd(true);
         open.hidden = false; open.disabled = false;
         if (!session.recorded && sys !== "bigscreen") { pushStreamRecent(sys, file, gameName); session.recorded = true; }
         quit.textContent = "Quit game"; done.hidden = false;

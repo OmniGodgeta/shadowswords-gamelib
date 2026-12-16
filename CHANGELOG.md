@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.133 — launch progress bar (2026-12-16)
+- Streamed-console launches (Big Screen and every console) show a progress
+  bar under the phase. It is approximate: each server phase (checking,
+  closing previous game, starting) has a band and the bar creeps toward the
+  band's top while waiting; it fills only when the emulator is running, and
+  turns orange if the launch fails. Verified on a live Big Screen launch.
+
 ## 3.132 — Big Screen stays in the app (2026-12-16)
 - In the Android app, **Open game stream** opened the phone's browser: the
   app's `window.open` hands URLs to the browser, and the page's fallback then
