@@ -231,6 +231,19 @@ hold clone romsets whose parent sets are missing (MAME and FBNeo both refuse
 the same arcade game, each controls their own player, coins/Start work per
 player, and leaving or rejoining doesn't break the session.
 
+**Status 2026-12-16 (3.134): both paths work.** Owner chose both.
+- Browser (EmulatorJS netplay): Neo Geo, CPS1 (FBNeo) and CPS2
+  (fbalpha2012_cps2) pass `tools/netplay-e2e.mjs four`; Metal Slug and D&D
+  Tower of Doom showed per-player coins/Start in game. See CHANGELOG 3.134.
+- Streamed (selkies-flycast): Power Stone 2 seats 2/3 each join as their own
+  player via Start; Back is Coin and no longer opens Flycast's menu (Exit was
+  reachable by guests). Crazy Taxi (Dreamcast) Start reaches Mode Selection.
+  Not yet seen: coin on a non-free-play Naomi/Atomiswave game, a 4-player
+  Atomiswave title, the d-pad mapping in game.
+- **Blocked on romsets (owner's call):** the MAME folder is a MAME 0.37-era
+  set no browser core runs (needs a MAME 2003-Plus / 0.78 set); some CPS1
+  clones are incomplete (sf2hf, captcomm).
+
 ## Soon — RV-03: stream controls that suit the connection
 
 **Outcome:** users can choose a usable stream and recover from interruptions.

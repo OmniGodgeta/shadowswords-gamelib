@@ -1269,18 +1269,19 @@ const flycastRealPath = (containerPath, hostPath) => {
 // own menu, where any seat could pick Exit and end the host's game, and
 // arcade games had no coin button. Back is Coin (btn_d) on Naomi/Atomiswave
 // and unbound on Dreamcast; Guide (service) and the menu are unbound.
-// Codes are SDL GameController buttons/axes. Written at every launch so a
-// rebuilt container keeps them.
+// Codes are the pad's RAW joystick numbers (Flycast stores those, not SDL's
+// GameController enums): buttons A0 B1 X2 Y3 LB4 RB5 Back6 Start7 Guide8,
+// axes LX0 LY1 LT2 RX3 RY4 RT5, d-pad = hat 0 coded (0+1)<<8 | up0 down1
+// left2 right3. Written at every launch so a rebuilt container keeps them.
 const FLYCAST_PAD = "Xbox 360 Controller";
 function flycastMapping(arcade) {
   const digital = [[0, "btn_a"], [1, "btn_b"], [2, arcade ? "btn_c" : "btn_x"], [3, arcade ? "btn_x" : "btn_y"],
-    [6, "btn_start"], [9, arcade ? "btn_z" : "btn_trigger_left"], [10, arcade ? "btn_y" : "btn_trigger_right"],
-    [11, "btn_dpad1_up"], [12, "btn_dpad1_down"], [13, "btn_dpad1_left"], [14, "btn_dpad1_right"]];
-  if (arcade) digital.push([4, "btn_d"]);
+    [7, "btn_start"], [256, "btn_dpad1_up"], [257, "btn_dpad1_down"], [258, "btn_dpad1_left"], [259, "btn_dpad1_right"]];
+  if (arcade) digital.push([4, "btn_z"], [5, "btn_y"], [6, "btn_d"]);
   const analog = [["0-", "axis_left"], ["0+", "axis_right"], ["1-", "axis_up"], ["1+", "axis_down"],
-    ["2-", "axis2_left"], ["2+", "axis2_right"], ["3-", "axis2_up"], ["3+", "axis2_down"],
-    ["4+", "axis_trigger_left"], ["5+", "axis_trigger_right"]];
-  return `[emulator]\nmapping_name = RetroVerse stream pad${arcade ? " (arcade)" : ""}\ndead_zone = 10\nsaturation = 100\nrumble_power = 100\nversion = 3\n\n[digital]\n` +
+    ["3-", "axis2_left"], ["3+", "axis2_right"], ["4-", "axis2_up"], ["4+", "axis2_down"],
+    ["2+", "axis_trigger_left"], ["5+", "axis_trigger_right"]];
+  return `[emulator]\nmapping_name = RetroVerse stream pad${arcade ? " (arcade)" : ""}\ndead_zone = 10\nsaturation = 100\nrumble_power = 100\ntriggers = 2,5\nversion = 3\n\n[digital]\n` +
     digital.map(([c, n], i) => `bind${i} = ${c}:${n}`).join("\n") + "\n\n[analog]\n" +
     analog.map(([c, n], i) => `bind${i} = ${c}:${n}`).join("\n") + "\n";
 }

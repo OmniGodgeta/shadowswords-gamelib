@@ -23,13 +23,19 @@
   romset; neither mame2003_plus, mame2003 nor FBNeo accepts it (dkong,
   galaga, 1942, pacman fail even in a bare EmulatorJS page). Some CPS1
   clones are incomplete (sf2hf, captcomm).
-- Server, streamed Naomi/Atomiswave/Dreamcast (live copy deployed, **not yet
-  verified**): Flycast mapping files for the stream's virtual pads are
+- Server, streamed Naomi/Atomiswave/Dreamcast (live copy deployed): Flycast mapping files for the stream's virtual pads are
   written at every launch. Flycast's default sent Back to its own menu,
   where any seat could choose Exit; arcade games had no coin button. Back is
   now Coin (`btn_d`) on Naomi/Atomiswave and unbound on Dreamcast. A first
   Power Stone 2 seat test (before this change) showed seat 3 joining as
   Player 3, so seats map to players.
+- **Follow-up, same day (server only):** the first mapping used SDL
+  GameController numbers, but Flycast stores the pad's raw joystick numbers,
+  so Back had been bound to Start and Dreamcast Start to nothing. Fixed to raw
+  codes (buttons A0..Start7, axes with triggers 2,5, d-pad = hat 0 as
+  256–259). Verified live: Power Stone 2 players 2 and 3, Back does nothing
+  visible (free play, coin) and opens no menu, Start joins each player;
+  Crazy Taxi Back does nothing and Start reaches Mode Selection.
 - `tools/stream-handoff-e2e.mjs`: `INPUT_CHECK=1` reopens seats 2 and 3 with
   a virtual gamepad, presses coin and Start, and saves the owner's picture.
 
