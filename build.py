@@ -244,7 +244,7 @@ SYSTEM_NAMES = {
     "samcoupe": "SAM Coupé", "satellaview": "Satellaview", "scv": "Epoch Super Cassette Vision",
     "sega32x": "Sega 32X", "segacd": "Sega CD", "sg-1000": "Sega SG-1000", "snes": "Super Nintendo",
     "sufami": "SuFami Turbo", "supergrafx": "NEC SuperGrafx", "supervision": "Watara Supervision",
-    "supracan": "Super A'Can", "switch": "Nintendo Switch", "tg-cd": "TurboGrafx-CD",
+    "supracan": "Super A'Can", "switch": "Nintendo Switch", "switch2": "Nintendo Switch 2", "tg-cd": "TurboGrafx-CD",
     "tic80": "TIC-80", "vectrex": "GCE Vectrex", "vic20": "Commodore VIC-20",
     "videopac": "Philips Videopac", "virtualboy": "Nintendo Virtual Boy", "vsmile": "VTech V.Smile",
     "wii": "Nintendo Wii", "wiiu": "Nintendo Wii U", "wonderswan": "Bandai WonderSwan",
@@ -266,7 +266,7 @@ SYS_ERA = {
     "n64": 1996, "model3": 1996, "ngp": 1998, "gbc": 1998, "dreamcast": 1998, "naomi": 1998,
     "wonderswan": 1999, "wonderswancolor": 2000, "ps2": 2000, "gba": 2001, "gc": 2001,
     "xbox": 2001, "nds": 2004, "psp": 2004, "xbox360": 2005, "ps3": 2006, "wii": 2006,
-    "n3ds": 2011, "wiiu": 2012, "ps4": 2013, "switch": 2017, "tic80": 2017,
+    "n3ds": 2011, "wiiu": 2012, "ps4": 2013, "switch": 2017, "switch2": 2025, "tic80": 2017,
 }
 LOGO_ALIAS = {
     "aleck64": "n64", "amiga500": "amiga", "naomi_extra": "naomi", "naomi-files": "naomi",
@@ -721,6 +721,13 @@ def best_hardware_photo(names, hint=""):
 # The automatic pick grabbed a screenshot, a cartridge, or the wrong machine
 # for these. The file name is the Wikipedia file title.
 PHOTO_FORCE = {
+    # 3.138 (RV-15): new picks; their tiles are cut out by tools/console-cutout.py
+    "megadrive": "File:Sega-Mega-Drive-EU-Mk1-wController-FL.jpg",
+    "megadrivejp": "File:Sega-Mega-Drive-JP-Mk1-Console-Set.jpg",
+    "gx4000": "File:Amstrad-GX4000-Console-Set.jpg",
+    "switch2": "File:Nintendo Switch 2 in Docking Console.jpg",
+    "model3": "File:Daytonausa2.jpg",
+    "cdtv": "File:Commodore CDTV.jpg",
     "atomiswave": "File:Atomiswave.jpg",
     "amiga": "File:Amiga500 system.jpg",
     "amstradcpc": "File:Amstrad CPC464.jpg",
@@ -743,7 +750,6 @@ PHOTO_FORCE = {
     "genesis": "File:Sega-Genesis-Mod1-Set.jpg",
     "mame": "File:Borne arcade Pacman.png",
     "model2": "File:Sega Rally Twin - Japanese Cabinet.jpg",
-    "model3": "File:Daytona USA 2.jpg",
     "casloopy": "File:Casio-Loopy-Console-Set.jpg",
     "channelf": "File:Fairchild-Channel-F.jpg",
     "coco": "File:TRS-80 Color Computer 1 front right.jpg",

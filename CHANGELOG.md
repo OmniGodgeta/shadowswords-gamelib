@@ -1,5 +1,33 @@
 # Changelog
 
+## 3.138 — RV-15: console pictures (2026-12-16)
+- New `tools/console-cutout.py` re-cuts console photos with an AI background
+  remover (rembg, isnet-general-use; installed in `~/.cache/ssw-rembg`, not
+  system Python). Every console was compared old vs new on the tile; the AI
+  cut is used for 28 where it wins (list `AI_CUT` in the tool):
+  - cabinets and machines that were still in their room: Capcom Play
+    System, Sega Model 2, NAOMI, Sharp X68000, V.Smile, Adventure Vision;
+  - broken cut-outs: PlayStation 4 (white blotches), Nintendo 64 (clear
+    orange console eaten away);
+  - leftover white blobs: Genesis, Sega CD, PS3, Mega Duck, Atari 5200,
+    Atari 7800, C64, Channel F, Odyssey 2, PC Engine, SG-1000, SuperGrafx,
+    Super A'Can, Videopac.
+  The rest keep build.py's cut, which was as good or better there.
+- New photos (Wikimedia Commons, public domain / CC BY-SA, recorded in
+  `PHOTO_FORCE`): Mega Drive (European model) and Mega Drive JP, which
+  were the same picture; Sega Model 3 (a clean Daytona USA 2 twin, was a
+  crowded arcade); and first pictures for Amstrad GX4000, Nintendo
+  Switch 2 (docked) and Commodore CDTV. "Switch2" is now "Nintendo Switch 2".
+- Tiles: a warm spotlight and floor shadow behind each machine (black
+  consoles no longer vanish into the tile), lift-and-glow on hover, press
+  feedback; the old soft-edge mask that faded cabinet edges is gone. Grid
+  tiles now fill their column (phones showed a wide empty strip).
+- Still no picture (logo instead): CPS2, NAOMI 2 (its only photo is a
+  board on a workbench), SuFami Turbo, Aleck64, Leapster, My Vision,
+  TIC-80, Windows and the NAOMI support folders.
+- Tile images (`docs/media/`) and originals (`.console-cache/`) are not in
+  git; rerun the tool after `build.py --refresh-photos`.
+
 ## 3.137 — RV-14: Music organised by artist and album (2026-12-16)
 - Server (`arcade-server.mjs`, live copy synced): the Music index is built
   from each file's own tags (artist, album, year, disc, track), read once in

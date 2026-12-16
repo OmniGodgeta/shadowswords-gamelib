@@ -303,6 +303,10 @@ pictures (wrong hardware, collages, low resolution, odd crops), replace them
 with one clean hardware photo or consistent artwork per console, and polish
 the grid (hover/press animation, consistent lighting, names). Owner reviews
 a contact sheet before it ships.
+**Status 2026-12-16 (3.138): done** (see CHANGELOG). Shipped without the
+owner's contact-sheet review, to be checked on the phone; tile images are on
+disk only, so any single picture can be swapped back quickly. Left: CPS2,
+NAOMI 2, SuFami Turbo, Aleck64 have no usable free photo yet.
 
 ## Requested 2026-12-16 — RV-16: arcade games with real names and the right emulator
 

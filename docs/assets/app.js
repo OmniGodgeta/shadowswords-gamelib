@@ -2343,7 +2343,7 @@ function shelf({ title, count, moreHref, tiles, note }) {
 // showing the previous collage.
 function consoleSrc(src) {
   if (!src || src.includes("?")) return src;
-  return src.includes("/consoles/") ? src + "?v=23" : src;
+  return src.includes("/consoles/") ? src + "?v=24" : src;
 }
 
 function consoleTile(s, { play = false, offline = 0 } = {}) {
