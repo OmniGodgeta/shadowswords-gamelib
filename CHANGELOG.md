@@ -1,5 +1,26 @@
 # Changelog
 
+## Server (2026-12-15, RV-01 session checks)
+- New `tools/stream-cycle-e2e.mjs`: per-console launch → picture → streamed
+  gamepad input → Exit → relaunch → old session's Exit refused → Exit, with
+  screenshots. Run on 12 systems; results are dated records in
+  `stream-checks.json` (PS2, GC, Wii, Xbox, Switch, Dreamcast, Naomi,
+  Atomiswave and Xbox 360 boot and quit; GC save survived relaunch).
+- Naomi could not launch anything: the container lacked the drive's
+  `Arcade Flycast` folder (now mounted, via a new `bind` command in
+  `tools/selkies-secure-migrate.py`), Flycast read BIOS files from its data
+  home rather than `data/` (so Dreamcast and Atomiswave also ran without
+  their real BIOS), and GD-ROM sets need their real folder. All three fixed.
+- GameCube, Wii and Wii U had no gamepad mapping (GameCube/Wii were on the
+  keyboard; Wii U had no profile). Mappings for players 1–4 are in
+  `server/emulator-config/` and installed.
+- A launch is only marked failed after two missed process checks in a row
+  (one miss stopped a PS3 game that a relaunch then ran) and the reason is
+  logged.
+- Known issues recorded: Wii U hangs after "Run title" (also in the
+  pre-secure container), 3DS ignores the gamepad / has audio off / renders
+  on the CPU, seven Wii files are truncated at 4 GiB.
+
 ## 3.128
 - App stream frame: the app only follows the rotation sensor when the whole
   page is a stream address, so the frame stayed portrait when the phone was

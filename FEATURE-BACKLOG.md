@@ -143,6 +143,18 @@ preparing, stopped, replaced and unavailable jobs instead of presenting one
 generic ended-session message. Focused server tests passed. Synced the tracked
 server/support modules to the live host and restarted arcade-server after
 confirming all ten emulator slots were stopped; `/health` returned OK.
+**Session cycle on every console (2026-12-15):** `tools/stream-cycle-e2e.mjs`
+ran launch → picture → streamed gamepad input → Exit → relaunch → stale Exit
+refused → Exit in a desktop browser. Passed with the screen confirmed: PS2
+(Tekken 5), GameCube (Melee, save kept across relaunch), Wii (Mario Kart),
+Xbox (Halo), Xbox 360 (Halo 3), Switch (Mario Kart 8 Deluxe), Dreamcast
+(Crazy Taxi), Naomi (Capcom vs SNK 2) and Atomiswave (Metal Slug 6). Fixed on
+the way: Naomi mount/BIOS/GD-ROM path, Flycast BIOS folder, GameCube/Wii/Wii U
+gamepad mappings, one-missed-probe launch failure. Open: Wii U hangs after
+"Run title" (pre-existing), 3DS input/audio/GPU, seven truncated Wii files.
+The PS3 desktop flow is covered by the earlier LittleBigPlanet record.
+Still needed for done: the same cycle from the owner's phone with a physical
+controller, and saves on more than GameCube.
 **Done when:** repeated launch → game screen → input → quit → relaunch works on
 phone and desktop; stale quits leave newer games alone; a save survives relaunch.
 A process-start check alone cannot satisfy this milestone.

@@ -123,3 +123,37 @@ there when you open a game from the **Cloud saves** page.
 Netplay defaults to `https://retroverse.tail51f9d6.ts.net:8712/`. Override in the
 browser console with `localStorage['ssw:netplay'] = 'https://…/'` or disable it
 with `localStorage['ssw:netplay'] = 'off'`.
+
+## Emulator controller config (RV-01, 2026-12-15)
+
+Selkies hands each emulator its streamed controllers through a preload
+library (`selkies_input_interposer.so`); inside a container they show up to
+SDL as four "Xbox 360 Controller"s (GUID `030081b85e0400008e02000014010000`).
+Some emulators were still mapped to the keyboard. Files in
+`server/emulator-config/` map players 1–4 to those controllers; copy them in
+with `docker cp` (then `chown ubuntu:ubuntu`) after a container is recreated:
+
+| Console | File | Into the container |
+|---|---|---|
+| GameCube | `dolphin/GCPadNew.ini` | `/home/ubuntu/.config/dolphin-emu/` (plus `[Core] SIDevice0-3 = 6` in `Dolphin.ini`) |
+| Wii | `dolphin/WiimoteNew.ini` | same folder (Wii Remote + Nunchuk; pointer on the right stick) |
+| Wii U | `cemu/controller0-3.xml` | `/home/ubuntu/.config/Cemu/controllerProfiles/` (P1 GamePad, P2–4 Pro Controller) |
+
+The old keyboard files are kept beside them (`*.keyboard-default`). PS2,
+Xbox, Xbox 360, Switch and Flycast consoles already read the controllers.
+3DS (Panda3DS) does not yet: input, audio and GPU rendering are open issues.
+
+To print the controllers an emulator will see (run in the container):
+`LD_PRELOAD=/usr/lib/x86_64-linux-gnu/selkies_input_interposer.so:/usr/lib/x86_64-linux-gnu/libudev.so.1.0.0-fake python3 sdlprobe.py` (copy `tools/sdlprobe.py` in first)
+(ctypes on the system `libSDL2`: `SDL_NumJoysticks` / `SDL_JoystickGetGUIDString`).
+
+Flycast reads BIOS files from `~/.local/share/flycast/`, not `data/`; the
+launch copies them to both. `selkies-flycast` also mounts the drive's
+`Emulators/Arcade Flycast` folder read-only at the same path (added with
+`tools/selkies-secure-migrate.py bind`; the previous container is kept as
+`selkies-flycast-prebind`), because every Naomi set links into it.
+
+Check a console end to end with `SYS=<id> FILE="<file>" node
+tools/stream-cycle-e2e.mjs` (launch → picture → input → Exit → relaunch →
+stale Exit refused → Exit). It saves screenshots; look at them, because a
+non-blank picture can be an error dialog.

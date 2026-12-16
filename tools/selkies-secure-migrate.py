@@ -4,6 +4,7 @@
     python3 tools/selkies-secure-migrate.py migrate selkies-ps2 [...]
     python3 tools/selkies-secure-migrate.py rollback selkies-ps2 [...]
     python3 tools/selkies-secure-migrate.py status
+    python3 tools/selkies-secure-migrate.py bind selkies-flycast "/run/media/.../Arcade Flycast"
 
 migrate, per container (it must be stopped):
   1. `docker commit` -> image `<name>:pre-secure` (keeps the writable layer:
@@ -57,23 +58,9 @@ def save(path, value):
     os.replace(tmp, path)
 
 
-def migrate(name):
-    c = inspect(name)
-    if not c:
-        raise SystemExit(f"{name}: no such container")
-    if c["State"]["Running"]:
-        raise SystemExit(f"{name}: running; stop it first (RetroVerse off)")
-    if inspect(name + "-legacy"):
-        raise SystemExit(f"{name}: {name}-legacy already exists (already migrated?)")
-    env = [e for e in c["Config"]["Env"]
-           if not e.startswith(("SELKIES_MASTER_TOKEN=", "SELKIES_ENABLE_BASIC_AUTH=", "SELKIES_COMMAND_ENABLED="))]
-    if not any(e.startswith("SELKIES_BASIC_AUTH_PASSWORD=") for e in env):
-        raise SystemExit(f"{name}: no basic-auth password; refusing")
+def create_args(name, c):
+    """docker create args reproducing container c (binds, ports, GPU, ...)."""
     h, cf = c["HostConfig"], c["Config"]
-    image = f"{name}:pre-secure"
-    print(f"{name}: snapshot -> {image}")
-    sh("docker", "commit", "--pause=false", name, image)
-    token = secrets.token_urlsafe(36)
     args = ["docker", "create", "--name", name, "--hostname", cf["Hostname"],
             "--restart", h["RestartPolicy"]["Name"] or "no"]
     if cf.get("User"):
@@ -101,6 +88,27 @@ def migrate(name):
             raise SystemExit(f"{name}: has {k}, not handled; refusing")
     if h.get("Privileged"):
         raise SystemExit(f"{name}: privileged, not handled; refusing")
+    return args
+
+
+def migrate(name):
+    c = inspect(name)
+    if not c:
+        raise SystemExit(f"{name}: no such container")
+    if c["State"]["Running"]:
+        raise SystemExit(f"{name}: running; stop it first (RetroVerse off)")
+    if inspect(name + "-legacy"):
+        raise SystemExit(f"{name}: {name}-legacy already exists (already migrated?)")
+    env = [e for e in c["Config"]["Env"]
+           if not e.startswith(("SELKIES_MASTER_TOKEN=", "SELKIES_ENABLE_BASIC_AUTH=", "SELKIES_COMMAND_ENABLED="))]
+    if not any(e.startswith("SELKIES_BASIC_AUTH_PASSWORD=") for e in env):
+        raise SystemExit(f"{name}: no basic-auth password; refusing")
+    h, cf = c["HostConfig"], c["Config"]
+    image = f"{name}:pre-secure"
+    print(f"{name}: snapshot -> {image}")
+    sh("docker", "commit", "--pause=false", name, image)
+    token = secrets.token_urlsafe(36)
+    args = create_args(name, c)
     with tempfile.NamedTemporaryFile("w", delete=False, dir=DATA, prefix=".env-") as f:
         os.chmod(f.name, 0o600)
         # Secure mode gates the stream itself with server-issued session
@@ -146,11 +154,48 @@ def rollback(name):
     print(f"{name}: restored legacy container (snapshot image {name}:pre-secure kept)")
 
 
+def bind(name, host):
+    """Recreate a secure container with one more read-only folder, mounted
+    at the same path inside (so symlinks into it resolve). Same token, env,
+    binds, ports, GPU; the writable layer is kept via `<name>:pre-bind`, and
+    the old container stays as `<name>-prebind` until removed by hand."""
+    c = inspect(name)
+    if not c:
+        raise SystemExit(f"{name}: no such container")
+    if c["State"]["Running"]:
+        raise SystemExit(f"{name}: running; stop it first (RetroVerse off)")
+    if inspect(name + "-prebind"):
+        raise SystemExit(f"{name}: {name}-prebind exists; remove it after checking the last change")
+    host = os.path.realpath(host)
+    if not os.path.isdir(host):
+        raise SystemExit(f"{host}: not a folder")
+    if any(b.split(":")[0] == host for b in c["HostConfig"].get("Binds") or []):
+        raise SystemExit(f"{name}: {host} is already mounted")
+    image = f"{name}:pre-bind"
+    print(f"{name}: snapshot -> {image}")
+    sh("docker", "commit", "--pause=false", name, image)
+    args = create_args(name, c) + ["-v", f"{host}:{host}:ro"]
+    with tempfile.NamedTemporaryFile("w", delete=False, dir=DATA, prefix=".env-") as f:
+        os.chmod(f.name, 0o600)
+        f.write("\n".join(c["Config"]["Env"]) + "\n")
+        envfile = f.name
+    print(f"{name}: rename old -> {name}-prebind, create with {host} (read-only)")
+    sh("docker", "rename", name, name + "-prebind")
+    try:
+        sh(*args, "--env-file", envfile, image)
+    except SystemExit:
+        sh("docker", "rename", name + "-prebind", name)
+        raise
+    finally:
+        os.unlink(envfile)
+    print(f"{name}: done (token unchanged)")
+
+
 def status():
     masters, sec = load(MASTERS, {}), load(SECURE, [])
     for line in sh("docker", "ps", "-a", "--format", "{{.Names}}\t{{.Status}}").splitlines():
         n = line.split("\t")[0]
-        if n.startswith("selkies-") and not n.endswith("-legacy") and "-before" not in n and "-test" not in n:
+        if n.startswith("selkies-") and not n.endswith("-legacy") and "-before" not in n and not n.endswith("-prebind") and "-test" not in n:
             print(f"{n:22} {'SECURE' if n in masters and n in sec else 'legacy'}  {line.split(chr(9))[1]}")
 
 
@@ -158,6 +203,8 @@ if __name__ == "__main__":
     cmd, names = (sys.argv[1] if len(sys.argv) > 1 else "status"), sys.argv[2:]
     if cmd == "status":
         status()
+    elif cmd == "bind" and len(names) == 2:
+        bind(*names)
     elif cmd in ("migrate", "rollback") and names:
         for n in names:
             (migrate if cmd == "migrate" else rollback)(n)

@@ -1,40 +1,403 @@
 {
-  "version": 1,
-  "records": [
-    {
-      "sys": "dreamcast", "file": "Crazy Taxi (NA).chd", "status": "boot", "date": "2026-12-10",
-      "device": "Desktop browser streaming from this Linux PC",
-      "evidence": "Reached the in-game VMU prompt. A later stream-control check confirmed presets, same-session reconnect and Quit on 2026-12-11. This is not a full gameplay check.",
-      "checks": {"boot":"passed", "quit":"passed", "gameplay":"not_tested", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
-      "issues": []
-    },
-    {
-      "sys": "xbox360", "file": "Halo 3.iso", "status": "boot", "date": "2026-12-10",
-      "device": "Desktop browser streaming from this Linux PC",
-      "evidence": "Reached the main menu. Presets, same-session reconnect and Quit were checked on 2026-12-11. Physical controller play and save reload were not verified.",
-      "checks": {"boot":"passed", "quit":"passed", "gameplay":"not_tested", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
-      "issues": []
-    },
-    {
-      "sys": "ps3", "serial": "BCES00141", "status": "gameplay", "date": "2026-12-13",
-      "device": "Desktop browser streaming from this Linux PC",
-      "evidence": "Managed stream link opened successfully. LittleBigPlanet reached its tutorial scene; streamed on-screen A/Cross advanced from the opening video, and D-pad left visibly moved Sackboy. RetroVerse Exit returned to the PS3 library and the exact job reported stopped. A later temporary keyboard profile walked right from the pod to the credits hill. At resolution scale 150 that hill read 27.13 FPS, with the graphics processor near 5%. The four existing savedata files matched the verified pre-test SHA-256 snapshot; this confirms retention only, not an in-game save/load. After those skip keys, a two-second capture peaked at 4974 of 32767, so the output was not silent. That was not a listened speaker check. Physical controller, analog-stick movement and audio listening remain unchecked.",
-      "checks": {"boot":"passed", "quit":"passed", "gameplay":"passed", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
-      "issues": []
-    },
-    {
-      "sys": "bigscreen", "file": "The Legend of Zelda - A Link to the Past (NA).sfc", "status": "gameplay", "date": "2026-12-13",
-      "device": "Direct RetroArch in the Big Screen profile on this Linux PC",
-      "evidence": "Copy Player wrote the existing three-heart Player 1 profile into empty Player 3. The SRAM hash stayed the same after the process stopped, and a new launch showed Player 3 with three hearts. Player 1 was unchanged. This was not a managed ES-DE session, not RetroVerse Exit, and not a mid-game Save and Quit.",
-      "checks": {"boot":"passed", "quit":"passed", "gameplay":"passed", "controller":"not_tested", "audio":"not_tested", "saves":"passed"},
-      "issues": ["Second Escape showed the quit prompt and did not exit; the process was stopped with SIGTERM after the file was already written."]
-    },
-    {
-      "sys": "ps3", "serial": "BLUS31212", "status": "boot", "date": "2026-12-11",
-      "device": "Desktop browser streaming from this Linux PC",
-      "evidence": "Reached the first-run system-data prompt. Job-scoped Quit confirmed RPCS3 stopped. No gameplay, controller or save test was completed.",
-      "checks": {"boot":"passed", "quit":"passed", "gameplay":"not_tested", "controller":"not_tested", "audio":"not_tested", "saves":"not_tested"},
-      "issues": []
-    }
-  ]
+ "version": 1,
+ "records": [
+  {
+   "sys": "ps2",
+   "file": "Tekken 5.ISO",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Attract mode (Starblade) showed; a streamed virtual gamepad's Start/A reached Mode Select. Player 2 seat from a phone reached the second virtual pad in a party test the same day.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "gc",
+   "file": "Super Smash Bros. Melee (NA, Rev 2).rvz",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Streamed virtual gamepad answered Yes to the memory card prompt (after mapping Dolphin's GameCube pads to the streamed controllers); the relaunch skipped the prompt, so the created save data survived.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "passed"
+   },
+   "issues": []
+  },
+  {
+   "sys": "wii",
+   "file": "Mario Kart/Mario Kart.wbfs",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Wrist-strap screen dismissed with the streamed gamepad (Wii Remote mapped to the streamed controllers, Nunchuk on the left stick, pointer on the right stick).",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "xbox",
+   "file": "Halo - Combat Evolved.xiso.iso",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Main menu showed; Start/A began loading the campaign.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "switch",
+   "file": "Mario Kart 8 Deluxe.nsp",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Title screen showed; Start/A opened Select a Mii. The relaunch was still on its loading screen after 80 s (slow second boot, not a failure).",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "dreamcast",
+   "file": "Crazy Taxi (NA).chd",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Now boots with the real Dreamcast BIOS (Flycast had been falling back to its built-in one). Attract mode, then Start reached the Arcade menu.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "naomi",
+   "file": "cvs2.zip",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Fixed the same day: the Naomi folder was not mounted in the container, Flycast could not find naomi.zip, and GD-ROM sets now launch from their real folder. Ranking screen, then Start reached character select.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "atomiswave",
+   "file": "Metal Slug 6 (JP).chd",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Title screen showed (was stuck on the SEGA logo before the BIOS fix); Start began the transition.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "xbox360",
+   "file": "Halo 3.iso",
+   "status": "boot",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Main menu showed; Start/A opened the profile sign-in.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "n3ds",
+   "file": "Mario Kart 7.3ds",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Boots to the 'no Mii characters' notice, but the streamed gamepad's A did nothing.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "failed",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Controller input does not reach Panda3DS.",
+    "Sound is switched off in Panda3DS's config.",
+    "Renders on the CPU (llvmpipe), not the graphics card."
+   ]
+  },
+  {
+   "sys": "wiiu",
+   "file": "Mario Kart 8",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Stays on the logo; Cemu idles after 'Run title'. Same in the pre-secure container, so it predates the 2026-12-15 migration.",
+   "checks": {
+    "boot": "failed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Cemu stops after 'Run title' (idle, no video memory used)."
+   ]
+  },
+  {
+   "sys": "wiiu",
+   "file": "New Super Mario Bros U",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Stays on the boot image; Cemu idles after 'Run title'. Same in the pre-secure container.",
+   "checks": {
+    "boot": "failed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Cemu stops after 'Run title' (idle, no video memory used)."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "Modern Warfare 3.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Not launched; same size as the Mario Kart Wii copy Dolphin rejects.",
+   "checks": {
+    "boot": "not_tested",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "DeadSpace.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Not launched; same size as the Mario Kart Wii copy Dolphin rejects.",
+   "checks": {
+    "boot": "not_tested",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "GO VACATION.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Not launched; same size as the Mario Kart Wii copy Dolphin rejects.",
+   "checks": {
+    "boot": "not_tested",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "MARIO & SONIC AT THE LONDON 2012 OLYMPIC GAMES.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Not launched; same size as the Mario Kart Wii copy Dolphin rejects.",
+   "checks": {
+    "boot": "not_tested",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "Mario Kart Wii.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Dolphin rejects it as not a GC/Wii disc.",
+   "checks": {
+    "boot": "failed",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "NHL 2K11.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Not launched; same size as the Mario Kart Wii copy Dolphin rejects.",
+   "checks": {
+    "boot": "not_tested",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "wii",
+   "file": "Ready2Rumble.wbfs",
+   "status": "issue",
+   "date": "2026-12-15",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "The file is exactly 4 GiB minus 32 KB: cut off at the FAT32 size limit, and there is no .wbf1 second part. Not launched; same size as the Mario Kart Wii copy Dolphin rejects.",
+   "checks": {
+    "boot": "not_tested",
+    "quit": "not_tested",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+   ]
+  },
+  {
+   "sys": "ps3",
+   "serial": "BCES00141",
+   "status": "gameplay",
+   "date": "2026-12-13",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Managed stream link opened successfully. LittleBigPlanet reached its tutorial scene; streamed on-screen A/Cross advanced from the opening video, and D-pad left visibly moved Sackboy. RetroVerse Exit returned to the PS3 library and the exact job reported stopped. A later temporary keyboard profile walked right from the pod to the credits hill. At resolution scale 150 that hill read 27.13 FPS, with the graphics processor near 5%. The four existing savedata files matched the verified pre-test SHA-256 snapshot; this confirms retention only, not an in-game save/load. After those skip keys, a two-second capture peaked at 4974 of 32767, so the output was not silent. That was not a listened speaker check. Physical controller, analog-stick movement and audio listening remain unchecked.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "passed",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "bigscreen",
+   "file": "The Legend of Zelda - A Link to the Past (NA).sfc",
+   "status": "gameplay",
+   "date": "2026-12-13",
+   "device": "Direct RetroArch in the Big Screen profile on this Linux PC",
+   "evidence": "Copy Player wrote the existing three-heart Player 1 profile into empty Player 3. The SRAM hash stayed the same after the process stopped, and a new launch showed Player 3 with three hearts. Player 1 was unchanged. This was not a managed ES-DE session, not RetroVerse Exit, and not a mid-game Save and Quit.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "passed",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "passed"
+   },
+   "issues": [
+    "Second Escape showed the quit prompt and did not exit; the process was stopped with SIGTERM after the file was already written."
+   ]
+  },
+  {
+   "sys": "ps3",
+   "serial": "BLUS31212",
+   "status": "boot",
+   "date": "2026-12-11",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Reached the first-run system-data prompt. Job-scoped Quit confirmed RPCS3 stopped. No gameplay, controller or save test was completed.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  }
+ ]
 }

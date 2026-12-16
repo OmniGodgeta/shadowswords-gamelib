@@ -1169,9 +1169,21 @@ const fullscreenForcer = (killPattern) =>
 // Flycast reads dc_boot.bin / naomi.zip from its data dir. The host BIOS
 // folder is mounted read-only at /opt/dc-bios; copy once per launch so a
 // read-only drive still boots. Dreamcast, Naomi and Atomiswave share this.
+// Arcade sets in the symlink farm point into the drive's own folders, where a
+// GD-ROM loader zip sits next to its <set>/gdl-*.chd. Flycast finds the disc
+// relative to the zip, so launch the real path (mounted at the same path in
+// selkies-flycast). Falls back to the farm path if it cannot be resolved.
+// Only the folder mounted at the same path inside (tools/selkies-secure-migrate.py bind).
+const ARCADE_DRIVE = "/run/media/shadowswords/Programs and OS/Emulators/Arcade Flycast/";
+const flycastRealPath = (containerPath, hostPath) => {
+  try { const real = fs.realpathSync(hostPath); if (real.startsWith(ARCADE_DRIVE)) return real; } catch { /* */ }
+  return containerPath;
+};
 const flycastLaunch = (p) =>
   "mkdir -p /home/ubuntu/.local/share/flycast/data /home/ubuntu/.config/flycast && " +
-  "cp -n /opt/dc-bios/dc_boot.bin /opt/dc-bios/dc_flash.bin /opt/dc-bios/naomi.zip /opt/dc-bios/naomi2.zip /opt/dc-bios/awbios.zip /home/ubuntu/.local/share/flycast/data/ 2>/dev/null; " +
+  // This Flycast build reads BIOS files from its data home itself, not data/
+  // (Naomi failed with "cannot load BIOS naomi"; Dreamcast fell back to HLE).
+  "for d in /home/ubuntu/.local/share/flycast/data /home/ubuntu/.local/share/flycast; do cp -n /opt/dc-bios/dc_boot.bin /opt/dc-bios/dc_flash.bin /opt/dc-bios/naomi.zip /opt/dc-bios/naomi2.zip /opt/dc-bios/awbios.zip \"$d/\" 2>/dev/null; done; " +
   "touch /home/ubuntu/.config/flycast/emu.cfg && " +
   "grep -q '^pvr.rend' /home/ubuntu/.config/flycast/emu.cfg && sed -i 's/^pvr.rend.*/pvr.rend = 4/' /home/ubuntu/.config/flycast/emu.cfg || printf '\\n[config]\\npvr.rend = 4\\n' >> /home/ubuntu/.config/flycast/emu.cfg; " +
   "DISPLAY=:20 HOME=/home/ubuntu XDG_DATA_HOME=/home/ubuntu/.local/share XDG_CONFIG_HOME=/home/ubuntu/.config " +
@@ -1331,6 +1343,7 @@ const STREAM_SYSTEMS = {
     url: FLYCAST_URL,
     killPattern: "flycast",
     launch: flycastLaunch,
+    resolveLaunchPath: flycastRealPath,
   },
   naomi2: {
     container: "selkies-flycast",
@@ -1341,6 +1354,7 @@ const STREAM_SYSTEMS = {
     url: FLYCAST_URL,
     killPattern: "flycast",
     launch: flycastLaunch,
+    resolveLaunchPath: flycastRealPath,
   },
   naomigd: {
     container: "selkies-flycast",
@@ -1351,6 +1365,7 @@ const STREAM_SYSTEMS = {
     url: FLYCAST_URL,
     killPattern: "flycast",
     launch: flycastLaunch,
+    resolveLaunchPath: flycastRealPath,
   },
   atomiswave: {
     container: "selkies-flycast",
@@ -1361,6 +1376,7 @@ const STREAM_SYSTEMS = {
     url: FLYCAST_URL,
     killPattern: "flycast",
     launch: flycastLaunch,
+    resolveLaunchPath: flycastRealPath,
   },
   xbox360: {
     container: "selkies-xenia",
@@ -1478,7 +1494,12 @@ function monitorStreamJob(job, cfg) {
     const startupLog = job.sys === "ps3" ? await dockerCall(["exec", cfg.container, "tail", "-c", "8000", "/tmp/rpcs3-launch.log"]) : { stdout: "" };
     if (job.cancelled || latestStreamJob.get(cfg.container) !== job) return;
     const failure = streamFailure(log.stdout + "\n" + startupLog.stdout);
-    if (failure || (!present && Date.now() - job.spawned > 8000)) {
+    // One missed process probe is not an exit: RPCS3 can restart itself while
+    // it starts, and a busy container can miss one pgrep. 2026-12-15 a single
+    // miss stopped a PS3 game that a relaunch then ran fine.
+    job.missedProbes = present ? 0 : (job.missedProbes || 0) + 1;
+    if (failure || (job.missedProbes >= 2 && Date.now() - job.spawned > 8000)) {
+      console.warn(`stream launch failed: ${job.sys} ${job.id} ${failure ? "log: " + failure : "process gone"}`);
       jobState(job, "failed", failure || "The emulator exited before the game could start. Try again or check this game's compatibility.");
       delete streamNowPlaying[cfg.container];
       requestStreamStop(job.sys, "failed launch", job.id);

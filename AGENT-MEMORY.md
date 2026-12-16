@@ -18,6 +18,12 @@
   installed in all 10 containers. Swiping the app away leaves the party and
   frees the seat (intended). Free rotation by sensor in the frame would
   need an app change (`_setStreaming` only follows the main URL).
+- RV-01 (same day): `tools/stream-cycle-e2e.mjs` = per-console session cycle
+  with screenshots; ALWAYS look at them (Wii's "picture" was a Dolphin error
+  dialog). Gamepads reach emulators via Selkies' LD_PRELOAD interposer as
+  SDL "Xbox 360 Controller" x4; mappings in `server/emulator-config/`.
+  Flycast BIOS lives in `~/.local/share/flycast/`. Wii U Cemu hang after
+  "Run title" and 3DS input are the open console bugs.
 
 ## Session 2026-12-13: LittleBigPlanet credits hill
 
