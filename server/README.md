@@ -143,6 +143,11 @@ The old keyboard files are kept beside them (`*.keyboard-default`). PS2,
 Xbox, Xbox 360, Switch and Flycast consoles already read the controllers.
 3DS (Panda3DS) does not yet: input, audio and GPU rendering are open issues.
 
+Wii U: Cemu's `settings.xml` had audio API 0 (DirectSound, Windows only);
+every game then stalled after "Run title" on its boot image. The Wii U launch
+now rewrites it to 3 (Cubeb) before starting Cemu. The container also starts
+an idle Cemu from `/etc/xdg/autostart/cemu.desktop`; a launch stops it first.
+
 To print the controllers an emulator will see (run in the container):
 `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/selkies_input_interposer.so:/usr/lib/x86_64-linux-gnu/libudev.so.1.0.0-fake python3 sdlprobe.py` (copy `tools/sdlprobe.py` in first)
 (ctypes on the system `libSDL2`: `SDL_NumJoysticks` / `SDL_JoystickGetGUIDString`).

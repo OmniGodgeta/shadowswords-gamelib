@@ -170,48 +170,44 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Controller input does not reach Panda3DS.",
-    "Sound is switched off in Panda3DS's config.",
-    "Renders on the CPU (llvmpipe), not the graphics card."
+    "Controller input does not reach Panda3DS (it never opens the streamed controllers).",
+    "No game sound reaches the stream, even with audio enabled in its config.",
+    "Renders on the CPU (llvmpipe): no NVIDIA OpenGL in the container, and its Vulkan renderer is incomplete."
    ]
   },
   {
    "sys": "wiiu",
    "file": "Mario Kart 8",
-   "status": "issue",
+   "status": "boot",
    "date": "2026-12-15",
    "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "Stays on the logo; Cemu idles after 'Run title'. Same in the pre-secure container, so it predates the 2026-12-15 migration.",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Fixed the same day: Cemu's audio was set to DirectSound (Windows only), which stalled every game after 'Run title'; Cubeb now, and P1-P4 gamepad profiles added. 'Press A to start', then the streamed gamepad reached the main menu.",
    "checks": {
-    "boot": "failed",
+    "boot": "passed",
     "quit": "passed",
     "gameplay": "not_tested",
     "controller": "not_tested",
     "audio": "not_tested",
     "saves": "not_tested"
    },
-   "issues": [
-    "Cemu stops after 'Run title' (idle, no video memory used)."
-   ]
+   "issues": []
   },
   {
    "sys": "wiiu",
    "file": "New Super Mario Bros U",
-   "status": "issue",
+   "status": "boot",
    "date": "2026-12-15",
    "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "Stays on the boot image; Cemu idles after 'Run title'. Same in the pre-secure container.",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Fixed the same day: Cemu's audio was set to DirectSound (Windows only), which stalled every game after 'Run title'; Cubeb now, and P1-P4 gamepad profiles added. The streamed gamepad pressed OK on the SpotPass notice.",
    "checks": {
-    "boot": "failed",
+    "boot": "passed",
     "quit": "passed",
     "gameplay": "not_tested",
     "controller": "not_tested",
     "audio": "not_tested",
     "saves": "not_tested"
    },
-   "issues": [
-    "Cemu stops after 'Run title' (idle, no video memory used)."
-   ]
+   "issues": []
   },
   {
    "sys": "wii",

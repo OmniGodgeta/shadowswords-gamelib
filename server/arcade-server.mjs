@@ -1273,7 +1273,10 @@ const STREAM_SYSTEMS = {
       const rpx = fs.readdirSync(path.join(hostPath, "code")).find((f) => /\.rpx$/i.test(f));
       return rpx ? `${containerPath}/code/${rpx}` : containerPath;
     },
-    launch: (p) => `DISPLAY=:20 nohup /opt/cemu-extracted/AppRun -g '${p}' -f >/tmp/cemu-launch.log 2>&1 & disown; ${fullscreenForcer('cemu-extracted')}`,
+    // Audio API 0 is DirectSound (Windows only). With it Cemu stalls right
+    // after "Run title" and every game sits on its boot image (2026-12-15);
+    // 3 is Cubeb. Cemu only reads settings.xml at start, so fix it first.
+    launch: (p) => `sed -i '/<Audio>/{n;s#<api>0</api>#<api>3</api>#}' /home/ubuntu/.config/Cemu/settings.xml 2>/dev/null; DISPLAY=:20 nohup /opt/cemu-extracted/AppRun -g '${p}' -f >/tmp/cemu-launch.log 2>&1 & disown; ${fullscreenForcer('cemu-extracted')}`,
   },
   // Azahar (Citra's actual successor) refuses every encrypted ROM as a
   // matter of deliberate, permanent project policy (dropped in the very

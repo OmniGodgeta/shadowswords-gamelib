@@ -148,10 +148,10 @@ ran launch → picture → streamed gamepad input → Exit → relaunch → stal
 refused → Exit in a desktop browser. Passed with the screen confirmed: PS2
 (Tekken 5), GameCube (Melee, save kept across relaunch), Wii (Mario Kart),
 Xbox (Halo), Xbox 360 (Halo 3), Switch (Mario Kart 8 Deluxe), Dreamcast
-(Crazy Taxi), Naomi (Capcom vs SNK 2) and Atomiswave (Metal Slug 6). Fixed on
+(Crazy Taxi), Naomi (Capcom vs SNK 2), Atomiswave (Metal Slug 6) and Wii U
+(Mario Kart 8, New Super Mario Bros. U, after fixing Cemu's audio setting). Fixed on
 the way: Naomi mount/BIOS/GD-ROM path, Flycast BIOS folder, GameCube/Wii/Wii U
-gamepad mappings, one-missed-probe launch failure. Open: Wii U hangs after
-"Run title" (pre-existing), 3DS input/audio/GPU, seven truncated Wii files.
+gamepad mappings, one-missed-probe launch failure. Open: 3DS input/audio/GPU, seven truncated Wii files.
 The PS3 desktop flow is covered by the earlier LittleBigPlanet record.
 Still needed for done: the same cycle from the owner's phone with a physical
 controller, and saves on more than GameCube.

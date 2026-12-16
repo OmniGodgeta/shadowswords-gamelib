@@ -17,8 +17,10 @@
 - A launch is only marked failed after two missed process checks in a row
   (one miss stopped a PS3 game that a relaunch then ran) and the reason is
   logged.
-- Known issues recorded: Wii U hangs after "Run title" (also in the
-  pre-secure container), 3DS ignores the gamepad / has audio off / renders
+- Wii U fixed: every game stalled after "Run title" because Cemu's audio was
+  set to DirectSound (Windows only). The launch now sets Cubeb; Mario Kart 8
+  and New Super Mario Bros. U boot and take gamepad input.
+- Known issues recorded: 3DS ignores the gamepad / has audio off / renders
   on the CPU, seven Wii files are truncated at 4 GiB.
 
 ## 3.128
