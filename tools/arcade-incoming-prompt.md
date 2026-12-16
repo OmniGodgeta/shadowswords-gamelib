@@ -43,11 +43,14 @@ If the ROM drive is not mounted, stop and tell the owner (never use sudo).
    `~/.local/share/ssw-backups/arcade-<date>/<system>/`. Then copy (not move)
    the better zip into the system folder under its set name. Skip a file
    that is not better and say why. Never delete a library zip.
-6. Re-run the checker on every system you changed and regenerate the tables
-   in `ARCADE-ROMSET-AUDIT.md` (keep its format). Report: complete before →
+6. Run `python3 -I tools/arcade-meta.py`. It re-checks every set against the
+   emulators RetroVerse really uses (MAME 2003-Plus, FBNeo, FB Alpha 2012
+   CPS-2), rewrites `ARCADE-ROMSET-AUDIT.md` and `data/arcade-meta.json`
+   (titles, emulator per game, version groups). Report: playable before →
    after per system, the games fixed, files skipped (with the reason), and
    what is still missing.
-7. Add a dated line to `CHANGELOG.md`, then commit and push in this repo.
+7. Note: MAME 2003 (0.78) sets don't help; its browser emulator aborts.
+8. Add a dated line to `CHANGELOG.md`, then commit and push in this repo.
    Leave the drop folder as it is; the owner empties it.
 
 **Rules:** no sudo; don't start, stop or restart services; don't edit

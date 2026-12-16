@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.135 — RV-16: arcade games with real names, one entry per game (2026-12-16)
+- New `tools/arcade-meta.py` writes `data/arcade-meta.json` and
+  `ARCADE-ROMSET-AUDIT.md`. It checks every MAME/CPS1/CPS2/Neo Geo zip by CRC
+  against the emulators the site really uses: MAME 2003-Plus and FBNeo
+  (official DATs) and FB Alpha 2012 CPS-2 (parsed from its driver source; no
+  DAT exists, and FBNeo's/MAME 2003's lists both disagreed with what it
+  loads: avsp boots, ssf2t doesn't).
+- build.py uses it: proper titles ("1944: The Loop Master", not "1944j" or
+  "...(Europe 000620)"), year/maker/players from the DAT, clones folded into
+  their best playable set ("Other versions" on the game page, each with its
+  own emulator), and sets no emulator can run hidden. Lists: MAME 980 games
+  (was 2,309 zips), CPS1 30, CPS2 40, Neo Geo 113.
+- Per-game emulator: a game or version may carry `core` (e.g. a CPS1 set
+  complete only for MAME 2003-Plus); the player uses it, and systems.json
+  lists `extraCores` so the app's offline download includes them.
+- MAME 2003 (0.78) is not used: its EmulatorJS build aborts at boot (Galaga,
+  Dig Dug, 1944, Alien vs. Predator tested). The earlier audit counted its
+  sets as playable; the new report lists them to replace (Galaga, Dig Dug…).
+- Verified (headless): 1944, 19XX, Alien vs. Predator, D&D (USA version via
+  "Other versions"), SF2, Final Fight, 1941, Mortal Kombat boot.
+
 ## 3.134 — RV-12: arcade multiplayer, browser side (2026-12-16)
 - **Browser arcade games were not booting at all** (single player too).
   EmulatorJS gets the ROM as a blob URL and names the file after

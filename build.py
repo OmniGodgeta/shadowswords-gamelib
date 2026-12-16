@@ -576,6 +576,14 @@ def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "x"
 
 
+# RV-16: arcade titles / per-game emulator / clone families (tools/arcade-meta.py)
+try:
+    ARCADE_META = json.loads((Path(__file__).resolve().parent / "data" / "arcade-meta.json").read_text())
+except (OSError, ValueError):
+    ARCADE_META = {}
+# system core alias -> the libretro core it already loads (app.js EJS_LIBRETRO)
+EMU_LIBRETRO_DEFAULT = {"arcade": "fbneo", "mame": "mame2003_plus"}
+
 _UA = "shadowswords-arcade/1.0 (https://github.com/OmniGodgeta/shadowswords-gamelib)"
 
 
@@ -1432,6 +1440,8 @@ def main():
         lm = libretro_metadata(sid)
         core = EMU_CORE.get(sid)
         games, genres, with_art = [], {}, 0
+        am_sys = ARCADE_META.get(sid)     # RV-16: real titles / per-game core / families
+        extra_cores, arcade_hidden = set(), 0
         seen_ids = set()
 
         for i, rel in enumerate(rels):
@@ -1468,6 +1478,33 @@ def main():
             if rm:
                 r = rm.group(1).lower()
                 rec["region"] = REGION_MAP.get(r, rm.group(1).title())
+
+            # RV-16: arcade sets use data/arcade-meta.json (tools/arcade-meta.py).
+            # A set no browser emulator can run, a BIOS, or a clone whose
+            # family is shown through a better set is skipped (the clone is
+            # listed under "versions"). Zips missing from the file (added
+            # since it was made) keep the old behaviour.
+            if am_sys is not None:
+                am = am_sys.get(base_stem)
+                if am is not None:
+                    if not am.get("show"):
+                        arcade_hidden += 1
+                        continue
+                    rec["name"] = name = am["title"]
+                    if am.get("year"):
+                        rec.setdefault("year", am["year"])
+                    if am.get("maker"):
+                        rec.setdefault("developer", am["maker"])
+                    if am.get("players"):
+                        rec.setdefault("players", am["players"])
+                    if am.get("label"):
+                        rec["version"] = am["label"]
+                    if am.get("core"):
+                        rec["core"] = am["core"]
+                        extra_cores.add(am["core"])
+                    if am.get("versions"):
+                        rec["versions"] = am["versions"]
+                        extra_cores.update(v["core"] for v in am["versions"] if v.get("core"))
 
             # box art: gamelist <image>, ES-DE downloaded_media, ROM-adjacent
             # media/, else a hot-linked libretro-thumbnails boxart.
@@ -1576,9 +1613,13 @@ def main():
             "playable": bool(core),
             "core": core,
             "bios": bios,
+            # per-game emulators besides "core" (RV-16), for the app's offline core download
+            **({"extraCores": sorted(c for c in extra_cores if c != core and EMU_LIBRETRO_DEFAULT.get(core) != c)}
+               if extra_cores else {}),
             "genres": sorted(genres, key=lambda k: -genres[k])[:12],
         })
-        print(f"{sid:16} {len(games):6}  art={with_art:<5} {'PLAY' if core else ''}")
+        print(f"{sid:16} {len(games):6}  art={with_art:<5} {'PLAY' if core else ''}"
+              + (f"  arcade: {arcade_hidden} sets folded/hidden" if arcade_hidden else ""))
 
     systems_index.sort(key=lambda s: s["name"])
     total = sum(s["count"] for s in systems_index)

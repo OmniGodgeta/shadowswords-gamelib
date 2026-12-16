@@ -314,6 +314,10 @@ II" with regions/revisions as versions), records the best emulator per game
 incomplete sets are hidden or marked until replaced.
 **Done when:** arcade lists read like real game names, one entry per game
 with versions inside, and every listed game boots.
+**Status 2026-12-16 (3.135): implemented.** `tools/arcade-meta.py` +
+build.py + game-page "Other versions". Remaining: the 693 sets to replace
+(`ARCADE-ROMSET-AUDIT.md`, owner's downloads via
+`tools/arcade-incoming-prompt.md`); MAME tiles have no box art yet.
 
 ## Requested 2026-12-16 — RV-17: PC games through streaming
 

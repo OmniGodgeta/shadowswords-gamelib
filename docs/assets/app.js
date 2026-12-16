@@ -4634,6 +4634,17 @@ function streamPlayOffer(playable, streamed, prepared) {
   return "";
 }
 
+// Per-game emulator from build.py (RV-16): the game's own "core", or the
+// core of the version being launched. "" = the console's default.
+async function gameCoreFor(sys, file) {
+  const list = await getSystem(sys).catch(() => []);
+  for (const g of list || []) {
+    if (g.file === file) return g.core || "";
+    for (const v of g.versions || []) if (v.file === file) return v.core || "";
+  }
+  return "";
+}
+
 function launchHref(sys, file, playable, streamed) {
   const parts = String(file || "").split("/").map(encodeURIComponent).join("/");
   const id = encodeURIComponent(sys);
@@ -4774,13 +4785,21 @@ async function routeGame(sysId, gid) {
     kicker: [m.name, g.year].filter(Boolean).join(" · "),
     title: catalogDisplayName(g),
     desc,
-    meta: [g.developer && `Dev: ${g.developer}`, g.publisher && `Pub: ${g.publisher}`,
+    meta: [g.version && `Version: ${g.version}`, g.developer && `Dev: ${g.developer}`, g.publisher && `Pub: ${g.publisher}`,
       g.players && `${g.players} players`].filter(Boolean).join("   ·   "),
     art: g.img ? el("img", { src: artUrl(g.img), alt: g.name })
       : (games.filter((x) => x.img).length ? collage(games.filter((x) => x.img).slice(0, 16).map((x) => x.img))
         : sysArt(m)),
     actions,
   }));
+  // RV-16: other regions/revisions of an arcade game, folded into this entry.
+  if (offer === "browser" && g.versions?.length) {
+    view.append(el("details", { className: "pane versions" },
+      el("summary", { textContent: `Other versions (${g.versions.length})` }),
+      el("div", { className: "versions-list" },
+        ...g.versions.map((v) => el("a", { className: "btn btn-ghost sm",
+          href: launchHref(sysId, v.file, true, false), textContent: "▶ " + v.label })))));
+  }
 }
 
 /* ---- routes: play --------------------------------------------- */
@@ -5097,6 +5116,7 @@ window.sswCores = async () => {
   for (const s of (state.sys?.systems || [])) {
     if (!s.playable || !s.core) continue;
     cores.add(EJS_LIBRETRO[s.core] || s.core);
+    for (const c of s.extraCores || []) cores.add(EJS_LIBRETRO[c] || c);
   }
   return [...cores].sort();
 };
@@ -5350,6 +5370,11 @@ async function routePlayGame(sys, romParam, resume = false) {
       await getSystems();
       romName = file.split("/").pop().replace(/\.[^.]+$/, "");
       core = meta(sys).core || EXT_CORE[file.split(".").pop().toLowerCase()];
+      // RV-16: an arcade set (or one of its versions) may need another
+      // emulator than the console's default, e.g. a MAME game whose files
+      // match MAME 2003 rather than 2003-Plus.
+      const gameCore = await gameCoreFor(sys, file);
+      if (gameCore) core = gameCore;
       if (!core) throw new Error("This console has no browser emulator.");
       const url = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
       const bar = el("div", { className: "dl-bar" }, el("i"));
@@ -5388,7 +5413,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   // Arcade emulators identify a game by its zip name (mslug.zip). The ROM
   // arrives as a blob URL, so EmulatorJS names the file after EJS_gameName;
   // without the extension FBNeo and MAME reported "romset not found".
-  const arcadeCore = ["arcade", "mame", "fbneo", "fbalpha2012_cps1", "fbalpha2012_cps2"].includes(core);
+  const arcadeCore = ["arcade", "mame", "fbneo", "mame2003", "mame2003_plus", "fbalpha2012_cps1", "fbalpha2012_cps2"].includes(core);
   window.EJS_gameName = arcadeCore && sys !== "upload" ? file.split("/").pop() : romName;
   const ejsBase = emuData();
   window.EJS_pathtodata = ejsBase;
