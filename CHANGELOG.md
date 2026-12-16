@@ -1,5 +1,19 @@
 # Changelog
 
+## Server (2026-12-16, RV-01 follow-up)
+- Wii: the seven `.wbfs` files that are only the first half of a split image
+  (exactly 4 GiB − 32 KiB, no `.wbf1` on any drive) are hidden from the
+  stream list as incomplete dumps instead of opening a Dolphin error.
+- 3DS: Azahar's desktop "Mii Selector" / "Software Keyboard" pop-ups, which a
+  streamed controller cannot press, are accepted with their defaults by a
+  helper started with the launch. Super Mario 3D Land's first run now gets
+  through and writes its save.
+- `tools/stream-cycle-e2e.mjs` takes `PRESSES` / `PRESS_GAP` to press through
+  first-run screens for save checks.
+- New open issue: Mario Kart 8 Deluxe (Switch) crashes at boot on every
+  launch after its first run (cause not found; see stream-checks.json).
+  Live `~/arcade-server.mjs` and `~/stream-support.mjs` synced.
+
 ## Server (2026-12-15, RV-01 session checks)
 - New `tools/stream-cycle-e2e.mjs`: per-console launch → picture → streamed
   gamepad input → Exit → relaunch → old session's Exit refused → Exit, with

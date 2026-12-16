@@ -152,7 +152,11 @@ Xbox (Halo), Xbox 360 (Halo 3), Switch (Mario Kart 8 Deluxe), Dreamcast
 (Mario Kart 8, New Super Mario Bros. U, after fixing Cemu's audio setting). Fixed on
 the way: Naomi mount/BIOS/GD-ROM path, Flycast BIOS folder, GameCube/Wii/Wii U
 gamepad mappings, one-missed-probe launch failure, 3DS moved from Panda3DS to
-Azahar (Super Mario 3D Land: controller, sound, Vulkan). Open: seven truncated Wii files.
+Azahar (Super Mario 3D Land: controller, sound, Vulkan), seven truncated Wii
+files hidden. **Saves (2026-12-16):** saves are written and kept across Exit
+and relaunch on GameCube (Melee, confirmed by the game), 3DS (Super Mario 3D
+Land) and Switch (Celeste); only Melee showed the game reading it back. Open:
+Mario Kart 8 Deluxe crashes at boot after its first run.
 The PS3 desktop flow is covered by the earlier LittleBigPlanet record.
 Still needed for done: the same cycle from the owner's phone with a physical
 controller, and saves on more than GameCube.

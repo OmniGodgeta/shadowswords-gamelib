@@ -1149,6 +1149,12 @@ function issueStreamTicket(sys, jobId = null, sessionToken = "") {
 // relaunch would leave the previous game's loop running forever alongside
 // the new one, an ever-growing pile of orphaned loops (harmless per-loop, a
 // real leak over many relaunches).
+// Azahar shows the 3DS Mii selector and software keyboard as desktop
+// pop-ups, which a streamed controller cannot press: Super Mario 3D Land's
+// first run stopped on "Mii Selector". Accept them with their defaults
+// (standard Mii; Ok) so a remote player is never stuck.
+const azaharAppletAccepter = () =>
+  `(sleep 4; while pgrep -f 'azahar-extracted' >/dev/null; do for w in $(DISPLAY=:20 xdotool search --name '^(Mii Selector|Software Keyboard)$' 2>/dev/null); do DISPLAY=:20 xdotool windowactivate --sync $w key --window $w Return 2>/dev/null; done; sleep 2; done) & disown`;
 const fullscreenForcer = (killPattern) =>
   `(sleep 4; while pgrep -f '${killPattern}' >/dev/null; do DISPLAY=:20 wmctrl -r :ACTIVE: -b add,fullscreen 2>/dev/null; sleep 3; done) & disown`;
 // Prepended to every launch. The streamed desktop session gets Selkies'
@@ -1301,7 +1307,7 @@ const STREAM_SYSTEMS = {
     // opened the streamed controllers, had no audio and rendered on the CPU.
     // Azahar needs decrypted games (tools/n3ds-decrypt.py) and its config from
     // server/emulator-config/azahar/apply-config.py (SDL pads, Vulkan).
-    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/azahar-extracted/AppRun -f '${p}' >/tmp/azahar-launch.log 2>&1 & disown; ${fullscreenForcer('azahar-extracted')}`,
+    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/azahar-extracted/AppRun -f '${p}' >/tmp/azahar-launch.log 2>&1 & disown; ${fullscreenForcer('azahar-extracted')}; ${azaharAppletAccepter()}`,
   },
   // The owner's own Citron (Windows build) under Wine — see
   // server/selkies-citron/README.md. Wine wants a Windows path; Z: is its

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseSfo, cleanStreamTitle, streamCatalog, streamFailure, streamOpenFailure, streamProcessPresent, ownsStreamSession, launchHoldFromJobPoll, attachStreamChecks, streamSummary, searchStreamCatalogs } from '../server/stream-support.mjs';
+import { splitWbfsMissingPart, WBFS_SPLIT_SIZE, parseSfo, cleanStreamTitle, streamCatalog, streamFailure, streamOpenFailure, streamProcessPresent, ownsStreamSession, launchHoldFromJobPoll, attachStreamChecks, streamSummary, searchStreamCatalogs } from '../server/stream-support.mjs';
 function sfo(values) {
   const entries=Object.entries(values), keys=Buffer.from(entries.map(([k])=>k+'\0').join(''));
   const data=Buffer.from(entries.map(([,v])=>v+'\0').join(''));
@@ -122,4 +122,15 @@ test('macOS resource sidecars never become launchable disc images',t=>{
  const catalog=streamCatalog('naomigd',{hostRoot:root,exts:new Set(['.chd'])},root);
  assert.deepEqual(catalog.games.map(g=>g.file),['gdl-0002.chd']);
  assert.equal(catalog.excluded.sidecars,1);
+});
+
+test('a lone first half of a split WBFS is hidden as an incomplete dump',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'retroverse-wbfs-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const make=(name,size)=>{const fd=fs.openSync(path.join(root,name),'w');fs.ftruncateSync(fd,size);fs.closeSync(fd);};
+  make('Lone.wbfs',WBFS_SPLIT_SIZE);make('Split.wbfs',WBFS_SPLIT_SIZE);make('Split.wbf1',1024);make('Small.wbfs',1024);
+  assert.equal(splitWbfsMissingPart(path.join(root,'Lone.wbfs')),true);
+  assert.equal(splitWbfsMissingPart(path.join(root,'Split.wbfs')),false);
+  const c=streamCatalog('wii',{hostRoot:root,exts:new Set(['.wbfs'])},root);
+  assert.deepEqual(c.games.map(g=>g.file).sort(),['Small.wbfs','Split.wbfs']);
+  assert.equal(c.excluded.unreadable,1);
 });

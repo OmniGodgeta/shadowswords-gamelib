@@ -24,6 +24,11 @@ const CHROME = process.env.CHROME || ["/usr/bin/chromium", "/usr/bin/google-chro
 const BASE = process.env.BASE || "http://127.0.0.1:8710/";
 const SYS = process.env.SYS || "ps2", FILE = process.env.FILE || "Tekken 5.ISO";
 const WAIT = Number(process.env.WAIT || 40) * 1000;
+// PRESSES: standard-gamepad button indexes pressed in the first session
+// (default Start, A, Start, A). For a save check, press through a game's
+// first-run screens so it writes a save, then judge the relaunch picture.
+const PRESSES = (process.env.PRESSES || "9,0,9,0").split(",").map(Number);
+const PRESS_GAP = Number(process.env.PRESS_GAP || 1.8) * 1000;
 const BOOT_TIMEOUT = Number(process.env.BOOT_TIMEOUT || 600) * 1000;
 const OUT = path.resolve(process.env.OUT || "stream-cycle-out", SYS);
 const TS_HOST = "retroverse.tail51f9d6.ts.net", TS_IP = process.env.TS_IP || "100.65.133.127";
@@ -111,15 +116,15 @@ async function watch(tag, s, { input = false } = {}) {
   if (input) {
     await page.evaluate(() => window.__pad.connect());
     await sleep(800);
-    for (const b of [9, 0, 9, 0]) {     // Start, A, Start, A
+    for (const b of PRESSES) {
       await page.evaluate((i) => window.__pad.set(i, true), b); await sleep(180);
-      await page.evaluate((i) => window.__pad.set(i, false), b); await sleep(1800);
+      await page.evaluate((i) => window.__pad.set(i, false), b); await sleep(PRESS_GAP);
     }
     await sleep(2500);
     const b = await frameStats(page);
     const fb = save(`${tag}-after-input.png`, b.png);
     const changed = Math.abs(a.mean - b.mean) > 1.5 || Math.abs(a.sd - b.sd) > 1.5 || !a.png.equals(b.png);
-    result.steps[`${tag}_input`] = { ok: null, msg: `Start/A pressed; compare ${fa} with ${fb} (screen ${changed ? "changed" : "unchanged"})` };
+    result.steps[`${tag}_input`] = { ok: null, msg: `buttons ${PRESSES.join(",")} pressed; compare ${fa} with ${fb} (screen ${changed ? "changed" : "unchanged"})` };
     log(`  look: input — ${result.steps[`${tag}_input`].msg}`);
   }
   return page;

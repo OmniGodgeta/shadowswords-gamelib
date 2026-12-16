@@ -41,6 +41,18 @@ export function streamArtOverrides(sys, site) {
   } catch { /* curated artwork is optional */ }
   return result;
 }
+// A WBFS image copied to FAT32 is split at 4 GiB − 32 KiB into game.wbfs +
+// game.wbf1. A first half on its own is an incomplete game: Dolphin opens it
+// and stops on an error dialog, so it is counted as unreadable instead.
+export const WBFS_SPLIT_SIZE = 4294934528;
+export function splitWbfsMissingPart(full) {
+  if (path.extname(full).toLowerCase() !== '.wbfs') return false;
+  try {
+    if (fs.statSync(full).size !== WBFS_SPLIT_SIZE) return false;
+    const base = full.slice(0, -path.extname(full).length);
+    return !['.wbf1', '.WBF1'].some(ext => fs.existsSync(base + ext));
+  } catch { return false; }
+}
 export function streamCatalog(sys, cfg, site) {
   const games = [], excluded = { packages: 0, images: 0, duplicates: 0, unreadable: 0, sidecars: 0 };
   let metadata = [];
@@ -56,6 +68,7 @@ export function streamCatalog(sys, cfg, site) {
   const seen = new Set();
   const add = (full, rel, folder) => {
     try { fs.accessSync(full, fs.constants.R_OK); } catch { excluded.unreadable++; return; }
+    if (splitWbfsMissingPart(full)) { excluded.unreadable++; return; }
     let name = path.basename(full).replace(/\.[^.]+$/, '').replace(/\.xiso$/i, ''), serial;
     if (sys === 'ps3') {
       if (!folder) { excluded[path.extname(full).toLowerCase() === '.pkg' ? 'packages' : 'images']++; return; }

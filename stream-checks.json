@@ -225,7 +225,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -244,7 +245,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -263,7 +265,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -282,7 +285,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -301,7 +305,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -320,7 +325,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -339,7 +345,8 @@
     "saves": "not_tested"
    },
    "issues": [
-    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part."
+    "Incomplete copy (truncated at 4 GiB); needs a fresh dump or the missing part.",
+    "2026-12-16: hidden from the stream list (counted as incomplete); the .wbf1 second halves are on no attached drive."
    ]
   },
   {
@@ -401,13 +408,49 @@
    "status": "boot",
    "date": "2026-12-15",
    "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs) on Azahar 2127.1.1 with the decrypted dump: launch, picture, streamed A pressed (Welcome dialog advanced to the StreetPass dialog), Exit, relaunch, picture, stale Exit refused, Exit. Azahar's audio stream was active on the captured sink and Selkies logged non-silent audio; Vulkan on the NVIDIA GPU.",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs) on Azahar 2127.1.1 with the decrypted dump: launch, picture, streamed A pressed (Welcome dialog advanced to the StreetPass dialog), Exit, relaunch, picture, stale Exit refused, Exit. Azahar's audio stream was active on the captured sink and Selkies logged non-silent audio; Vulkan on the NVIDIA GPU. Save check (2026-12-16): pressing A through the first run passed Azahar's Mii Selector pop-up (now accepted automatically) and wrote the game save (GameData.bin); it was still there after Exit and two relaunches, and relaunches skipped the first-run dialogs. The game reading its progress back was not confirmed.",
    "checks": {
     "boot": "passed",
     "quit": "passed",
     "gameplay": "not_tested",
     "controller": "passed",
     "audio": "passed",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "switch",
+   "file": "Mario Kart 8 Deluxe.nsp",
+   "status": "issue",
+   "date": "2026-12-16",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "After the first run reached Select a Mii, every launch stops on the loading spinner: Citron logs a guest null-pointer read and 'Cannot execute instruction at unmapped address' about 13 s in. Still crashes with its game save, the Mii database or its shader cache moved aside, so none of those is the cause. Celeste boots in the same container.",
+   "checks": {
+    "boot": "failed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": [
+    "Crashes at boot after its first run; cause not found (game save, Mii database and shader cache ruled out)."
+   ]
+  },
+  {
+   "sys": "switch",
+   "file": "Decompressed/Celeste [01002B30028F6000][v0] (1.10 GB).nsp",
+   "status": "boot",
+   "date": "2026-12-16",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Automated session cycle: boots to Adjust Screen Size, A pressed, Exit, relaunch, stale Exit refused, Exit. The game wrote settings.celeste to the Switch user save on the host drive and it was kept, but the relaunch showed Adjust Screen Size again.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
     "saves": "not_tested"
    },
    "issues": []
