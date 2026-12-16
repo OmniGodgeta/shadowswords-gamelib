@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.140 — RV-18: preview clips stop in games; app sound route; no top-bar profile (2026-12-16)
+- Owner (S24 app): the home preview clip kept playing its audio after a game
+  launched, and no game sound came through. A `<video>` removed from the DOM
+  keeps playing; preview clips are now tracked (`PREVIEW_VIDS`) and paused /
+  unloaded on every route change (`stopStrayMedia`) and when a game starts;
+  the tap-to-unmute listener can't revive a detached clip.
+- In the app only, every AudioContext's `destination` is swapped for a
+  MediaStreamDestination played by a hidden `<audio class="ssw-ctx-audio">`,
+  so emulator sound uses the same output path as video (which the owner
+  hears) instead of the Web Audio output (silent on the S24). Pref
+  `appAudio` ("media" default / "direct"); Profile → Settings → "App
+  game-sound fix". `soundDiag()` reports the route and the element state.
+  Verified headless with the app UA: same signal on both paths.
+- Top bar: profile chip removed (owner request); the account stays in the
+  side menu (`#drawer-acct`).
+
 ## 3.139 — RV-18: "No sound" reports carry an audio check (2026-12-16)
 - Owner: no sound in any browser-emulator game in the Android app (S24
   Ultra); the phone's browser has sound. Reproduced the app on the emulator

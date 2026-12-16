@@ -2245,6 +2245,7 @@ function heroShowcase(vids, { title, desc, actions, mod = "" }) {
     const vd = el("video", { className: "sc-v", src, autoplay: true, loop: false,
       playsInline: true, preload: "metadata", poster: v.img ? artUrl(v.img) : null });
     vd.muted = !sound; vd.defaultMuted = !sound; vd.volume = sound ? 0.65 : 0;
+    PREVIEW_VIDS.add(vd);
     vd.onended = next;
     vd.onerror = () => setMode("art", false);   // don't let a bad clip lock us to art
     timer = setTimeout(next, 34000);
@@ -2255,7 +2256,8 @@ function heroShowcase(vids, { title, desc, actions, mod = "" }) {
       vd.muted = true;
       vd.play?.().catch(() => {});
       if (sound) {
-        const unlock = () => { vd.muted = false; vd.volume = 0.65; vd.play?.().catch(() => {}); };
+        const unlock = () => { if (!vd.isConnected) return; vd.muted = false; vd.volume = 0.65; vd.play?.().catch(() => {}); };
+        vd.__unlock = unlock;
         document.addEventListener("pointerdown", unlock, { once: true });
       }
     });
@@ -5223,6 +5225,39 @@ async function startUpload(file) {
 
 const stateKey = (sys, file) => STATE_BASE + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
 
+// RV-18 (3.140): in the Android app the emulator's Web Audio output stayed
+// silent on the owner's S24 while <video> sound played fine. In the app, send
+// the game's audio through a MediaStream into a hidden <audio> element (the
+// path video uses) instead of the Web Audio output. Pref appAudio: "media"
+// (default in the app) or "direct" (the normal Web Audio output).
+let APP_AUDIO_EL = null;
+function installAppAudioRoute() {
+  if (!IN_APP || window.__sswAudioRoute) return;
+  if ((prefs().appAudio || "media") !== "media") return;
+  const Orig = window.AudioContext || window.webkitAudioContext;
+  if (!Orig || !Orig.prototype.createMediaStreamDestination) return;
+  window.__sswAudioRoute = true;
+  function Routed(...args) {
+    const ctx = new Orig(...args);
+    try {
+      const msd = ctx.createMediaStreamDestination();
+      Object.defineProperty(ctx, "destination", { value: msd, configurable: true });
+      const out = document.createElement("audio");          // one per context
+      out.className = "ssw-ctx-audio"; out.autoplay = true; out.hidden = true;
+      document.body.append(out);
+      out.srcObject = msd.stream;
+      APP_AUDIO_EL = out; ctx.__sswOut = out;
+      const kick = () => out.play().catch(() => {});
+      kick();
+      document.addEventListener("pointerdown", kick, { once: true, capture: true });
+      ctx.__sswRouted = true;
+    } catch { /* keep the normal output */ }
+    return ctx;
+  }
+  Routed.prototype = Orig.prototype;
+  window.AudioContext = Routed;
+  if (window.webkitAudioContext) window.webkitAudioContext = Routed;
+}
 // RV-18: a "No sound" report carries a short audio check from the device, so
 // a phone-only silence can be traced (engine running? signal present? which
 // WebView?) without a debugger on the phone.
@@ -5234,6 +5269,8 @@ async function soundDiag() {
     if (!ac) { d.al = "none"; return d; }
     d.state = ac.state; d.rate = ac.sampleRate; d.outLat = +(ac.outputLatency || 0).toFixed(3); d.baseLat = +(ac.baseLatency || 0).toFixed(3);
     d.gain = ctx.gain?.gain?.value;
+    d.route = ac.__sswRouted ? "media" : "direct";
+    const o = ac.__sswOut; if (o) d.audioEl = { paused: o.paused, muted: o.muted, vol: o.volume, ready: o.readyState };
     const srcs = Object.values(ctx.sources || {});
     d.srcs = srcs.map((x) => `${x.state}:${x.bufQueue?.length ?? "?"}`).join(",");
     if (ac.state !== "running") { try { await ac.resume(); } catch { /* */ } d.stateAfterResume = ac.state; }
@@ -5270,6 +5307,7 @@ function reportGame(sys, file, name) {
 const tokenHdr = () => { const t = LS.get("token", ""); return t ? { "x-ssw-token": t } : {}; };
 
 async function routePlayGame(sys, romParam, resume = false) {
+  for (const v of PREVIEW_VIDS) { try { if (v.__unlock) document.removeEventListener("pointerdown", v.__unlock); v.pause(); } catch { /* */ } }
   if (sys !== "upload" && STREAM_SYSTEMS.some((s) => s.id === sys)) {
     const from = location.hash;
     await getSystems().catch(() => {});
@@ -5893,6 +5931,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   // dead "CDN blocked?" label.
   const loadEjs = (base, isFallback) => {
     window.EJS_pathtodata = base;
+    installAppAudioRoute();
     const s = el("script", { src: base + "loader.js" });
     s.onerror = () => {
       if (!isFallback) { npLog?.("ejs: local loader failed, trying CDN"); loadEjs("https://cdn.emulatorjs.org/stable/data/", true); return; }
@@ -7713,6 +7752,12 @@ function settingsCard() {
       })(),
       toggle("musicShuffle", "Shuffle albums by default", "Start an album shuffled when you hit Play"),
       toggle("previewSound", "Game sound on home previews", "Play each showcase clip's own audio"),
+      IN_APP ? (() => {
+        const cb = el("input", { type: "checkbox", checked: (p.appAudio || "media") === "media" });
+        cb.onchange = () => setPref("appAudio", cb.checked ? "media" : "direct");
+        return el("label", { className: "set-row" }, cb, el("div", {}, el("div", { textContent: "App game-sound fix" }),
+          el("div", { className: "hint", textContent: "Play emulator sound like a video. Turn off if games sound worse; takes effect on the next game" })));
+      })() : null,
       toggle("lite", "Lite mode", "Drop the scanlines, glow and animations"),
       raSettingsForm(),
       toggle("playingToasts", "Show “people playing now” popups", ""),
@@ -8087,6 +8132,16 @@ function toggleDrawer(open) {
 }
 
 /* ---- router ------------------------------------------------- */
+// Preview clips (home/play hero) must die with their page: a detached clip
+// kept playing its game audio over the game you launched (owner, S24 app).
+const PREVIEW_VIDS = new Set();
+function stopStrayMedia() {
+  for (const v of PREVIEW_VIDS) {
+    if (v.isConnected) continue;
+    try { if (v.__unlock) document.removeEventListener("pointerdown", v.__unlock); v.pause(); v.removeAttribute("src"); v.load(); } catch { /* */ }
+    PREVIEW_VIDS.delete(v);
+  }
+}
 function parseHash() {
   return location.hash.replace(/^#\/?/, "").split(/[/?]/).map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
 }
@@ -8201,6 +8256,7 @@ async function router() {
     }
   }
   if (a !== "q") $("#bar-search").hidden = true;
+  setTimeout(stopStrayMedia, 0); setTimeout(stopStrayMedia, 1500);
   window.scrollTo(0, 0);
   document.title = "RetroVerse";
   if (a === "s" && b) { setNav(null); return routeSystem(b); }
@@ -8338,15 +8394,9 @@ function placeAcctChip(c = $("#acct-chip")) {
 }
 ACCT_LEFT.addEventListener?.("change", () => placeAcctChip());
 function renderAcctChip() {
-  let c = $("#acct-chip");
-  if (!c) {
-    c = el("a", { id: "acct-chip", href: "#/profile", title: AUTH.user ? "Profile" : "Sign in" });
-    placeAcctChip(c);
-  }
-  c.replaceChildren(el("span", { className: "ac-av", textContent: AUTH.user ? AUTH.user.avatar : "👤" }),
-    el("span", { className: "ac-name", textContent: AUTH.user ? AUTH.user.display : "Sign in" }));
-  c.href = AUTH.user ? "#/profile" : "#/login";
-  c.title = AUTH.user ? "Profile" : "Sign in";
+  // 3.140: the account lives only in the side menu (owner request); the top
+  // bar keeps menu, tabs, logo and search.
+  $("#acct-chip")?.remove();
   const dl = $("#drawer-acct");
   if (dl) {
     dl.className = "drawer-acct" + (AUTH.user ? "" : " signin");
