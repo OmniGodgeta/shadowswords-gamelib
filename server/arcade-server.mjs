@@ -2788,17 +2788,23 @@ const server = http.createServer(async (req, res) => {
       }
       const t = u0.searchParams.get("t") || "";
       const rec = STREAM_TICKETS.get(t);
-      STREAM_TICKETS.delete(t);
+      // A secure ticket carries a per-session token that is revoked when the
+      // session ends, so it may be opened again (a reload, a restored tab, a
+      // browser that loads the link twice) until it expires. A plain ticket
+      // stays one-time.
+      if (rec && !rec.sessionToken) STREAM_TICKETS.delete(t);
       const cfg = rec && rec.exp > now() ? STREAM_SYSTEMS[rec.sys] : null;
-      if (!cfg) { res.writeHead(404, { ...CORS, "cache-control": "no-store" }).end("ticket expired"); return; }
+      const page = (code, title, text) => res.writeHead(code, { ...CORS, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+        .end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — RetroVerse</title><style>body{font:16px system-ui,sans-serif;background:#0d0f14;color:#e8eaf0;max-width:34rem;margin:12vh auto;padding:0 1.2rem}a{display:inline-block;margin-top:1rem;padding:.7rem 1.1rem;border-radius:.6rem;background:#7c5cff;color:#fff;text-decoration:none}</style><h1>${title}</h1><p>${text}</p><a href="/#/stream/${encodeURIComponent(rec?.sys || "bigscreen")}">Back to RetroVerse</a>`);
+      if (!cfg) { if (rec) STREAM_TICKETS.delete(t); page(404, "This stream link has expired", "Stream links work for a short time. Open the console page in RetroVerse and choose <b>Rejoin</b> to get a fresh link to the running session."); return; }
       const job = rec.jobId ? streamJobs.get(rec.jobId) : latestStreamJob.get(cfg.container);
       if (rec.jobId && (!job || latestStreamJob.get(cfg.container) !== job || job.cancelled || job.phase !== "running")) {
-        res.writeHead(409, { ...CORS, "cache-control": "no-store" }).end("This stream session has ended or been replaced."); return;
+        STREAM_TICKETS.delete(t); page(409, "This session has ended", "The game session for this link has ended or another game replaced it. Start it again from RetroVerse."); return;
       }
       if (rec.sessionToken) {
         const access = STREAM_ACCESS.identify(rec.sessionToken);
         if (!access || access.session.job !== job?.id || access.session.sys !== rec.sys) {
-          res.writeHead(403, { ...CORS, "cache-control": "no-store" }).end("This stream access has been revoked."); return;
+          STREAM_TICKETS.delete(t); page(403, "This stream access was revoked", "The session owner removed this access, or the session ended. Ask for a new invite in the party."); return;
         }
       } else if (job?.secure) {
         res.writeHead(403, { ...CORS, "cache-control": "no-store" }).end("A session access token is required."); return;

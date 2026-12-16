@@ -155,6 +155,14 @@ h1, h2, h3 { letter-spacing: -.01em; }
   .bar-btn { width: 44px; height: 44px; font-size: 26px; }
 }
 @media (max-width: 420px) { .brand .logo { width: min(48vw, 190px); } }
+/* Phones and the app: the profile chip lives top left (placeAcctChip), the
+   name shows beside the avatar when there is room, and the wordmark is sized
+   to the space between the two sides so nothing overlaps it. */
+#acct-chip.acct-left { padding: 4px; max-width: 34vw; gap: 6px; }
+@media (max-width: 700px) { .brand .logo { max-width: calc(100vw - 216px); height: auto; } }
+#acct-chip.acct-left .ac-av { font-size: 24px; width: 32px; height: 32px; display: grid; place-items: center; }
+#acct-chip.acct-left .ac-name { display: none; font-size: 12px; }
+@media (min-width: 480px) { #acct-chip.acct-left { padding: 4px 10px 4px 4px; } #acct-chip.acct-left .ac-name { display: block; } }
 .bar-search {
   position: absolute; inset: 0; z-index: 2; display: flex; align-items: center;
   padding: 0 clamp(10px, 3vw, 24px); background: var(--bg);
@@ -1565,7 +1573,8 @@ html.in-app .bar {
 /* Android app: nudge the RetroVerse wordmark higher and make it bigger. */
 html.in-app { --bar-h: 76px; }
 html.in-app .brand { transform: translateY(-3px); }
-html.in-app .brand .logo { height: 62px; width: auto; max-height: 62px; }
+html.in-app .brand .logo { height: auto; width: min(46vw, 200px, calc(100vw - 216px)); max-height: 62px; }
+html.in-app .bar-btn { width: 44px; height: 44px; font-size: 26px; }
 html.in-app #menu-btn { display: block; }
 html.in-app .bar-nav { display: none; }
 html.in-app #acct-chip { display: flex !important; }

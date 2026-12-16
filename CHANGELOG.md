@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.130 — Rejoin Big Screen, header fix (2026-12-16)
+- Stream links for secure sessions can be opened again while the session
+  runs (reload, restored tab, a browser loading the link twice). The bare
+  "ticket expired" text is replaced by a page that explains what happened and
+  links back to RetroVerse. Plain one-time links stay one-time. (Server,
+  `/stream/open`; live copy deployed.)
+- Big Screen page: when this device started the running session it shows
+  **Rejoin Big Screen** (fresh link from `/stream/reconnect` with the saved
+  session token) next to **Start over**. Verified live: same link twice,
+  bad link page, Rejoin reconnects with the token.
+- Header: on phones and in the app the profile chip moved top left beside
+  the menu, with the name shown when there is room; the wordmark is sized to
+  the space between, so the avatar no longer sits on "RetroVerse". Desktop
+  unchanged. Big Screen page lists its 20 consoles.
+
 ## Server (2026-12-16, RV-02: wider Big Screen)
 - Big Screen (ES-DE) lists 20 systems instead of 8: N64, PlayStation, PSP,
   DS, PC Engine, PC Engine CD, SuperGrafx, 32X, Sega CD, Famicom Disk System,

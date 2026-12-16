@@ -2951,10 +2951,13 @@ async function routeStream(sys) {
   }
   if (token !== state.render) return;
   if (sys === "bigscreen") {
+    const own = data.nowPlaying ? await savedStreamAccess(sys) : null;
+    if (token !== state.render) return;
     view.replaceChildren(hero({ kicker: "ES-DE · Preview", title: "Your library, one big screen",
-      desc: "Browse ES-DE on this PC from your phone, tablet or controller. This first preview includes Nintendo and Sega classics through the installed RetroArch cores, with its own settings and saves.",
+      desc: own ? "Your Big Screen session is still running. Rejoin to pick up where you left off, with the same controller seat." : "Browse ES-DE on this PC from your phone, tablet or controller. 20 consoles through the installed RetroArch cores, with their own settings and saves.",
       actions: [
-        { label: "Start Big Screen", primary: true, onClick: () => launchStream(sys, "es-de", null, "ES-DE", "Big Screen", data.nowPlaying) },
+        ...(own ? [{ label: "Rejoin Big Screen", primary: true, onClick: () => rejoinStream(sys, own) }] : []),
+        { label: own ? "Start over" : "Start Big Screen", primary: !own, onClick: () => launchStream(sys, "es-de", null, "ES-DE", "Big Screen", data.nowPlaying) },
         { label: "Controller setup", onClick: () => streamControllerSetup(sys) },
       ],
     }), el("section", { className: "pane" },
@@ -2965,8 +2968,8 @@ async function routeStream(sys) {
         el("li", { textContent: "Use Library in the stream to return from a game to ES-DE. A keyboard's Escape key also quits a game." }),
         el("li", { textContent: "Stream lets you change picture quality or reconnect to the same session." }),
         el("li", { textContent: "Use Exit in the stream to end the entire Big Screen session. Only one person controls this shared screen at a time." })),
-      el("p", { className: "hint", textContent: "Preview: SNES, NES, Game Boy, Game Boy Color, GBA, Mega Drive, Master System and Game Gear. More consoles will be enabled after launch, controls and return-to-library checks." }),
-      data.nowPlaying ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null));
+      el("p", { className: "hint", textContent: "Consoles: NES, SNES, N64, Famicom Disk System, Game Boy, Game Boy Color, GBA, DS, Master System, Mega Drive, Sega CD, 32X, Game Gear, SG-1000, PlayStation, PSP, PC Engine, PC Engine CD, SuperGrafx and Neo Geo." }),
+      data.nowPlaying && !own ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null));
     return;
   }
   if (token !== state.render) return;
@@ -3157,6 +3160,37 @@ function openStreamTicket(sys, hash) {
     })
     .catch((e) => { try { win?.close(); } catch { /* */ } toast(`Couldn't open the stream — ${e?.message || "server unavailable"}`); });
 }
+// Reopen a running session this device started. The server checks the saved
+// per-session token and issues a fresh stream link, so a closed tab or an
+// expired link never strands the owner outside their own game.
+async function savedStreamAccess(sys) {
+  const own = LS.get(`stream-own-${sys}`, null);
+  if (!own?.job || !own.token) return null;
+  try {
+    const r = await fetch(`${API}/stream/access?id=${encodeURIComponent(own.job)}`, { headers: { authorization: `Bearer ${own.token}` }, cache: "no-store" });
+    if (r.ok) return own;
+    if (r.status === 403) LS.set(`stream-own-${sys}`, null);
+  } catch { /* server unreachable: keep it for next time */ }
+  return null;
+}
+function rejoinStream(sys, own) {
+  const inApp = typeof IN_APP !== "undefined" && IN_APP;
+  const win = inApp ? null : window.open("", "_blank");
+  fetch(`${API}/stream/reconnect`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${own.token}` },
+    body: JSON.stringify({ job: own.job }) })
+    .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok || !d.url) throw new Error(d.error || "the session has ended"); return d.url; })
+    .then((url) => {
+      if (win) { win.location.href = url; watchStreamWindow(sys, win, own.job, own.token); }
+      else if (inApp) openStreamFrame(url);
+      else location.href = url;
+    })
+    .catch((e) => {
+      try { win?.close(); } catch { /* */ }
+      LS.set(`stream-own-${sys}`, null);
+      toast(`Couldn't rejoin — ${e?.message || "server unavailable"}`);
+      routeStream(sys);
+    });
+}
 function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   if (nowPlaying && !confirm(`${nowPlaying.who} is currently playing ${nowPlaying.name}. Launch ${gameName} and take over?`)) return;
   // Preparing stays in this tab. Opening about:blank first can background
@@ -3193,6 +3227,7 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
       if (!session.job) throw new Error("The launch was not confirmed. Refresh the console page before trying again.");
       await streamRequest("/stream/stop", { method: "POST", headers: { "content-type": "application/json", ...(session.streamToken ? { authorization: `Bearer ${session.streamToken}` } : {}) }, body: JSON.stringify({ sys, job: session.job }) });
       if (PARTY.streamAccess?.job === session.job) { PARTY.streamAccess = null; LS.set("stream-owner-access", null); partyRenderUI(); }
+      if (LS.get(`stream-own-${sys}`, null)?.job === session.job) LS.set(`stream-own-${sys}`, null);
       for (let i = 0; i < 12; i++) {
         const state = await streamRequest(session.job ? `/stream/job?id=${encodeURIComponent(session.job)}` : `/stream/status?sys=${encodeURIComponent(sys)}`);
         if (state.stopped === true || state.phase === "stopped") { phase.textContent = "Emulator stopped"; message.textContent = "The game is no longer running on the host."; done.hidden = false; return; }
@@ -3227,6 +3262,7 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
     session.job = result.job;
     session.openUrl = result.open || "";
     session.streamToken = result.streamToken || "";
+    if (session.streamToken) LS.set(`stream-own-${sys}`, { job: session.job, token: session.streamToken });
     if (session.streamToken && PARTY.id) {
       PARTY.streamAccess = { party: PARTY.id, job: session.job, sys, token: session.streamToken };
       LS.set("stream-owner-access", PARTY.streamAccess);
@@ -8011,11 +8047,23 @@ applyPrefs();
 window.toggleLite = () => { setPref("lite", !(prefs().lite === true)); toast(document.body.classList.contains("lite") ? "Lite mode on" : "Lite mode off"); };
 
 /* ---- account chip in the header ---------------------------- */
+// On phones and in the app the chip sits top left beside the menu button, so
+// the centred wordmark never runs under it. On wide screens it stays on the
+// right, clear of the Home/Play/Lounge/Library links.
+const ACCT_LEFT = matchMedia("(max-width: 700px)");
+function placeAcctChip(c = $("#acct-chip")) {
+  if (!c) return;
+  const left = (IN_APP || ACCT_LEFT.matches) && $(".bar-left");
+  if (left) { const nav = $("#bar-nav"); nav ? left.insertBefore(c, nav) : left.append(c); }
+  else ($("#bar-right") || $("#bar")).prepend(c);
+  c.classList.toggle("acct-left", !!left);
+}
+ACCT_LEFT.addEventListener?.("change", () => placeAcctChip());
 function renderAcctChip() {
   let c = $("#acct-chip");
   if (!c) {
     c = el("a", { id: "acct-chip", href: "#/profile", title: AUTH.user ? "Profile" : "Sign in" });
-    ($("#bar-right") || $(".bar-left") || $("#bar")).prepend(c);
+    placeAcctChip(c);
   }
   c.replaceChildren(el("span", { className: "ac-av", textContent: AUTH.user ? AUTH.user.avatar : "👤" }),
     el("span", { className: "ac-name", textContent: AUTH.user ? AUTH.user.display : "Sign in" }));
