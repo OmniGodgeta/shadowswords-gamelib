@@ -199,13 +199,37 @@ not a physical phone test. See `server/selkies-esde/README.md` for setup/data.
 - Add the new session to Android stream navigation and quit handling if it
   needs a new route or port.
 
-**Next slice:** physical-phone touch, Bluetooth/USB controller, audio listening,
-save/reload checks and delivery of the Android port mapping in a new APK.
+**2026-12-16: shelf widened from 8 to 20 systems.** Added N64, PlayStation,
+PSP, DS, PC Engine, PC Engine CD, SuperGrafx, 32X, Sega CD, Famicom Disk
+System, SG-1000 and Neo Geo after one game each booted headlessly (RetroArch
+under Xvfb with the real BIOS folder). Through the stream: Nintendo 64 (007:
+The World Is Not Enough) and PSP (300: March to Glory) launched from ES-DE
+with the virtual pad and ran. Fixed: ES-DE matches extensions
+case-sensitively (uppercase `.ISO` PSP games were missing), and RetroArch now
+uses the packaged X360 autoconfig instead of its fallback. Left out: CPS1/CPS2
+(clone romsets without their parents; FBNeo and MAME both refuse them),
+Mega Drive JP (mostly MD+ arranged-soundtrack packs), TurboGrafx-CD (same
+games as PC Engine CD). App 1.6.19 already carries the :8736 port mapping.
+
+**Next slice:** physical-phone touch, Bluetooth/USB controller, audio listening
+and save/reload checks (owner's phone).
 **Dependencies:** reliable session ownership and quit handling from RV-01. The
 prototype can use a known-good console while the PS3-specific issue is isolated.
 **Done when:** the complete launcher → game → launcher → leave flow works on a
 real phone with touch and a controller, as well as on desktop, with audio and
 session cleanup checked. No public desktop exposure.
+
+## Requested next after RV-02 — RV-12: arcade games in multiplayer
+
+**Asked by the owner 2026-12-16:** arcade games should work multiplayer.
+To settle first: which arcade path (browser-played MAME/FBNeo sets through
+EmulatorJS netplay and party rooms, and/or the streamed Naomi, Naomi 2 and
+Atomiswave seats in `selkies-flycast`). Known blocker: the CPS1/CPS2 folders
+hold clone romsets whose parent sets are missing (MAME and FBNeo both refuse
+`sf2hf`, `nemoj`, `dstlk`, `megamn2d`), so those need complete sets first.
+**Done when:** 2–4 players (remote, each with their own controller) can join
+the same arcade game, each controls their own player, coins/Start work per
+player, and leaving or rejoining doesn't break the session.
 
 ## Soon — RV-03: stream controls that suit the connection
 

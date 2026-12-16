@@ -2,8 +2,9 @@
 
 The installed host ES-DE AppImage and RetroArch run in a bubblewrap sandbox
 on Selkies' dedicated virtual display. This is not a stream of the owner's
-normal desktop. Eight classic systems are enabled; newer consoles require
-their own launch/input/return validation before being added.
+normal desktop. Twenty RetroArch systems are enabled (8 at first, 12 more on 2026-12-16
+after a headless boot of one game each; see `setup.py`). Other consoles
+need their own launch/input/return validation before being added.
 
 ## Setup
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## Server (2026-12-16, RV-02: wider Big Screen)
+- Big Screen (ES-DE) lists 20 systems instead of 8: N64, PlayStation, PSP,
+  DS, PC Engine, PC Engine CD, SuperGrafx, 32X, Sega CD, Famicom Disk System,
+  SG-1000 and Neo Geo join the eight classic ones. One game per new system
+  booted headlessly first; N64 and PSP were launched from ES-DE over the
+  stream. CPS1/CPS2, Mega Drive JP and TurboGrafx-CD stay out (see backlog).
+- ES-DE extension lists now include uppercase forms (it matches case
+  exactly; uppercase `.ISO` PSP games were missing).
+- Big Screen RetroArch uses `/usr/share/libretro/autoconfig` so the streamed
+  X360 pad gets its real profile instead of the fallback.
+- Backlog: RV-12 (arcade games in multiplayer) added after RV-02 at the
+  owner's request.
+
 ## 3.129 — Switch and Switch 2 on Lichii (2026-12-16)
 - **RV-01 closed by the owner** with Mario Kart 8 Deluxe's Citron boot crash
   as its known issue; it no longer happens on Lichii.

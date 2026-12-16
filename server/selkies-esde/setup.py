@@ -28,8 +28,8 @@ shared_tmp.chmod(0o1777)
 mapping = '030081b85e0400008e02000014010000,X360 Controller,a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,guide:b8,leftshoulder:b4,rightshoulder:b5,leftstick:b9,rightstick:b10,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,rightx:a3,righty:a4,lefttrigger:a2,righttrigger:a5,platform:Linux,'
 (esde / 'controllers/es_controller_mappings.cfg').write_text(mapping + '\n')
 
-# Restrict the prototype shelf to installed, simple RetroArch cores. More
-# consoles must pass a real launch/return test before being enabled here.
+# Restrict the shelf to installed RetroArch cores that have booted a game.
+# More consoles must pass a real launch/return test before being enabled here.
 systems = {
     'snes': ('Super Nintendo', 'snes9x', '.sfc .smc .zip .7z'),
     'nes': ('Nintendo Entertainment System', 'nestopia', '.nes .zip .7z'),
@@ -39,6 +39,23 @@ systems = {
     'megadrive': ('Mega Drive', 'genesis_plus_gx', '.md .gen .bin .zip .7z'),
     'mastersystem': ('Master System', 'genesis_plus_gx', '.sms .zip .7z'),
     'gamegear': ('Game Gear', 'genesis_plus_gx', '.gg .zip .7z'),
+    # Added 2026-12-16 after a headless boot of one game each (RetroArch
+    # under Xvfb, BIOS from ~/Games/bios). Left out: cps1/cps2 (clone sets
+    # whose parent romsets are missing; FBNeo and MAME both refuse them),
+    # megadrivejp (mostly MD+ arranged-soundtrack packs), tg-cd (same games
+    # as pcecd), genesis (same folder as megadrive).
+    'n64': ('Nintendo 64', 'mupen64plus_next', '.z64 .n64 .v64 .zip .7z'),
+    'psx': ('PlayStation', 'mednafen_psx_hw', '.cue .chd .pbp .m3u'),
+    'psp': ('PlayStation Portable', 'ppsspp', '.iso .cso .pbp .chd'),
+    'nds': ('Nintendo DS', 'melonds', '.nds .zip .7z'),
+    'pcengine': ('PC Engine', 'mednafen_pce_fast', '.pce .zip .7z'),
+    'pcecd': ('PC Engine CD', 'mednafen_pce_fast', '.cue .chd .ccd'),
+    'supergrafx': ('SuperGrafx', 'mednafen_supergrafx', '.sgx .pce .zip .7z'),
+    'sega32x': ('Sega 32X', 'picodrive', '.32x .zip .7z'),
+    'segacd': ('Sega CD', 'genesis_plus_gx', '.cue .chd .iso'),
+    'fds': ('Famicom Disk System', 'mesen', '.fds .zip .7z'),
+    'sg-1000': ('SG-1000', 'genesis_plus_gx', '.sg .zip .7z'),
+    'neogeo': ('Neo Geo', 'fbneo', '.zip .7z'),
 }
 root = ET.Element('systemList')
 for system, (title, core, extensions) in systems.items():
@@ -47,7 +64,9 @@ for system, (title, core, extensions) in systems.items():
     node = ET.SubElement(root, 'system')
     for tag, value in {
         'name': system, 'fullname': title,
-        'path': str(home / 'Games/roms' / system), 'extension': extensions,
+        # ES-DE matches extensions case-sensitively (PSP .ISO were skipped).
+        'path': str(home / 'Games/roms' / system),
+        'extension': ' '.join(e for x in extensions.split() for e in (x, x.upper())),
         'command': f'/usr/bin/retroarch --fullscreen --config {home}/.config/retroarch/retroarch.cfg -L /usr/lib/libretro/{core}_libretro.so %ROM%',
         'platform': system, 'theme': system,
     }.items():
@@ -80,6 +99,11 @@ savestate_directory = "{home}/.local/share/retroarch/states"
 input_exit_emulator = "escape"
 config_save_on_exit = "false"
 ''')
+# RetroArch said "X360 Controller (1118/654) not configured, using
+# fallback"; the packaged sdl2 profiles include that pad.
+lines = cfg.read_text()
+if 'joypad_autoconfig_dir' not in lines:
+    cfg.write_text(lines + 'joypad_autoconfig_dir = "/usr/share/libretro/autoconfig"\n')
 for name in ['saves', 'states']:
     (profile / '.local/share/retroarch' / name).mkdir(parents=True, exist_ok=True)
 for name in ['selkies_input_interposer.so', 'libudev.so.1.0.0-fake']:
