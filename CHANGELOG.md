@@ -19,10 +19,11 @@
   Metal Slug Player 2's coins raised credits 00→04 and their Start began the
   game; in D&D Players 2–4 each got their own coin slot ("PRESS START",
   CREDITS 1 each) and markers 2/3/4 at character select, host joined as 1.
-- **Not fixable in code:** the MAME folder is a MAME 0.37-era (MAME 2000)
-  romset; neither mame2003_plus, mame2003 nor FBNeo accepts it (dkong,
-  galaga, 1942, pacman fail even in a bare EmulatorJS page). Some CPS1
-  clones are incomplete (sf2hf, captcomm).
+- ~~Not fixable in code: the MAME folder is a MAME 0.37-era romset~~ —
+  **wrong, corrected the same day:** a file-by-file audit
+  (`ARCADE-ROMSET-AUDIT.md`) shows 1,781 of 2,309 MAME games complete for a
+  browser emulator; Mortal Kombat, The Simpsons, Asteroids, Donkey Kong Jr.
+  boot. dkong, pacman, 1942 (tried first) are incomplete sets.
 - Server, streamed Naomi/Atomiswave/Dreamcast (live copy deployed): Flycast mapping files for the stream's virtual pads are
   written at every launch. Flycast's default sent Back to its own menu,
   where any seat could choose Exit; arcade games had no coin button. Back is

@@ -240,9 +240,116 @@ player, and leaving or rejoining doesn't break the session.
   reachable by guests). Crazy Taxi (Dreamcast) Start reaches Mode Selection.
   Not yet seen: coin on a non-free-play Naomi/Atomiswave game, a 4-player
   Atomiswave title, the d-pad mapping in game.
-- **Blocked on romsets (owner's call):** the MAME folder is a MAME 0.37-era
-  set no browser core runs (needs a MAME 2003-Plus / 0.78 set); some CPS1
-  clones are incomplete (sf2hf, captcomm).
+- **Correction (same day):** the MAME folder is NOT a 0.37-era set. A
+  file-by-file audit (`ARCADE-ROMSET-AUDIT.md`, `tools/arcade-audit.py`)
+  shows 1,781 of 2,309 MAME games complete for a browser emulator (1,624 on
+  mame2003_plus, 102 more on mame2003, 55 on FBNeo); Mortal Kombat, The
+  Simpsons, Asteroids, Donkey Kong Jr. boot today. The ones tried before
+  (dkong, pacman, 1942) are among the 528 incomplete or unknown sets.
+  CPS1 110/136, CPS2 218/240, Neo Geo 113/113. Per-game emulator choice is
+  RV-16.
+
+## Requested 2026-12-16 — RV-13: a cleaner, modern header and menu
+
+**Asked by the owner:** redesign the top bar and the hamburger menu with
+better organisation, higher visual quality and some animation; a really
+modern look. Remove **Videos** (it only links to the owner's YouTube) and
+**Lounge** (it repeats other sections). Put **Big Screen** in Play. Rename
+and regroup freely so everything is easy to find.
+**Proposed grouping (to confirm with the owner):**
+- Top bar: Home · Play · Watch · Library, plus search and the account chip.
+- **Play:** Consoles, Big Screen, Arcade, PC games (RV-17), Surprise me,
+  Netplay / Play together.
+- **Watch & listen:** Movies, Live TV, Music.
+- **Yours:** Favorites, Continue playing / Cloud saves, Account, Contact.
+**Constraints:** `#/play`, `#/play/random`, `#/movies`, `#/netplay` are used
+by the app's shortcuts and must keep working. `#/videos` and `#/lounge`
+should redirect (old links, bookmarks) instead of 404ing. Update the
+"Top nav labels" line in AGENTS.md §5: the app does not read the labels
+(checked 2026-12-16, only the four hashes above). Header ids the app's
+account chip/back button logic uses stay (`#menu-btn`, `#back-btn`,
+`#bar-nav`, `#acct-chip`). Respect reduced-motion for the animations.
+**Done when:** the drawer opens with a smooth animation, groups read at a
+glance on a phone and desktop, no dead entries, Videos/Lounge are gone and
+their hashes redirect, Big Screen is one tap from Play.
+
+## Requested 2026-12-16 — RV-14: an organised Music section
+
+**Asked by the owner:** Music looks messy and names are hard to read.
+**Found (music/index.json, 32 "albums", 8,412 tracks):** folder names carry
+download tags ("Backstreet Boys - Discography 1995-2025 FLAC (Jamal The
+Moro…", "Dire Straits - Discography [FLAC Songs] [PMEDIA] ⭐️", "Nirvana -
+Discography 1989-2009 Mp3 320 kbps"); a whole discography is one album of
+100–1,668 tracks; track titles keep "2-10." prefixes or "Artist –" repeats,
+and some lose their first letters ("re they have no reflections").
+**Plan:** read tags (artist/album/track number/year, cover art) from the
+files on the server instead of folder names; group Artist → Album (year) →
+tracks; strip release-group and format tags; artist and album art; A–Z
+artist index and search; keep playlists like Classic Rock Hits/Club Hits as
+"Mixes".
+**Done when:** every artist shows real albums in order with clean titles and
+art, and no tag junk shows anywhere.
+
+## Requested 2026-12-16 — RV-15: every console looks great
+
+**Asked by the owner:** many consoles in the Consoles section have the wrong
+picture; make all images look great and redesign freely. Builds on RV-11.
+**Plan:** go through every tile on a phone and desktop, list wrong or weak
+pictures (wrong hardware, collages, low resolution, odd crops), replace them
+with one clean hardware photo or consistent artwork per console, and polish
+the grid (hover/press animation, consistent lighting, names). Owner reviews
+a contact sheet before it ships.
+
+## Requested 2026-12-16 — RV-16: arcade games with real names and the right emulator
+
+**Asked by the owner:** CPS2, Neo Geo and other arcade games have odd names
+(zip names like `1944j`, `19xxb`, `mslug`); rename them correctly.
+**Have:** `tools/arcade-audit.py` reads each emulator's official list (DAT),
+which carries the proper title, year and maker for every set, and which
+emulator has every file for each zip (`ARCADE-ROMSET-AUDIT.md`).
+**Plan:** build.py takes title/year/maker from the DAT ("1944: The Loop
+Master (Japan 000620)"), groups clones under their parent ("Street Fighter
+II" with regions/revisions as versions), records the best emulator per game
+(mame2003_plus / mame2003 / FBNeo / fbalpha2012_cps2) and the site uses it;
+incomplete sets are hidden or marked until replaced.
+**Done when:** arcade lists read like real game names, one entry per game
+with versions inside, and every listed game boots.
+
+## Requested 2026-12-16 — RV-17: PC games through streaming
+
+**Asked by the owner:** many PC games playable in RetroVerse via streaming;
+find the PC games installed on this machine.
+**Installed (2026-12-16 scan):** Steam: Dyson Sphere Program, Factorio,
+Geometry Wars 3: Dimensions Evolved, Geometry Wars: Retro Evolved, Kerbal
+Space Program, Monster Hunter Wilds, Monster Hunter: World, No Man's Sky,
+Palworld, Valheim. Other launchers/scripts: Clair Obscur: Expedition 33,
+Final Fantasy VII Rebirth (exits after the title screen on NVIDIA Linux),
+Metal Gear Solid 4 (black screen, unresolved), Command & Conquer: Red Alert
+2 + Yuri's Revenge, StarCraft: Remastered, Uncharted, Kitten Space Agency,
+KSP2 Redux, Waves 2: Notorious, Minecraft (ATLauncher), Roblox (Sober),
+Star Citizen (RSI launcher).
+**Approach to decide:** (a) a Selkies "PC" seat that runs the game on the
+host desktop session (Sunshine/Moonlight-style, one game at a time, the
+owner's GPU); (b) a dedicated container per game (heavy, many games won't
+run in a container). Must reuse the stream session rules (owner, seats,
+Exit), launch each game with its known-good script, stop it cleanly on
+Exit, and check VRAM first (a full 12 GB 5070 deadlocks the driver; see the
+2026-12-16 crash). Multiplayer seats only for local-co-op games.
+**Done when:** a PC game tile launches and streams in the app like Big
+Screen, with Exit closing the game, for the games that pass a check.
+
+## Requested 2026-12-16 — RV-18: browser consoles have no sound
+
+**Reported by the owner:** no sound on CPS1, N64, NES, Game Boy, SNES and
+others; streamed consoles have sound.
+**Checked 2026-12-16 (headless Chromium, desktop and app user agent):** the
+audio engine starts and produces output (Super Mario World, Tetris, The
+Simpsons measured audio), so the site generates sound. Still to find: the
+owner's device and path (Android app vs a browser), whether it ever worked,
+whether the in-game volume slider or phone media volume is low, and test on
+the physical phone via WebView remote debugging (AudioContext state).
+**Done when:** sound plays on the owner's phone in the app for each listed
+system.
 
 ## Soon — RV-03: stream controls that suit the connection
 
