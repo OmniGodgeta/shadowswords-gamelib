@@ -353,7 +353,7 @@ function npStateSyncAllowed() {
   return true;
 }
 // How often the host re-pushes its savestate. N64 states are big, so less often.
-const FAST_SYNC_SYS = new Set(["snes", "nes", "gb", "gbc", "gba", "megadrive", "genesis", "mastersystem", "gamegear", "sega32x", "neogeo", "neogeocd", "arcade", "mame", "fbneo", "atari2600", "atari7800", "pce", "pcengine", "fds", "lynx", "wonderswan", "ngp"]);
+const FAST_SYNC_SYS = new Set(["snes", "nes", "gb", "gbc", "gba", "megadrive", "genesis", "mastersystem", "gamegear", "sega32x", "neogeo", "neogeocd", "arcade", "mame", "fbneo", "cps1", "cps2", "atari2600", "atari7800", "pce", "pcengine", "fds", "lynx", "wonderswan", "ngp"]);
 // Fighting-game systems get a fast host-state correction. The guest keeps
 // playing on its own core, and the host state rewinds it about twice a second
 // instead of every six seconds, which is what made special moves land late.
@@ -5385,12 +5385,18 @@ async function routePlayGame(sys, romParam, resume = false) {
   // fail even though mupen64plus_next is available.
   window.EJS_core = EJS_LIBRETRO[core] || core;
   window.EJS_gameUrl = romUrl;
-  window.EJS_gameName = romName;
+  // Arcade emulators identify a game by its zip name (mslug.zip). The ROM
+  // arrives as a blob URL, so EmulatorJS names the file after EJS_gameName;
+  // without the extension FBNeo and MAME reported "romset not found".
+  const arcadeCore = ["arcade", "mame", "fbneo", "fbalpha2012_cps1", "fbalpha2012_cps2"].includes(core);
+  window.EJS_gameName = arcadeCore && sys !== "upload" ? file.split("/").pop() : romName;
   const ejsBase = emuData();
   window.EJS_pathtodata = ejsBase;
   window.EJS_startOnLoaded = true;
   const bios = sys !== "upload" && meta(sys).bios;
-  if (bios) window.EJS_biosUrl = ROM_BASE + "bios/" + encodeURIComponent(bios);
+  // FBNeo wants neogeo.zip as an archive; the server wraps it so EmulatorJS's
+  // unpacking leaves the zip itself in place.
+  if (bios) window.EJS_biosUrl = ROM_BASE + "bios/" + encodeURIComponent(bios) + (arcadeCore && /\.zip$/i.test(bios) ? "?wrap=1" : "");
   // EJS's own fullscreen button calls the standard Fullscreen API directly —
   // that's a silent no-op in the Android WebView (no onShowCustomView support
   // wired up there), so in-app it's a dead button. Hide it there; the more-menu

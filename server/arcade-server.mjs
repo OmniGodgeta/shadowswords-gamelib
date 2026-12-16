@@ -1264,8 +1264,39 @@ const flycastRealPath = (containerPath, hostPath) => {
   try { const real = fs.realpathSync(hostPath); if (real.startsWith(ARCADE_DRIVE)) return real; } catch { /* */ }
   return containerPath;
 };
+// Controller mappings for the stream's virtual pads (SDL "Xbox 360
+// Controller", one per seat, ports 0-3). Flycast's default sends Back to its
+// own menu, where any seat could pick Exit and end the host's game, and
+// arcade games had no coin button. Back is Coin (btn_d) on Naomi/Atomiswave
+// and unbound on Dreamcast; Guide (service) and the menu are unbound.
+// Codes are SDL GameController buttons/axes. Written at every launch so a
+// rebuilt container keeps them.
+const FLYCAST_PAD = "Xbox 360 Controller";
+function flycastMapping(arcade) {
+  const digital = [[0, "btn_a"], [1, "btn_b"], [2, arcade ? "btn_c" : "btn_x"], [3, arcade ? "btn_x" : "btn_y"],
+    [6, "btn_start"], [9, arcade ? "btn_z" : "btn_trigger_left"], [10, arcade ? "btn_y" : "btn_trigger_right"],
+    [11, "btn_dpad1_up"], [12, "btn_dpad1_down"], [13, "btn_dpad1_left"], [14, "btn_dpad1_right"]];
+  if (arcade) digital.push([4, "btn_d"]);
+  const analog = [["0-", "axis_left"], ["0+", "axis_right"], ["1-", "axis_up"], ["1+", "axis_down"],
+    ["2-", "axis2_left"], ["2+", "axis2_right"], ["3-", "axis2_up"], ["3+", "axis2_down"],
+    ["4+", "axis_trigger_left"], ["5+", "axis_trigger_right"]];
+  return `[emulator]\nmapping_name = RetroVerse stream pad${arcade ? " (arcade)" : ""}\ndead_zone = 10\nsaturation = 100\nrumble_power = 100\nversion = 3\n\n[digital]\n` +
+    digital.map(([c, n], i) => `bind${i} = ${c}:${n}`).join("\n") + "\n\n[analog]\n" +
+    analog.map(([c, n], i) => `bind${i} = ${c}:${n}`).join("\n") + "\n";
+}
+const flycastMappingCmd = (() => {
+  const dir = "/home/ubuntu/.config/flycast/mappings";
+  const files = [];
+  for (const arcade of [false, true]) {
+    const b64 = Buffer.from(flycastMapping(arcade)).toString("base64");
+    for (const inst of ["", ...[0, 1, 2, 3].map((n) => `-sdl_joystick_${n}`)]) {
+      files.push(`echo ${b64} | base64 -d > '${dir}/SDL_${FLYCAST_PAD}${inst}${arcade ? "_arcade" : ""}.cfg'`);
+    }
+  }
+  return `mkdir -p ${dir} && ${files.join(" && ")} && chown -R 1000:1000 ${dir} 2>/dev/null; `;
+})();
 const flycastLaunch = (p) =>
-  "mkdir -p /home/ubuntu/.local/share/flycast/data /home/ubuntu/.config/flycast && " +
+  "mkdir -p /home/ubuntu/.local/share/flycast/data /home/ubuntu/.config/flycast && " + flycastMappingCmd +
   // This Flycast build reads BIOS files from its data home itself, not data/
   // (Naomi failed with "cannot load BIOS naomi"; Dreamcast fell back to HLE).
   "for d in /home/ubuntu/.local/share/flycast/data /home/ubuntu/.local/share/flycast; do cp -n /opt/dc-bios/dc_boot.bin /opt/dc-bios/dc_flash.bin /opt/dc-bios/naomi.zip /opt/dc-bios/naomi2.zip /opt/dc-bios/awbios.zip \"$d/\" 2>/dev/null; done; " +
@@ -2353,6 +2384,28 @@ async function jellyfinProgress(id, play, ticks, played, stop) {
   } catch { return { ok: false }; }
 }
 
+// One-entry zip, method 0 (stored). Used by the ?wrap=1 BIOS route.
+const wrappedBios = new Map();
+function wrapInZip(name, data) {
+  const hit = wrappedBios.get(name);
+  if (hit && hit.size === data.length) return hit.buf;
+  const fname = Buffer.from(name, "utf8"), crc = zlib.crc32(data) >>> 0;
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(0, 6); local.writeUInt16LE(0, 8); local.writeUInt32LE(0, 10);
+  local.writeUInt32LE(crc, 14); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(fname.length, 26); local.writeUInt16LE(0, 28);
+  const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(0, 8); central.writeUInt32LE(0, 12); central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(data.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(fname.length, 28);
+  central.writeUInt32LE(0, 30); central.writeUInt32LE(0, 34); central.writeUInt32LE(0, 38); central.writeUInt32LE(0, 42);
+  const cdOffset = 30 + fname.length + data.length, cdSize = 46 + fname.length;
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(cdSize, 12); end.writeUInt32LE(cdOffset, 16);
+  const buf = Buffer.concat([local, fname, data, central, fname, end]);
+  wrappedBios.set(name, { size: data.length, buf });
+  return buf;
+}
+
 // ---- rate limiting + optional write token ------------------------------
 const rl = new Map();   // client identity -> [timestamps]
 function rateLimited(req, res, max, windowMs, scope = "default") {
@@ -3033,6 +3086,17 @@ const server = http.createServer(async (req, res) => {
   if (bm) {
     const name = decodeURIComponent(bm[1]);
     if (!BIOS_OK.has(name)) { res.writeHead(404, CORS).end("no"); return; }
+    // EmulatorJS unpacks a BIOS zip into loose files, but FBNeo only accepts
+    // neogeo.zip as an archive. ?wrap=1 serves the zip inside a one-entry
+    // stored zip, so unpacking leaves exactly neogeo.zip in place.
+    if (u.searchParams.get("wrap") === "1" && name.endsWith(".zip")) {
+      try {
+        const buf = wrapInZip(name, fs.readFileSync(path.join(BIOS, name)));
+        res.writeHead(200, { ...CORS, "content-type": "application/zip", "content-length": buf.length, "cache-control": "public, max-age=604800" });
+        res.end(req.method === "HEAD" ? undefined : buf);
+      } catch { res.writeHead(404, CORS).end("no"); }
+      return;
+    }
     try {
       const full = path.join(BIOS, name);
       const st = fs.statSync(full);

@@ -48,9 +48,25 @@ const bearer = (t) => ({ authorization: `Bearer ${t}` });
 
 // Open a stream link in its own page; report whether the Selkies websocket
 // connected and carried data, plus the final URL's role/token fragment.
-async function openStream(p, url, ms = 25000) {
+// INPUT_CHECK=1: each seat presses coin (Back) and Start on a virtual
+// standard gamepad and the owner's picture is saved after each step, to see
+// that the emulator gives every seat its own player (arcade coin slots).
+const INPUT_CHECK = process.env.INPUT_CHECK === "1";
+const OUT = process.env.OUT || "stream-handoff-out";
+const FAKE_PAD = () => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+  const pad = { id: "RetroVerse test pad (STANDARD GAMEPAD)", index: 0, connected: true, mapping: "standard",
+    timestamp: performance.now(), axes: [0, 0, 0, 0], buttons, vibrationActuator: null };
+  navigator.getGamepads = () => [pad, null, null, null];
+  window.__pad = {
+    set(i, down) { buttons[i] = { pressed: down, touched: down, value: down ? 1 : 0 }; pad.timestamp = performance.now(); },
+    connect() { const e = new Event("gamepadconnected"); Object.defineProperty(e, "gamepad", { value: pad }); window.dispatchEvent(e); },
+  };
+};
+async function openStream(p, url, ms = 25000, pad = false) {
   const tag = p.name;
   const page = await p.ctx.newPage();
+  if (pad) await page.addInitScript(FAKE_PAD);
   const ws = { opened: 0, frames: 0, closed: 0 };
   page.on("websocket", (w) => {
     ws.opened++;
@@ -165,6 +181,29 @@ try {
   check(da.body?.slot === 3, `second friend's seat is 3 (${JSON.stringify(da.body)})`);
   const seats = (await api(A, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: A.cid, action: "cancel" }) })).body?.seats || [];
   check(seats.map((x) => x.slot).join() === "2,3", `party shows seats 2 and 3 (${JSON.stringify(seats.map((x) => [x.slot, x.who]))})`);
+
+  if (INPUT_CHECK) {
+    fs.mkdirSync(OUT, { recursive: true });
+    const shot = async (name) => { await ownerView.page.screenshot({ path: `${OUT}/${SYS}-${name}.png` }); log(`  saved ${OUT}/${SYS}-${name}.png`); };
+    const seatPage = async (p, slot) => {
+      const t = await api(p, "/stream/ticket", { method: "POST", body: JSON.stringify({ sys: SYS, cid: p.cid, party }) });
+      const v = await openStream(p, t.body.url, 25000, true);
+      await v.page.evaluate(() => window.__pad.connect());
+      await sleep(2500);
+      log(`  ${p.name} reopened with a gamepad as ${v.role} (${v.ws.frames} frames), seat ${slot}`);
+      return v;
+    };
+    const press = async (v, btn) => { await v.page.evaluate((b) => window.__pad.set(b, true), btn); await sleep(180); await v.page.evaluate((b) => window.__pad.set(b, false), btn); await sleep(700); };
+    const bIn = await seatPage(B, 2), dIn = await seatPage(D, 3);
+    await sleep(Number(process.env.INPUT_WAIT || 20) * 1000);
+    await shot("input-0-before");
+    await press(bIn, 8); await sleep(1500); await shot("input-1-p2-coin");
+    await press(bIn, 9); await sleep(3000); await shot("input-2-p2-start");
+    await press(dIn, 8); await sleep(1500); await shot("input-3-p3-coin");
+    await press(dIn, 9); await sleep(3000); await shot("input-4-p3-start");
+    check(true, "input check screenshots saved (judge them by eye)");
+    await bIn.page.close(); await dIn.page.close();
+  }
 
   const tbFake = await api(D, "/party/turn", { method: "POST", headers: bearer(dView.token), body: JSON.stringify({ id: party, action: "takeback", targetCid: B.cid }) });
   check(tbFake.status === 403, `a guest cannot take another guest's seat (${tbFake.status})`);

@@ -543,7 +543,7 @@ EMU_CORE = {
     "wonderswan": "ws", "wonderswancolor": "ws", "ngp": "ngp", "ngpc": "ngp",
     "virtualboy": "vb", "colecovision": "coleco",
     "c64": "c64", "vic20": "vic20", "plus4": "plus4",
-    "psx": "psx", "psp": "psp", "neogeo": "arcade", "cps1": "arcade", "cps2": "arcade",
+    "psx": "psx", "psp": "psp", "neogeo": "arcade", "cps1": "arcade", "cps2": "fbalpha2012_cps2",  # current FBNeo needs CPS2 .key files these sets lack
     "mame": "mame", "3do": "3do", "amiga": "amiga", "amiga500": "amiga", "dos": "dos",
 }
 # 'sufami' dropped: needs the Sufami Turbo base cart (not in the BIOS pack) as a

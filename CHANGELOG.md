@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.134 — RV-12: arcade multiplayer, browser side (2026-12-16)
+- **Browser arcade games were not booting at all** (single player too).
+  EmulatorJS gets the ROM as a blob URL and names the file after
+  `EJS_gameName`, which had no extension, so FBNeo/MAME never found
+  `mslug.zip`; and it unpacks the BIOS zip, but FBNeo only accepts
+  `neogeo.zip` as an archive. Fixes: arcade cores get the zip name as
+  `EJS_gameName`; the server serves `/roms/bios/<zip>?wrap=1` (the BIOS zip
+  inside a one-entry stored zip, so unpacking leaves `neogeo.zip`).
+- **CPS2 moves to `fbalpha2012_cps2`** (build.py + systems.json): current
+  FBNeo needs CPS2 `.key` files and none of the 240 sets has one. Verified:
+  Dungeons & Dragons: Tower of Doom, X-Men vs. Street Fighter, Alien vs.
+  Predator boot. CPS1 stays on FBNeo (better than fbalpha2012_cps1 here).
+- CPS1/CPS2 join the netplay "video" list (guests see the host's screen,
+  host state correction every 0.8 s) like Neo Geo.
+- Verified with `tools/netplay-e2e.mjs four`: Metal Slug and D&D Tower of
+  Doom pass (4 seats, 5th refused, rejoin, freed seat taken). In-game: in
+  Metal Slug Player 2's coins raised credits 00→04 and their Start began the
+  game; in D&D Players 2–4 each got their own coin slot ("PRESS START",
+  CREDITS 1 each) and markers 2/3/4 at character select, host joined as 1.
+- **Not fixable in code:** the MAME folder is a MAME 0.37-era (MAME 2000)
+  romset; neither mame2003_plus, mame2003 nor FBNeo accepts it (dkong,
+  galaga, 1942, pacman fail even in a bare EmulatorJS page). Some CPS1
+  clones are incomplete (sf2hf, captcomm).
+- Server, streamed Naomi/Atomiswave/Dreamcast (live copy deployed, **not yet
+  verified**): Flycast mapping files for the stream's virtual pads are
+  written at every launch. Flycast's default sent Back to its own menu,
+  where any seat could choose Exit; arcade games had no coin button. Back is
+  now Coin (`btn_d`) on Naomi/Atomiswave and unbound on Dreamcast. A first
+  Power Stone 2 seat test (before this change) showed seat 3 joining as
+  Player 3, so seats map to players.
+- `tools/stream-handoff-e2e.mjs`: `INPUT_CHECK=1` reopens seats 2 and 3 with
+  a virtual gamepad, presses coin and Start, and saves the owner's picture.
+
 ## 3.133 — launch progress bar (2026-12-16)
 - Streamed-console launches (Big Screen and every console) show a progress
   bar under the phase. It is approximate: each server phase (checking,
