@@ -16,6 +16,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { execFile } from "node:child_process";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { streamCatalog, streamFailure, streamOpenFailure, streamProcessPresent, ownsStreamSession, launchHoldFromJobPoll, attachStreamChecks, streamSummary, searchStreamCatalogs } from "./stream-support.mjs";
 import { cancelPartyTurn, prunePartyTurns, requestPartyTurn, resolvePartyTurn } from "./party-turns.mjs";
@@ -967,6 +968,71 @@ async function serveIptv(req, res) {
     res.writeHead(200, { ...CORS, "content-type": "audio/x-mpegurl", "content-length": buf.length,
       "cache-control": "public, max-age=1800" }).end(req.method === "HEAD" ? undefined : buf);
   } catch { res.writeHead(502, CORS).end("iptv catalog unavailable — no cache and upstream unreachable"); }
+}
+
+// ---- in-app TV relay ---------------------------------------------------------
+// About a fifth of the channels are plain http (blocked on this https page)
+// and many https ones send no CORS headers, so RetroVerse's own player could
+// not play them and the app handed channels to VLC. /iptv/play relays a
+// channel so it plays inside RetroVerse. It is not an open proxy: it serves
+// only URLs in the cached catalog, plus the playlist/segment/key URLs those
+// playlists list (rewritten to point back here).
+let iptvAllowed = { mtime: 0, set: new Set() };
+const iptvEmitted = new Map(); // url -> expiry
+function iptvUrlAllowed(url) {
+  try {
+    const m = fs.statSync(IPTV_CACHE).mtimeMs;
+    if (m !== iptvAllowed.mtime) iptvAllowed = { mtime: m, set: new Set(iptvUrls(fs.readFileSync(IPTV_CACHE, "utf8"))) };
+  } catch { /* no catalog yet */ }
+  if (iptvAllowed.set.has(url)) return true;
+  const exp = iptvEmitted.get(url);
+  return !!exp && exp > Date.now();
+}
+function iptvEmit(url) {
+  if (iptvEmitted.size > 50000) { const t = Date.now(); for (const [k, v] of iptvEmitted) if (v < t) iptvEmitted.delete(k); if (iptvEmitted.size > 50000) iptvEmitted.clear(); }
+  iptvEmitted.set(url, Date.now() + 6 * 60 * 60 * 1000);
+  return "/iptv/play?u=" + encodeURIComponent(url);
+}
+function iptvRewritePlaylist(text, baseUrl) {
+  const abs = (ref) => { try { const u = new URL(ref, baseUrl); return /^https?:$/.test(u.protocol) ? u.toString() : null; } catch { return null; } };
+  return text.split(/\r?\n/).map((line) => {
+    const t = line.trim();
+    if (!t) return line;
+    if (t.startsWith("#")) return line.replace(/URI="([^"]+)"/g, (all, ref) => { const a = abs(ref); return a ? `URI="${iptvEmit(a)}"` : all; });
+    const a = abs(t);
+    return a ? iptvEmit(a) : line;
+  }).join("\n");
+}
+async function serveIptvPlay(req, res, u0) {
+  const url = String(u0.searchParams.get("u") || "");
+  if (!/^https?:\/\//i.test(url) || !iptvUrlAllowed(url)) { res.writeHead(403, CORS).end("not a catalog channel"); return; }
+  const host = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
+  if (!host || host === "localhost" || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|0\.|\[)/.test(host)) { res.writeHead(403, CORS).end("blocked host"); return; }
+  const ac = new AbortController();
+  res.on("close", () => ac.abort());
+  const timer = setTimeout(() => ac.abort(), 15000);
+  try {
+    const headers = { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) RetroVerse TV" };
+    if (req.headers.range) headers.range = req.headers.range;
+    const r = await fetch(url, { headers, redirect: "follow", signal: ac.signal });
+    clearTimeout(timer);
+    const type = r.headers.get("content-type") || "";
+    const isList = /mpegurl/i.test(type) || /\.m3u8?(\?|$)/i.test(new URL(r.url).pathname + new URL(r.url).search);
+    if (isList && r.ok) {
+      const text = await r.text();
+      if (text.trimStart().startsWith("#EXTM3U")) {
+        const out = Buffer.from(iptvRewritePlaylist(text, r.url), "utf8");
+        res.writeHead(200, { ...CORS, "content-type": "application/vnd.apple.mpegurl", "content-length": out.length, "cache-control": "no-store" }).end(out);
+        return;
+      }
+      res.writeHead(502, CORS).end("not a playlist"); return;
+    }
+    const out = { ...CORS, "content-type": type || "application/octet-stream", "cache-control": "no-store" };
+    for (const h of ["content-length", "content-range", "accept-ranges"]) if (r.headers.get(h)) out[h] = r.headers.get(h);
+    res.writeHead(r.status, out);
+    if (!r.body || req.method === "HEAD") { res.end(); return; }
+    Readable.fromWeb(r.body).on("error", () => res.destroy()).pipe(res);
+  } catch { clearTimeout(timer); if (!res.headersSent) res.writeHead(502, CORS).end("channel unreachable"); else res.destroy(); }
 }
 
 // ---- streamed consoles (real emulator + GPU, via Selkies) ----------------
@@ -2239,18 +2305,52 @@ async function discordInfo(req, res) {
 }
 
 // ---- Jellyfin proxy (config-gated) ----------------------------------
+// Jellyfin 12 accepts only the Authorization header (X-Emby-Token and
+// ?api_key= now get 401). Responses are piped, not buffered, so HLS segments
+// and ranged video reads start at once and memory stays flat.
+const JF_ONLY_GET = /^(Users(\/[^/]+\/Items(\/Resume|\/[^/]+)?)?|Items(\/[^/]+(\/Images\/.+|\/PlaybackInfo)?)?|Genres|Videos\/[^/]+\/.+|Audio\/[^/]+\/.+|System\/Info\/Public)$/;
 async function jellyfinProxy(req, res, rest, u) {
   const base = cfg().jellyfinUrl || "http://127.0.0.1:8096";
   const key = cfg().jellyfinKey;
   if (!key) return jsonRes(res, 501, { error: "jellyfin not configured" });
+  // The server key is an admin key: expose only what the Movies page reads.
+  if (!JF_ONLY_GET.test(rest) || rest.includes("..")) { res.writeHead(404, CORS).end(); return; }
   const target = base.replace(/\/$/, "") + "/" + rest + (u.search || "");
+  const ac = new AbortController();
+  res.on("close", () => ac.abort());
   try {
-    const r = await fetch(target, { headers: { "X-Emby-Token": key } });
-    const buf = Buffer.from(await r.arrayBuffer());
-    res.writeHead(r.status, { ...CORS, "content-type": r.headers.get("content-type") || "application/octet-stream",
-      "cache-control": "no-store" });
-    res.end(req.method === "HEAD" ? undefined : buf);
-  } catch (e) { res.writeHead(502, CORS).end("jellyfin: " + e.message); }
+    const headers = { authorization: `MediaBrowser Client="RetroVerse", Device="arcade-server", DeviceId="retroverse-arcade", Version="1", Token="${key}"` };
+    if (req.headers.range) headers.range = req.headers.range;
+    const r = await fetch(target, { method: req.method, headers, signal: ac.signal });
+    const out = { ...CORS, "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "no-store" };
+    for (const h of ["content-length", "content-range", "accept-ranges"]) if (r.headers.get(h)) out[h] = r.headers.get(h);
+    res.writeHead(r.status, out);
+    if (req.method === "HEAD" || !r.body) { res.end(); return; }
+    Readable.fromWeb(r.body).on("error", () => res.destroy()).pipe(res);
+  } catch (e) { if (!res.headersSent) res.writeHead(502, CORS).end("jellyfin unavailable"); else res.destroy(); }
+}
+
+// RetroVerse's own movie player: save the resume point for the shared
+// (first non-admin) Jellyfin user so "Continue watching" works, and end the
+// transcode when the player closes instead of waiting for Jellyfin's idle
+// timeout.
+let jfShareUser = null;
+async function jellyfinProgress(id, play, ticks, played, stop) {
+  const base = (cfg().jellyfinUrl || "http://127.0.0.1:8096").replace(/\/$/, ""), key = cfg().jellyfinKey;
+  if (!key) return { ok: false };
+  const headers = { authorization: `MediaBrowser Client="RetroVerse", Device="arcade-server", DeviceId="retroverse-arcade", Version="1", Token="${key}"`, "content-type": "application/json" };
+  try {
+    if (!jfShareUser) {
+      const us = await (await fetch(`${base}/Users`, { headers, signal: AbortSignal.timeout(5000) })).json();
+      jfShareUser = (us.find((u) => !u.Policy?.IsAdministrator) || us[0] || {}).Id || null;
+    }
+    if (jfShareUser && (ticks != null || played)) {
+      await fetch(`${base}/UserItems/${id}/UserData?userId=${jfShareUser}`, { method: "POST", headers, signal: AbortSignal.timeout(5000),
+        body: JSON.stringify(played ? { Played: true, PlaybackPositionTicks: 0 } : { PlaybackPositionTicks: Math.max(0, Math.floor(ticks)) }) });
+    }
+    if (stop) await fetch(`${base}/Videos/ActiveEncodings?deviceId=rv-${encodeURIComponent(play)}&playSessionId=${encodeURIComponent(play)}`, { method: "DELETE", headers, signal: AbortSignal.timeout(5000) });
+    return { ok: true };
+  } catch { return { ok: false }; }
 }
 
 // ---- rate limiting + optional write token ------------------------------
@@ -2703,6 +2803,7 @@ const server = http.createServer(async (req, res) => {
     const th = P.match(/^\/thumb\/(.+)$/);
     if (th && (req.method === "GET" || req.method === "HEAD")) { serveThumb(req, res, th[1]); return; }
     if (P === "/iptv/index.m3u" && (req.method === "GET" || req.method === "HEAD")) { serveIptv(req, res); return; }
+    if (P === "/iptv/play" && (req.method === "GET" || req.method === "HEAD")) { if (rateLimited(req, res, 1200, 60000, "iptvplay")) return; serveIptvPlay(req, res, u0); return; }
     const strList = P.match(/^\/stream\/([^/]+)\/list$/);
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
     if (P === "/stream/game" && req.method === "GET") {
@@ -2901,6 +3002,16 @@ const server = http.createServer(async (req, res) => {
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
         launchStreamGame(req, res, String(body?.sys || ""), body);
       }).catch(() => res.writeHead(400, CORS).end("bad body"));
+      return;
+    }
+    if (P === "/jellyfin-progress" && req.method === "POST") {
+      if (rateLimited(req, res, 120, 60000, "jfprogress")) return;
+      readBody(req, 1024).then(async (buf) => {
+        let b = {}; try { b = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
+        const id = String(b.id || ""), play = String(b.play || "");
+        if (!/^[0-9a-f]{32}$/.test(id) || !/^[A-Za-z0-9_-]{8,64}$/.test(play)) { jsonRes(res, 400, { error: "bad request" }); return; }
+        jsonRes(res, 200, await jellyfinProgress(id, play, Number.isFinite(b.ticks) ? b.ticks : null, !!b.played, !!b.stop));
+      }).catch(() => jsonRes(res, 400, { error: "bad request" }));
       return;
     }
     const jf = P.match(/^\/jellyfin\/(.*)$/);

@@ -59,7 +59,6 @@ if (IN_APP) document.documentElement.classList.add("in-app");
 const extTarget = { target: "_blank", rel: "noopener" };      // keep the signal the app hooks on
 const ROM_BASE = SELF_HOSTED ? "/roms/" : TS + "/roms/";       // needs Funnel when off-tailnet
 const MUSIC_BASE = SELF_HOSTED ? "/music/" : TS + "/music/";
-const MOVIES_URL = TS + ":8443/";                               // opens in a new tab
 const EMU_DATA_DEFAULT = SELF_HOSTED ? "/emulatorjs/" : "https://cdn.emulatorjs.org/stable/data/";
 // the native wrapper may inject window.__ssEjsBase (a local http://127.0.0.1:<port>/emulatorjs/
 // server backed by an on-device cache) to make the emulator itself work offline —
@@ -2831,10 +2830,9 @@ function tvCard(c) {
       el("div", { className: "t", textContent: c.name }),
       el("div", { className: "s", textContent: c.group ? c.group : `Channel ${c.number || "—"}` })));
 }
-function openTvChannel(c) {
-  if (IN_APP && window.SSTV) { window.SSTV.postMessage(JSON.stringify(c)); return; }
-  playStream(c);
-}
+// Channels play inside RetroVerse. In the app, VLC is offered only as a
+// fallback button when a channel will not play here.
+function openTvChannel(c) { playStream(c); }
 
 // ---- iptv-org catalog (thousands of free channels) -----------------------
 // Proxied through arcade-server (see serveIptv) rather than fetched directly
@@ -3395,8 +3393,11 @@ function playStream(c) {
         el("button", { className: "cc-x", ariaLabel: "Close", textContent: "✕", onclick: () => close() })),
       video, status,
       el("div", { className: "tv-player-acts" },
-        el("button", { className: "btn btn-ghost sm", textContent: "Open stream in a new tab",
-          onclick: () => window.open(c.url, "_blank", "noopener") }))));
+        IN_APP && window.SSTV
+          ? el("button", { className: "btn btn-ghost sm", textContent: "Play in VLC instead",
+            onclick: () => { close(); window.SSTV.postMessage(JSON.stringify(c)); } })
+          : el("button", { className: "btn btn-ghost sm", textContent: "Open stream in a new tab",
+            onclick: () => window.open(c.url, "_blank", "noopener") }))));
   let hls = null, dead = false;
   const close = () => {
     dead = true;
@@ -3405,25 +3406,35 @@ function playStream(c) {
     o.remove();
   };
   const fail = (msg) => { if (dead) return; status.textContent = msg; status.classList.add("bad"); };
-  video.onerror = () => fail("This channel didn't respond. Try another, or open the stream directly.");
-  video.onplaying = () => { if (!dead) { status.textContent = "Playing"; status.classList.remove("bad"); } };
+  // Plain-http channels can't play on this https page, and many https ones
+  // refuse cross-site playback; the home server relays those (catalog
+  // channels only). https channels try direct first to spare home upload.
+  const RELAY = SELF_HOSTED ? "/iptv/play?u=" : TS + "/iptv/play?u=";
   const isHls = /\.m3u8(\?|$)/i.test(c.url);
-  const nativeHls = !!video.canPlayType("application/vnd.apple.mpegurl");
-  if (isHls && !nativeHls) {
-    loadHls().then((Hls) => {
-      if (dead) return;
-      if (Hls && Hls.isSupported()) {
-        hls = new Hls({ enableWorker: true, lowLatencyMode: false });
-        hls.on(Hls.Events.ERROR, (_e, data) => {
-          if (data && data.fatal) fail(`Stream error (${data.details || "network"}). Try another channel or open the stream directly.`);
-        });
-        hls.loadSource(c.url); hls.attachMedia(video);
-      } else { video.src = c.url; video.play?.().catch(() => {}); }
-    }).catch(() => { if (!dead) { video.src = c.url; video.play?.().catch(() => {}); } });
-  } else {
-    video.src = c.url;
-    video.play?.().catch(() => {});
-  }
+  let relayed = false;
+  const attempt = (src) => {
+    try { hls && hls.destroy(); } catch { /* */ } hls = null;
+    // hls.js first: Chrome's newer native HLS rejected channels hls.js plays.
+    if (isHls) {
+      loadHls().then((Hls) => {
+        if (dead) return;
+        if (Hls && Hls.isSupported()) {
+          hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+          hls.on(Hls.Events.ERROR, (_e, data) => { if (data && data.fatal) retry(`Stream error (${data.details || "network"}).`); });
+          hls.loadSource(src); hls.attachMedia(video);
+        } else { video.src = src; video.play?.().catch(() => {}); }
+      }).catch(() => { if (!dead) { video.src = src; video.play?.().catch(() => {}); } });
+    } else { video.src = src; video.play?.().catch(() => {}); }
+  };
+  const retry = (why) => {
+    if (dead) return;
+    if (!relayed) { relayed = true; status.textContent = `Tuning ${c.name} through RetroVerse…`; attempt(RELAY + encodeURIComponent(c.url)); return; }
+    fail(`${why} This channel isn't responding right now — try another${IN_APP && window.SSTV ? ", or Play in VLC" : ""}.`);
+  };
+  video.onerror = () => retry("This channel didn't respond.");
+  video.onplaying = () => { if (!dead) { status.textContent = "Playing"; status.classList.remove("bad"); } };
+  if (/^http:/i.test(c.url) && location.protocol === "https:") { relayed = true; attempt(RELAY + encodeURIComponent(c.url)); }
+  else attempt(c.url);
   uiRoot().append(o);
 }
 
@@ -3500,12 +3511,12 @@ async function routeTv() {
   view.replaceChildren(el("div", { className: "wrap" },
     el("section", { className: "shelf", style: "padding:22px 0 8px" },
       el("div", { className: "shelf-head" }, el("h1", { textContent: "Live TV" })),
-      el("p", { className: "hint", textContent: "Thousands of free channels from iptv-org. In the app, channels open in VLC; in a browser they play right here." }),
+      el("p", { className: "hint", textContent: "Thousands of free channels from iptv-org, playing right here in RetroVerse." }),
       favTop,
       el("div", { className: "tv-controls" }, search, groupSel),
       status, list,
       el("p", { style: "margin-top:16px" },
-        el("a", { className: "btn btn-ghost sm", href: "https://github.com/iptv-org/iptv", ...extTarget, textContent: "IPTV source ↗" })))));
+        IN_APP ? null : el("a", { className: "btn btn-ghost sm", href: "https://github.com/iptv-org/iptv", ...extTarget, textContent: "IPTV source ↗" })))));
   search.oninput = () => { query = search.value.trim(); shown = PAGE; draw(); };
   groupSel.onchange = () => { group = groupSel.value; shown = PAGE; draw(); };
   draw();
@@ -6243,7 +6254,8 @@ function controlsPanel(core, sys) {
 const JF = (SELF_HOSTED ? "" : TS) + "/jellyfin/";
 const jfImg = (it) => it.ImageTags && it.ImageTags.Primary
   ? `${JF}Items/${it.Id}/Images/Primary?maxWidth=320&tag=${it.ImageTags.Primary}` : null;
-const jfOpen = (id) => MOVIES_URL + "web/#/details?id=" + id;
+const fmtTicks = (t) => { const s = Math.floor(t / 1e7), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? `${h}:${String(m).padStart(2, "0")}` : String(m)) + ":" + String(x).padStart(2, "0"); };
 let _jfUser;
 const jfUser = () => _jfUser ||= fetch(`${JF}Users`).then((r) => r.json())
   .then((us) => (us.find((u) => !u.Policy?.IsAdministrator) || us[0] || {}).Id).catch(() => null);
@@ -6255,15 +6267,71 @@ async function movieShelf(title, url) {
   return shelf({ title, count: items.length, tiles: items.slice(0, 20).map((it) => movieCard(it)) });
 }
 
+// Shown when the home server's movie catalog can't be read. Movies play only
+// inside RetroVerse, so this offers a retry rather than a link out.
 function movieLinkoutPane() {
-  const host = (() => { try { return new URL(MOVIES_URL).host; } catch { return MOVIES_URL; } })();
-  return el("section", { className: "pane" },
+  return el("section", { className: "pane center" },
     el("div", { className: "big-emoji", textContent: "🎬" }),
     el("h1", { textContent: "Movie library" }),
-    el("p", { textContent: "The full film & TV collection, streamed from the home server" + (IN_APP ? "." : ". Opens the Jellyfin player in a new tab — sign in with the shared account.") }),
-    el("a", { className: "btn btn-primary", href: MOVIES_URL, ...extTarget, textContent: IN_APP ? "Open the movie library" : "Open the movie library ↗" }),
-    el("div", { className: "hint" }, "Jellyfin at ", el("code", { textContent: host }),
-      " — if it doesn't load, the server may be off or you're not on the tailnet."));
+    el("p", { role: "alert", textContent: "The movie library isn't answering right now. The home server may be starting up or its movie service is off." }),
+    el("button", { className: "btn btn-primary", textContent: "Try again", onclick: () => routeMovies() }));
+}
+
+// RetroVerse's own movie player. Jellyfin transcodes to HLS (H.264/AAC, so
+// old AVI/MPEG-4 files and HEVC both play in a phone WebView) through the
+// arcade-server proxy, which holds the Jellyfin key. The resume point is
+// saved every 15 s and on close, so "Continue watching" picks it up.
+function moviePlay(full, startTicks = 0) {
+  document.getElementById("movie-modal")?.remove();
+  document.getElementById("tv-player-overlay")?.remove();
+  const play = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const q = new URLSearchParams({ MediaSourceId: full.Id, DeviceId: `rv-${play}`, PlaySessionId: play,
+    VideoCodec: "h264", AudioCodec: "aac", MaxAudioChannels: "2", TranscodingMaxAudioChannels: "2",
+    SegmentContainer: "ts", MaxStreamingBitrate: "8000000", AllowVideoStreamCopy: "true", AllowAudioStreamCopy: "true" });
+  const src = `${JF}Videos/${full.Id}/master.m3u8?${q}`;
+  const video = el("video", { className: "tv-video", controls: true, autoplay: true, playsInline: true });
+  const status = el("div", { className: "hint tv-status", textContent: `Loading ${full.Name}…` });
+  const o = el("div", { id: "tv-player-overlay", className: "tv-player-overlay movie-player",
+    onclick: (e) => { if (e.target === o) close(); } },
+    el("div", { className: "tv-player-card" },
+      el("div", { className: "tv-player-head" },
+        el("div", {}, el("strong", { textContent: full.Name }),
+          el("div", { className: "hint", textContent: [full.ProductionYear, full.OfficialRating].filter(Boolean).join(" · ") })),
+        el("button", { className: "cc-x", ariaLabel: "Close", textContent: "✕", onclick: () => close() })),
+      video, status));
+  let hls = null, dead = false, timer = 0;
+  const startSecs = startTicks / 1e7;
+  const report = (extra = {}) => {
+    const secs = video.currentTime || 0, dur = video.duration || (full.RunTimeTicks || 0) / 1e7;
+    const played = dur > 0 && secs / dur > 0.92;
+    return fetch(`${API}/jellyfin-progress`, { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: full.Id, play, ticks: Math.floor(secs * 1e7), played, ...extra }) }).catch(() => {});
+  };
+  const close = () => {
+    if (dead) return; dead = true;
+    clearInterval(timer);
+    if ((video.currentTime || 0) > 5) report({ stop: true }); else report({ stop: true, ticks: undefined, played: false });
+    try { hls && hls.destroy(); } catch { /* */ }
+    try { video.pause(); video.removeAttribute("src"); video.load(); } catch { /* */ }
+    o.remove(); setLandscape(false);
+    document.removeEventListener("keydown", onKey);
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  video.onplaying = () => { if (!dead) { status.textContent = ""; status.classList.remove("bad"); } };
+  video.onerror = () => { if (!dead) { status.textContent = "This movie couldn't start. Try again in a moment."; status.classList.add("bad"); } };
+  video.onloadedmetadata = () => { if (!hls && startSecs > 0) video.currentTime = startSecs; };
+  loadHls().then((Hls) => {
+    if (dead) return;
+    if (!Hls?.isSupported()) { video.src = src; video.play?.().catch(() => {}); return; }
+    hls = new Hls({ enableWorker: true, startPosition: startSecs > 0 ? startSecs : -1, maxBufferLength: 30 });
+    hls.on(Hls.Events.ERROR, (_e, d) => { if (d?.fatal && !dead) { status.textContent = `Playback error (${d.details || "network"}). Close and try again.`; status.classList.add("bad"); } });
+    hls.loadSource(src); hls.attachMedia(video);
+  }).catch(() => { if (!dead) { video.src = src; video.play?.().catch(() => {}); } });
+  timer = setInterval(() => { if (!video.paused && video.currentTime > 5) report(); }, 15000);
+  uiRoot().append(o);
+  setLandscape(true);
+  setTimeout(() => { try { video.focus(); } catch { /* */ } }, 200);
 }
 
 function movieCard(it) {
@@ -6278,7 +6346,9 @@ function movieCard(it) {
   return a;
 }
 async function movieDetail(it) {
-  const full = await fetch(`${JF}Items/${it.Id}?Fields=Overview,Genres,People`).then((r) => r.json()).catch(() => it);
+  const uid = await jfUser();
+  const full = await fetch(uid ? `${JF}Users/${uid}/Items/${it.Id}` : `${JF}Items/${it.Id}?Fields=Overview,Genres,People`).then((r) => r.ok ? r.json() : it).catch(() => it);
+  const resume = full.UserData?.PlaybackPositionTicks || 0;
   const back = full.BackdropImageTags && full.BackdropImageTags[0]
     ? `${JF}Items/${full.Id}/Images/Backdrop/0?maxWidth=1200&tag=${full.BackdropImageTags[0]}` : jfImg(full);
   const o = el("div", { id: "movie-modal", role: "dialog", ariaModal: "true", tabIndex: -1,
@@ -6292,8 +6362,10 @@ async function movieDetail(it) {
           full.RunTimeTicks && Math.round(full.RunTimeTicks / 600000000) + " min",
           (full.Genres || []).slice(0, 3).join(", "), full.OfficialRating].filter(Boolean).join("  ·  ") }),
         full.Overview && el("p", { className: "mv-ov", textContent: full.Overview }),
-        el("a", { className: "btn btn-primary", href: jfOpen(full.Id), ...extTarget,
-          textContent: IN_APP ? "Play in Jellyfin" : "Play in Jellyfin ↗" }))));
+        el("div", { className: "mv-acts" }, ...(resume > 0 ? [
+          el("button", { className: "btn btn-primary", textContent: `▶ Resume from ${fmtTicks(resume)}`, onclick: () => moviePlay(full, resume) }),
+          el("button", { className: "btn", textContent: "Start over", onclick: () => moviePlay(full, 0) }),
+        ] : [el("button", { className: "btn btn-primary", textContent: "▶ Play", onclick: () => moviePlay(full, 0) })])))));
   uiRoot().append(o);
 }
 
@@ -6320,8 +6392,7 @@ async function routeMovies() {
     el("option", { value: "CommunityRating,SortName", textContent: "Top rated" }));
   const box = el("div", {});
   const head = el("div", { className: "shelf-head" }, el("h2", { textContent: "Movies" }),
-    el("span", { className: "count", id: "mv-count", textContent: total.toLocaleString() }),
-    el("a", { href: MOVIES_URL, ...extTarget, textContent: "Open Jellyfin ›" }));
+    el("span", { className: "count", id: "mv-count", textContent: total.toLocaleString() }));
 
   const shelves = el("div");
   view.replaceChildren(el("div", { className: "wrap" },

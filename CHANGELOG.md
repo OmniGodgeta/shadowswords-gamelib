@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.131 — Movies and TV stay inside RetroVerse (2026-12-16)
+- **Movies play in RetroVerse.** New built-in player (`moviePlay`): Jellyfin
+  transcodes to HLS (H.264/AAC) through the arcade-server proxy, so AVI/MPEG-4,
+  MKV and HEVC files all play in the app's WebView. Resume / Start over in
+  the detail card; the position is saved every 15 s and on close
+  (`POST /jellyfin-progress`, shared non-admin user) so Continue watching
+  works; closing ends the transcode. "Play in Jellyfin ↗" and "Open
+  Jellyfin ›" links removed; when the catalog is unreachable the page offers
+  Try again instead of a link out. Verified: 2,544 movies listed, playback
+  runs, no external tab opened.
+- **Root cause of the browser hand-off:** Jellyfin 12 rejects `X-Emby-Token`
+  (401), so the proxy's catalog calls failed and the page fell back to the
+  external Jellyfin link. The proxy now sends `Authorization: MediaBrowser
+  Token=…`, pipes responses (Range passed through) instead of buffering, and
+  only serves the paths the Movies page uses (the key is an admin key).
+- **Live TV plays in RetroVerse in the app too** (was handed to VLC). New
+  server relay `/iptv/play` for plain-http channels (blocked on an https page)
+  and https channels without CORS: serves only catalog URLs and the
+  playlist/segment URLs their playlists list, rewritten to come back through
+  it; private/tailnet hosts refused. https channels try direct first. The
+  player prefers hls.js (Chrome's native HLS failed on channels hls.js
+  plays). VLC stays as a "Play in VLC instead" fallback button in the app.
+  Sample check: 19 of 22 random channels played; the 3 others are dead
+  upstream. Music already played in RetroVerse (unchanged).
+- Server changes deployed to the live `~/arcade-server.mjs`.
+
 ## 3.130 — Rejoin Big Screen, header fix (2026-12-16)
 - Stream links for secure sessions can be opened again while the session
   runs (reload, restored tab, a browser loading the link twice). The bare

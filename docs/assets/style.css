@@ -1739,3 +1739,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 .stream-frame-rotate { top: calc(max(8px, env(safe-area-inset-top)) + 46px); font-size: 16px; }
 html.stream-frame-open, html.stream-frame-open body { overflow: hidden; }
+
+/* RetroVerse movie player (moviePlay) and detail buttons */
+.mv-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.movie-player .tv-player-card { max-width: min(1280px, 96vw); }
+.movie-player .tv-video { max-height: calc(100vh - 120px); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .movie-player { padding: 0; }
+  .movie-player .tv-player-card { max-width: 100vw; border-radius: 0; border: 0; padding: 6px 10px; }
+  .movie-player .tv-video { max-height: calc(100vh - 56px); border-radius: 0; }
+}
