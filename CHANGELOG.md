@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.132 — Big Screen stays in the app (2026-12-16)
+- In the Android app, **Open game stream** opened the phone's browser: the
+  app's `window.open` hands URLs to the browser, and the page's fallback then
+  also loaded the link in the app (spending the one-time link twice, the
+  earlier "ticket expired"). In the app it now plays in the full-screen
+  in-app stream frame (`openStreamFrame`, like party Watch and Rejoin), after
+  closing the modal launch dialog. Closing the frame refreshes the console
+  page, so it offers Rejoin (session still running) or Start (after Exit).
+  Verified with the app user agent: frame opens, stream connects, nothing
+  sent to the browser, Rejoin shown after ✕.
+
 ## 3.131 — Movies and TV stay inside RetroVerse (2026-12-16)
 - **Movies play in RetroVerse.** New built-in player (`moviePlay`): Jellyfin
   transcodes to HLS (H.264/AAC) through the arcade-server proxy, so AVI/MPEG-4,

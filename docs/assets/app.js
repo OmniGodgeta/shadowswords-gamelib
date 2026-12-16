@@ -3130,6 +3130,9 @@ function closeStreamFrame(silent) {
   document.documentElement.classList.remove("stream-frame-open");
   setLandscape(false);
   if (!silent && history.state?.rvStreamFrame) history.back();
+  // Refresh the console page so it offers Rejoin (session still running) or
+  // Start (it was ended with Exit).
+  setTimeout(() => { const m = /^#\/stream\/([a-z0-9]+)$/.exec(location.hash); if (m) routeStream(m[1]); }, 400);
 }
 window.addEventListener("popstate", () => { if (document.getElementById("stream-frame")) closeStreamFrame(true); });
 window.addEventListener("message", (e) => {
@@ -3207,6 +3210,11 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   open.onclick = () => {
     if (!session.job || session.cancelled) return;
     const href = session.openUrl || `${API}/stream/open?job=${encodeURIComponent(session.job)}`;
+    // In the app, window.open hands the URL to the phone's browser (and the
+    // fallback below then loaded it a second time in the app, spending the
+    // one-time link twice). Play in the full-screen in-app frame instead,
+    // like party Watch and Rejoin; the modal dialog would sit above it.
+    if (IN_APP) { session.opened = true; dialog.close(); openStreamFrame(href); return; }
     // This is a real navigation during a user gesture, with no empty tab and
     // no expiring pre-issued ticket waiting in a background page.
     win = window.open(href, "_blank");
