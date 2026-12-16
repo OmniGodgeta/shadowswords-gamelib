@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.137 — RV-14: Music organised by artist and album (2026-12-16)
+- Server (`arcade-server.mjs`, live copy synced): the Music index is built
+  from each file's own tags (artist, album, year, disc, track), read once in
+  the background with ffprobe (8,412 files in 74 s) and cached in
+  `~/.local/share/ssw-arcade/music-tags.json`; only new or changed files are
+  re-read. Untagged files (Bob Marley, The Doors) use folder/file names.
+  Download tags ("FLAC", "[PMEDIA] ⭐️", "vtwin88cube", "Mp3 320kbps",
+  "(2CD)"…) are stripped; "CD 1/CD 2" folders join into one album; artist
+  names fixed (AC-DC → AC/DC, NIRVANA → Nirvana, composer lists → the
+  series). Folders with many artists become Mixes (Classic Rock Hits, Club
+  Hits, Greatest Hits Ever, YT Music), with "Artist – Title" per song and
+  YouTube junk ("(Official Video)", "(Lyrics)", video ids) removed.
+  Result: 26 artists, 539 albums, 5 mixes (was 32 folder "albums").
+  New `/music/cover/<track>` serves each album's own cover.
+- Music page rebuilt: overview (search across artists/albums/songs, Mixes,
+  round artist cards with an A–Z jump bar), artist pages (Albums by year,
+  then Singles & EPs; shuffle the artist), album pages (big cover, disc
+  headings, ♡ favorites). Index shape and `window.SSMusic` unchanged; the
+  player reports the song's own artist.
+- Favorites are now saved by file, so they survive library changes; the old
+  position-based favorites are dropped.
+- Halo and Metal Gear Solid folders hold no audio (a .rar and images), so
+  they don't appear.
+
 ## 3.136 — RV-13: new header and side menu (2026-12-16)
 - Header: frosted-glass bar with a moving brass line; top tabs Home / Play /
   Watch & listen / Library sit in a pill with a highlight that slides to the

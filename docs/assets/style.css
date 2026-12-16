@@ -1857,3 +1857,66 @@ html.in-app.playing .drawer, html.in-app.playing .drawer-scrim { display: none !
   .drawer.open .drawer-group, .bar::after { animation: none; }
 }
 body.lite .bar::after { animation: none; }
+
+/* ---- RV-14: Music — artists, albums, mixes (3.137) ------------------- */
+.music-page { padding-top: 26px; }
+.mu-head { margin: 0 0 18px; }
+.mu-head h1 { margin: 4px 0 6px; font-size: clamp(28px, 4vw, 44px); }
+.mu-sub { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.mu-sub a { color: var(--text); font-weight: 700; }
+.mu-sub a:hover { color: var(--cyan); }
+.mu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mu-crumbs { display: flex; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.mu-crumbs a { color: var(--muted); } .mu-crumbs a:hover { color: var(--cyan); }
+.mu-search {
+  width: 100%; max-width: 640px; height: 46px; margin: 0 0 8px; padding: 0 18px 0 44px;
+  border-radius: 999px; border: 1px solid var(--line-2); color: var(--text); font-size: 15px;
+  background: var(--bg-1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbbda8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 16px 50% / 18px;
+  outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.mu-search:focus { border-color: var(--cyan); box-shadow: var(--glow-cyan); }
+.mu-sec { padding: 18px 0 6px; }
+.mu-sec h2 { margin: 0 0 12px; font-size: 20px; }
+.mu-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.mu-sec-head h2 { margin: 0; }
+.mu-az { display: flex; flex-wrap: wrap; gap: 2px; }
+.mu-az button { min-width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-weight: 800; font-size: 12.5px; cursor: pointer; }
+.mu-az button:hover, .mu-az button:focus-visible { background: var(--bg-2); color: var(--cyan); outline: none; }
+.mu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 18px 16px; }
+.mu-grid.small { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+@media (max-width: 560px) { .mu-grid { grid-template-columns: repeat(2, 1fr); gap: 14px 12px; } .mu-grid.small { grid-template-columns: repeat(3, 1fr); } }
+.mu-card { display: block; min-width: 0; color: var(--text); border-radius: 14px; padding: 8px; margin: -8px; transition: background .18s; }
+.mu-card:hover, .mu-card:focus-visible { background: var(--bg-2); outline: none; }
+.mu-art { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--bg-2); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.mu-art.round { border-radius: 50%; }
+.mu-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.mu-card:hover .mu-img { transform: scale(1.04); }
+.mu-ph { display: grid; place-items: center; font-size: 44px; font-weight: 900; color: var(--gold);
+  background: radial-gradient(circle at 30% 25%, rgba(240,195,106,.25), transparent 60%), linear-gradient(135deg, #3a2b1d, #1a1510); }
+.mu-play {
+  position: absolute; right: 8px; bottom: 8px; width: 42px; height: 42px; border-radius: 50%; border: 0;
+  background: var(--pink); color: #fff; font-size: 16px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+  opacity: 0; transform: translateY(6px); transition: opacity .18s, transform .18s;
+}
+.mu-card:hover .mu-play, .mu-card:focus-visible .mu-play, .mu-play:focus-visible { opacity: 1; transform: none; }
+@media (hover: none) { .mu-play { opacity: 1; transform: none; width: 36px; height: 36px; font-size: 14px; } }
+.mu-t { margin-top: 9px; font-weight: 750; font-size: 14px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mu-s { margin-top: 3px; color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mu-artist { text-align: center; }
+.mu-card.nowplaying .mu-t { color: var(--cyan); }
+.mu-album { display: flex; gap: clamp(16px, 3vw, 32px); align-items: flex-end; margin-bottom: 22px; flex-wrap: wrap; }
+.mu-album-art { width: clamp(150px, 26vw, 250px); aspect-ratio: 1; border-radius: 12px; overflow: hidden; flex: none; box-shadow: 0 16px 48px rgba(0,0,0,.55); }
+.mu-album-info { flex: 1; min-width: 240px; }
+.mu-album-info h1 { margin: 2px 0 8px; font-size: clamp(26px, 4vw, 46px); line-height: 1.08; }
+.mu-kind { margin-top: 10px; font-size: 11.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.mu-disc { padding: 16px 12px 6px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.music-page .track { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; }
+.music-page .tk-txt { min-width: 0; display: flex; flex-direction: column; }
+.music-page .tk-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-page .tk-txt small { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-fav { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--dim); font-size: 18px; cursor: pointer; }
+.tk-fav:hover { color: var(--text); background: var(--bg-2); } .tk-fav.on { color: var(--pink); }
+.music-page .queue-panel { margin-top: 22px; }
+.music-page .track { padding: 7px 12px; min-height: 52px; }
+.music-page .track.playing .num::before { content: none; }
+.music-page .track.playing .num { color: var(--pink); font-weight: 800; }

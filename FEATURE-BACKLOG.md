@@ -290,6 +290,9 @@ artist index and search; keep playlists like Classic Rock Hits/Club Hits as
 "Mixes".
 **Done when:** every artist shows real albums in order with clean titles and
 art, and no tag junk shows anywhere.
+**Status 2026-12-16 (3.137): done.** Tag-based index + new Music page. Left:
+Bob Marley has no cover art in its folders; the Halo/MGS folders hold a
+.rar instead of audio (extract them to show up).
 
 ## Requested 2026-12-16 — RV-15: every console looks great
 

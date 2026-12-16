@@ -395,49 +395,232 @@ function embeddedArt(file) {
 const artCacheDir = path.join(DATA, "music-art");
 try { fs.mkdirSync(artCacheDir, { recursive: true }); } catch { /* */ }
 
-let musicCache = null, musicAt = 0;
-function musicIndex(req, res) {
-  if (musicCache && Date.now() - musicAt < 120000) {
-    res.writeHead(200, { ...CORS, "content-type": "application/json" }).end(musicCache);
-    return;
-  }
-  const albums = [];
-  const loose = [];
-  try {
-    for (const ent of fs.readdirSync(MUSIC, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (ent.name.startsWith(".")) continue;
-      if (ent.isDirectory()) {
-        const dir = path.join(MUSIC, ent.name);
-        const tracks = [];
-        let folderImg = null;
-        const walk = (d, prefix) => {
-          for (const t of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-            if (t.name.startsWith(".")) continue;
-            const rel = prefix ? `${prefix}/${t.name}` : t.name;
-            if (t.isDirectory()) walk(path.join(d, t.name), rel);
-            else if (AUDIO_EXT.has(path.extname(t.name).toLowerCase())) {
-              tracks.push({ title: t.name.replace(/\.[^.]+$/, "").replace(/^\d+[\s.\-_]+/, ""), file: `${ent.name}/${rel}` });
-            } else if (!folderImg && IMG_EXT_RE.test(t.name)) {
-              folderImg = `${ent.name}/${rel}`;
-            }
-          }
-        };
-        walk(dir, "");
-        // prefer a well-known cover filename at the album root
-        for (const c of FOLDER_ART) { if (fs.existsSync(path.join(dir, c))) { folderImg = `${ent.name}/${c}`; break; } }
-        if (tracks.length) {
-          const hasArt = !!folderImg || (fs.existsSync(path.join(artCacheDir, encodeURIComponent(ent.name) + ".jpg")));
-          albums.push({ name: ent.name, tracks, art: hasArt || undefined });
+// RV-14 (3.137): the Music index is built from the files' own tags
+// (artist / album / year / disc / track), read once with ffprobe in the
+// background and cached in DATA/music-tags.json (keyed by path, size, mtime).
+// Folders are grouped into real albums under each artist; folders with many
+// artists (playlists, YouTube likes) become "mixes". Untagged files fall back
+// to folder/file names. The shape stays { albums: [{ name, tracks }] } plus
+// artist/album/year/kind/cover, because the player (and the app's SSMusic
+// bridge) address tracks by album/track index.
+const TAGS_FILE = path.join(DATA, "music-tags.json");
+let musicTags = {};
+try { musicTags = JSON.parse(fs.readFileSync(TAGS_FILE, "utf8")); } catch { /* first run */ }
+let tagScan = null;
+const TAG_KEYS = new Set(["artist", "album_artist", "album", "title", "track", "disc", "date"]);
+function probeTags(full) {
+  return new Promise((resolve) => execFile("ffprobe",
+    ["-v", "quiet", "-of", "json", "-show_entries", "format_tags:stream=codec_type", full],
+    { timeout: 20000, maxBuffer: 4 << 20 }, (err, out) => {
+      const t = {};
+      try {
+        const j = JSON.parse(out);
+        for (const [k, v] of Object.entries(j.format?.tags || {})) {
+          const kk = k.toLowerCase();
+          if (TAG_KEYS.has(kk)) t[kk] = String(v).slice(0, 300);
         }
-      } else if (AUDIO_EXT.has(path.extname(ent.name).toLowerCase())) {
-        loose.push({ title: ent.name.replace(/\.[^.]+$/, ""), file: ent.name });
+        if ((j.streams || []).some((x) => x.codec_type === "video")) t.pic = 1;
+      } catch { /* untagged or unreadable */ }
+      resolve(t);
+    }));
+}
+function saveMusicTags() {
+  try { fs.writeFileSync(TAGS_FILE + ".tmp", JSON.stringify(musicTags)); fs.renameSync(TAGS_FILE + ".tmp", TAGS_FILE); } catch { /* */ }
+}
+function scanMusicTags(files) {
+  if (tagScan) return;
+  const todo = files.filter((f) => { const c = musicTags[f.rel]; return !c || c.s !== f.size || c.m !== f.mtime; });
+  if (!todo.length) return;
+  console.log(`[music] reading tags of ${todo.length} files`);
+  let i = 0, n = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const f = todo[i++];
+      musicTags[f.rel] = { s: f.size, m: f.mtime, t: await probeTags(f.full) };
+      if (++n % 250 === 0) { saveMusicTags(); musicCache = null; }
+    }
+  };
+  tagScan = Promise.all([0, 1, 2, 3].map(worker)).then(() => {
+    const live = new Set(files.map((f) => f.rel));
+    for (const k of Object.keys(musicTags)) if (!live.has(k)) delete musicTags[k];
+    saveMusicTags(); musicCache = null;
+    console.log(`[music] tags done (${n} read)`);
+  }).catch(() => {}).finally(() => { tagScan = null; });
+}
+
+const FORMAT_TAG_RE = /\s*[\[({](?:[^\])}]*?\b(?:flac|mp3|320|kbps|cbr|vbr|v0|web|24[- ]?bit|16[- ]?bit|hi-?res|khz|pmedia|vinyl|remaster(?:ed)? by|@\d+|discography|jwb|cdm|\d+\s*albums?|rap|by [a-z0-9]+)\b[^\])}]*)[\])}]/gi;
+const DISC_RE = /\s*(?:[\[(]\s*)?\b(?:cd|disc|disk)\s*(\d+)\b(?:\s*[-–:]\s*[^\])]*)?(?:\s*[\])])?/i;
+function cleanText(x) {
+  return String(x || "").replace(/⭐️|⭐/g, "").replace(FORMAT_TAG_RE, "").replace(/\s*@\s*\d+\b/g, "")
+    .replace(/\s+(?:mp3|flac)\b(?:\s+\d+\s*kbps)?\s*$/i, "")
+    .replace(/\s+(?:vtwin88cube|jamal the moroccan|\d{2})\s*$/i, "").replace(/\s{2,}/g, " ").replace(/\s+[-–]\s*$/, "").trim();
+}
+function cleanAlbumName(x) {
+  let a = cleanText(x);
+  a = a.replace(/\s*[\[(]\s*(?:\d+\s*x?\s*cd|cd\s*\d+|disc\s*\d+|disk\s*\d+|\d+\s*cd's?|2cd|3xcd|japan|compilation)\s*[\])]/gi, "");
+  a = a.replace(/\s+(?:cd|disc|disk)\s*\d+\s*$/i, "");
+  return a.replace(/\s{2,}/g, " ").trim();
+}
+const lc = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "");
+const ARTIST_FIX = { "acdc": "AC/DC", "gamefreak": "Pokémon", "junichimasuda": "Pokémon", "50cents": "50 Cent" };
+function prettyArtist(a, folder) {
+  let x = cleanText(a).replace(/\s*[-–]\s*(?:studio\s+)?discography.*$/i, "").trim();
+  if (ARTIST_FIX[lc(x)]) return ARTIST_FIX[lc(x)];
+  if (x.split(",").length >= 3 || x.split("/").length >= 3) return cleanFolderName(folder); // composer lists
+  if (x.length > 3 && x === x.toUpperCase() && /[A-Z]{4}/.test(x)) x = x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  return x;
+}
+function cleanFolderName(f) {
+  const x = cleanText(f).replace(/\s*[-–]\s*(?:studio\s+)?discography.*$/i, "").replace(/^va\s*[-–]\s*/i, "").trim();
+  if (/^pkmn/i.test(x)) return "Pokémon";
+  return x.replace(/[-_]+/g, (m) => (x.includes(" ") ? m : " "));
+}
+function yearOf(x) { const m = String(x || "").match(/\b(19[5-9]\d|20[0-4]\d)\b/); return m ? +m[1] : 0; }
+function albumFromDir(dir, artist) {
+  let d = cleanText(dir).replace(/\s*[\[(]\s*\d+\s*x?\s*cd\s*[\])]/gi, "");
+  d = d.replace(/^[\[(]?(19|20)\d\d[\])]?\s*[-–.]?\s*/, "");
+  const ar = lc(artist);
+  const parts = d.split(/\s+[-–]\s+/);
+  const kept = parts.filter((p, k) => !(k < parts.length - 1 && (lc(p) === ar || /^(19|20)\d\d$/.test(p.trim()))));
+  return cleanAlbumName(kept.join(" - ")) || d;
+}
+function cleanTitle(title, artist, fromFile) {
+  let t = String(title || "");
+  if (fromFile) t = t.replace(/\.[^.]+$/, "").replace(/^\d{1,3}(?:[-.]\d{1,3})?\s*[-–._]*\s*/, "");
+  t = t.replace(/\s*\[[A-Za-z0-9_-]{11}\]\s*$/, "")                     // YouTube id
+    .replace(/\s*[\[(](?:official\s*)?(?:music\s*|lyrics?\s*|hd\s*|4k\s*)?(?:video|audio|visualizer|lyric video)[^\])]*[\])]/gi, "")
+    .replace(/\s*[\[(](?:hd|hq|4k|explicit|lyrics?|audio|visualizer|official)[\])]/gi, "");
+  for (const a of [artist].filter(Boolean)) {
+    const re = new RegExp("^(?:" + a.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\\s*[-–]\\s*)+", "i");
+    t = t.replace(re, "");
+  }
+  return t.replace(/\s{2,}/g, " ").trim() || String(title || "");
+}
+const num = (x) => { const m = String(x || "").match(/\d+/); return m ? +m[0] : 0; };
+const sortName = (x) => x.replace(/^the\s+/i, "").toLowerCase();
+
+let musicCache = null, musicAt = 0;
+function buildMusicIndex() {
+  const files = [];
+  const walk = (d, rel) => {
+    let ents = [];
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.name.startsWith(".")) continue;
+      const r = rel ? `${rel}/${e.name}` : e.name, full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full, r);
+      else if (AUDIO_EXT.has(path.extname(e.name).toLowerCase())) {
+        try { const st = fs.statSync(full); files.push({ rel: r, full, size: st.size, mtime: Math.round(st.mtimeMs) }); } catch { /* */ }
       }
     }
-    if (loose.length) albums.unshift({ name: "Singles", tracks: loose });
-  } catch (e) { /* dir missing */ }
-  musicCache = JSON.stringify({ albums });
-  musicAt = Date.now();
-  res.writeHead(200, { ...CORS, "content-type": "application/json", "cache-control": "public, max-age=120" }).end(musicCache);
+  };
+  walk(MUSIC, "");
+  scanMusicTags(files);
+  // group by top-level folder ("" = loose files)
+  const tops = new Map();
+  for (const f of files) {
+    const k = f.rel.includes("/") ? f.rel.slice(0, f.rel.indexOf("/")) : "";
+    if (!tops.has(k)) tops.set(k, []);
+    tops.get(k).push({ ...f, t: musicTags[f.rel]?.t || {} });
+  }
+  const albums = new Map();           // key -> album
+  const addTrack = (key, base, tr) => {
+    let a = albums.get(key);
+    if (!a) { a = { ...base, tracks: [], _years: {}, _pic: null }; albums.set(key, a); }
+    a.tracks.push(tr);
+    if (tr._year) a._years[tr._year] = (a._years[tr._year] || 0) + 1;
+    if (!a._pic || (tr._pic && !a._picHas)) { a._pic = tr.file; a._picHas = !!tr._pic; }
+  };
+  for (const [top, list] of tops) {
+    const counts = new Map();
+    for (const f of list) {
+      const aa = f.t.album_artist && !/various|soundtrack/i.test(f.t.album_artist) ? f.t.album_artist : f.t.artist;
+      if (aa) { const k = lc(aa); counts.set(k, { n: (counts.get(k)?.n || 0) + 1, name: counts.get(k)?.name || aa }); }
+    }
+    const ranked = [...counts.values()].sort((x, y) => y.n - x.n);
+    const tagged = ranked.reduce((n, x) => n + x.n, 0);
+    const isMix = top === "" || (ranked.length >= 6 && (ranked[0]?.n || 0) < tagged * 0.5);
+    const folderArtist = cleanFolderName(top);
+    const artist = isMix ? "" : prettyArtist(tagged >= list.length * 0.3 && ranked[0] ? ranked[0].name : folderArtist, top);
+    for (const f of list) {
+      const dirRel = f.rel.includes("/") ? f.rel.slice(0, f.rel.lastIndexOf("/")) : "";
+      const segs = dirRel.split("/").filter(Boolean);
+      const discM = f.rel.match(/(?:^|\/)(?:cd|disc|disk)\s*(\d+)[^/]*\//i);
+      const disc = num(f.t.disc) || (discM ? +discM[1] : 0) || (f.t.album && DISC_RE.test(f.t.album) ? +f.t.album.match(DISC_RE)[1] : 0) || 1;
+      // the album's own folder: skip "CD 2"-style disc folders
+      const albDir = [...segs].reverse().find((x, k) => !(k === 0 && /^(?:cd|disc|disk)\s*\d+/i.test(x)) && !/^(?:cd|disc|disk)\s*\d+/i.test(x)) || "";
+      const trArtist = f.t.artist ? prettyArtist(f.t.artist, top) : "";
+      const title = f.t.title ? cleanTitle(f.t.title, isMix ? trArtist : artist, false)
+        : cleanTitle(path.basename(f.rel), isMix ? "" : artist, true);
+      const tr = { title, file: f.rel, disc, n: num(f.t.track) || num(path.basename(f.rel).match(/^\d+/)?.[0]),
+        _year: yearOf(f.t.date) || yearOf(albDir), _pic: f.t.pic };
+      if (isMix) {
+        // a mix = one folder; its tracks keep their own artist
+        let titleOnly = tr.title, art = trArtist;
+        // "Artist - Title" in the title wins over the tag (YouTube uploads tag the channel)
+        const m = tr.title.match(/^(.+?)\s+[-–]\s+(.+)$/);
+        if (m && (!art || top === "YT Music" || lc(m[1]) !== lc(art))) { art = m[1]; titleOnly = m[2]; }
+        tr.title = titleOnly; if (art) tr.artist = art;
+        const name = top === "" ? "Singles" : (segs.length > 1 ? cleanAlbumName(segs[segs.length - 1]).replace(/^va\s*[-–]\s*/i, "") : folderArtist);
+        addTrack("mix:" + dirRel, { kind: "mix", artist: "", album: name.replace(/\s*\((19|20)\d\d\)\s*$/, "") || name }, tr);
+      } else {
+        const album = (cleanAlbumName(f.t.album || "") || albumFromDir(albDir || top, artist) || folderArtist)
+          .replace(new RegExp("^" + artist.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "\\s*[-–]\\s*", "i"), "");
+        addTrack("alb:" + lc(artist) + ":" + lc(album), { kind: "album", artist, album }, tr);
+      }
+    }
+  }
+  const out = [...albums.values()].map((a) => {
+    const year = +Object.entries(a._years).sort((x, y) => y[1] - x[1])[0]?.[0] || 0;
+    a.tracks.sort((x, y) => (a.kind === "mix" ? 0 : (x.disc - y.disc) || (x.n - y.n)) || x.file.localeCompare(y.file, undefined, { numeric: true }));
+    const discs = new Set(a.tracks.map((t) => t.disc)).size;
+    const tracks = a.tracks.map((t) => {
+      const o = { title: t.title, file: t.file };
+      if (t.artist && lc(t.artist) !== lc(a.artist)) o.artist = t.artist;
+      if (discs > 1) o.disc = t.disc;
+      return o;
+    });
+    return { name: a.kind === "mix" ? a.album : `${a.artist} - ${a.album}`, artist: a.artist, album: a.album,
+      year: (a.kind === "album" && year) || undefined, kind: a.kind, cover: a._pic, art: true, tracks };
+  });
+  out.sort((x, y) => (x.kind === "mix") - (y.kind === "mix") || sortName(x.artist).localeCompare(sortName(y.artist))
+    || (x.year || 9999) - (y.year || 9999) || x.album.localeCompare(y.album));
+  return { albums: out, scanning: !!tagScan };
+}
+function musicIndex(req, res) {
+  if (!musicCache || Date.now() - musicAt > 120000) {
+    try { musicCache = JSON.stringify(buildMusicIndex()); } catch (e) { console.log("[music]", e.message); musicCache = JSON.stringify({ albums: [] }); }
+    musicAt = Date.now();
+  }
+  res.writeHead(200, { ...CORS, "content-type": "application/json", "cache-control": "no-cache" }).end(musicCache);
+}
+// Cover for one album, found from one of its tracks: a cover file in the
+// track's folder (or the album folder above a "CD 2" folder), else the art
+// embedded in that track. Cached on disk by folder.
+function serveMusicCover(req, res, rel) {
+  if (rel.startsWith("/") || rel.split(/[/\\]/).includes("..")) { res.writeHead(400, CORS).end("bad"); return; }
+  const full = path.join(MUSIC, rel);
+  if (!full.startsWith(MUSIC + path.sep)) { res.writeHead(400, CORS).end("bad"); return; }
+  const send = (buf, mime) => res.writeHead(200, { ...CORS, "content-type": mime || "image/jpeg",
+    "content-length": buf.length, "cache-control": "public, max-age=86400" }).end(req.method === "HEAD" ? undefined : buf);
+  const dir = path.dirname(full);
+  const dirs = [dir];
+  if (/^(?:cd|disc|disk)\s*\d+/i.test(path.basename(dir))) dirs.push(path.dirname(dir));
+  for (const d of dirs) {
+    try {
+      let img = FOLDER_ART.map((c) => path.join(d, c)).find((c) => fs.existsSync(c));
+      if (!img) { const any = fs.readdirSync(d).filter((f) => IMG_EXT_RE.test(f) && !/back|cd|disc|inlay|tray|inside/i.test(f)).sort()[0]; if (any) img = path.join(d, any); }
+      if (img) { const ext = path.extname(img).toLowerCase(); return send(fs.readFileSync(img), ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg"); }
+    } catch { /* */ }
+  }
+  const cache = path.join(artCacheDir, "c-" + crypto.createHash("sha1").update(rel).digest("hex").slice(0, 20) + ".jpg");
+  try { return send(fs.readFileSync(cache)); } catch { /* */ }
+  const art = embeddedArt(full);
+  if (art && art.data && art.data.length > 200) {
+    try { fs.writeFileSync(cache, art.data); } catch { /* */ }
+    return send(art.data, art.mime);
+  }
+  res.writeHead(404, CORS).end("no art");
 }
 
 function serveMusicArt(req, res, albumName) {
@@ -2850,6 +3033,8 @@ const server = http.createServer(async (req, res) => {
     if (P === "/discord/info" && req.method === "GET") { discordInfo(req, res); return; }
     if (P === "/request" && req.method === "POST") { gameRequest(req, res); return; }
     if (P === "/search" && req.method === "GET") { serveSearch(req, res, u0); return; }
+    const mc = P.match(/^\/music\/cover\/(.+)$/);
+    if (mc && (req.method === "GET" || req.method === "HEAD")) { serveMusicCover(req, res, decodeURIComponent(mc[1])); return; }
     const ma = P.match(/^\/music\/art\/(.+)$/);
     if (ma && (req.method === "GET" || req.method === "HEAD")) { serveMusicArt(req, res, decodeURIComponent(ma[1])); return; }
     const ejs = P.match(/^\/emulatorjs\/(.+)$/);

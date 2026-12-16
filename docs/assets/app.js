@@ -2791,14 +2791,17 @@ async function homeMusicShelf() {
   try {
     const d = await mpData();
     if (!d || !d.albums || !d.albums.length) return null;
-    const albums = d.albums.map((a, i) => [a, i]).filter(([a]) => a.art).slice(0, 18);
+    // one album per artist (their best-known: the most tracks), so the shelf isn't 20 of the same band
+    const seen = new Set();
+    const albums = d.albums.map((a, i) => [a, i]).filter(([a]) => a.art && a.kind !== "mix")
+      .sort(() => Math.random() - 0.5).filter(([a]) => { const k = albMeta(a).artist; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 18);
     if (!albums.length) return null;
     return shelf({ title: "Music", count: d.albums.length, moreHref: "#/music",
       note: "The album wall — plays while you browse.",
       tiles: albums.map(([a, i]) => {
-        const m = parseAlbum(a.name);
+        const m = albMeta(a);
         return el("a", { className: "tile wide", href: `#/music/${i}` },
-          el("div", { className: "tile-art" }, el("img", { src: musicArtUrl(a.name), loading: "lazy", alt: m.album })),
+          el("div", { className: "tile-art" }, el("img", { src: musicArtUrl(a), loading: "lazy", alt: m.album, onerror: (e) => { e.target.style.visibility = "hidden"; } })),
           el("div", { className: "tile-cap" },
             el("div", { className: "t", textContent: m.album }),
             el("div", { className: "s", textContent: m.artist })));
@@ -6525,10 +6528,17 @@ function shuffleInPlace(a) { for (let i = a.length - 1; i > 0; i--) { const j = 
 const MS = (!IN_APP && "mediaSession" in navigator) ? navigator.mediaSession : null;
 const MP = { data: null, ai: null, order: [], pos: -1, ctxAlb: -1, alb: -1, tr: -1,
   shuffle: false, repeat: "off", ctx: null, an: null, src: null, _viz: 0 };
+// Favorites are keyed by file path (3.137); the old "album:track" index keys
+// broke whenever the library changed, so they are dropped.
 const MUSIC_FAVS = "ssw:music-favorites";
-const musicFavs = () => LS.get(MUSIC_FAVS, []);
+const musicFavs = () => LS.get(MUSIC_FAVS, []).filter((k) => !/^\d+:\d+$/.test(k));
 const toggleMusicFav = (key) => { const f = musicFavs(), i = f.indexOf(key); i >= 0 ? f.splice(i, 1) : f.push(key); LS.set(MUSIC_FAVS, f); };
-const musicArtUrl = (name) => MUSIC_BASE + "art/" + encodeURIComponent(name);
+// Album objects from the tag-based index (RV-14) carry artist/album/cover;
+// older indexes only had a folder name.
+const albMeta = (a) => (a && a.kind ? { artist: a.artist || "", album: a.album || a.name } : parseAlbum(a?.name || ""));
+const trackArtist = (a, t) => (t && t.artist) || albMeta(a).artist;
+const musicArtUrl = (a) => (typeof a === "string" ? MUSIC_BASE + "art/" + encodeURIComponent(a)
+  : a.cover ? MUSIC_BASE + "cover/" + encodeURIComponent(a.cover) : MUSIC_BASE + "art/" + encodeURIComponent(a.name));
 const mpCur = () => MP.order[MP.pos] || null;
 const allTrackRefs = () => MP.data.albums.flatMap((a, alb) => a.tracks.map((_, tr) => ({ alb, tr })));
 const albTrackRefs = (alb) => MP.data.albums[alb].tracks.map((_, tr) => ({ alb, tr }));
@@ -6638,10 +6648,10 @@ function mpSync() {
     +r.dataset.alb === MP.alb && +r.dataset.tr === MP.tr));
   $$(".album-btn").forEach((b) => b.classList.toggle("nowplaying", +b.dataset.alb === MP.alb));
   if (MS && MP.data && MP.alb >= 0) {
-    const alb = MP.data.albums[MP.alb], tr = alb.tracks[MP.tr], meta = parseAlbum(alb.name);
-    const art = alb.art ? [{ src: new URL(musicArtUrl(alb.name), location.href).href, sizes: "512x512", type: "image/jpeg" }] : [];
+    const alb = MP.data.albums[MP.alb], tr = alb.tracks[MP.tr], meta = albMeta(alb);
+    const art = alb.art ? [{ src: new URL(musicArtUrl(alb), location.href).href, sizes: "512x512", type: "image/jpeg" }] : [];
     MS.metadata = new MediaMetadata({
-      title: tr.title, album: meta.album, artist: meta.artist || "RetroVerse", artwork: art });
+      title: tr.title, album: meta.album, artist: trackArtist(alb, tr) || "RetroVerse", artwork: art });
     MS.playbackState = playing ? "playing" : "paused";
   }
   const q = $("#mp-queue-list");
@@ -6653,21 +6663,22 @@ function mpLoad(pos) {
   MP.pos = Math.max(0, Math.min(pos, MP.order.length - 1));
   const ref = mpCur(); if (!ref) return;
   MP.alb = ref.alb; MP.tr = ref.tr;
-  const alb = d.albums[ref.alb], tk = alb.tracks[ref.tr], m = parseAlbum(alb.name);
+  const alb = d.albums[ref.alb], tk = alb.tracks[ref.tr], m = albMeta(alb);
   const ai = mpAudio();
   ai.src = MUSIC_BASE + "file/" + tk.file.split("/").map(encodeURIComponent).join("/");
   ai.play().catch(() => {});
   mpBar().hidden = false;
   document.body.classList.add("has-mp");
   $("#mp-title").textContent = tk.title;
-  $("#mp-sub").textContent = [m.artist, m.album].filter(Boolean).join(" — ");
+  $("#mp-sub").textContent = [trackArtist(alb, tk), m.album].filter(Boolean).join(" — ");
   const art = $("#mp-art");
-  if (alb.art) { art.src = musicArtUrl(alb.name); art.hidden = false; } else art.hidden = true;
+  if (alb.art) { art.onerror = () => { art.hidden = true; }; art.src = musicArtUrl(alb); art.hidden = false; } else art.hidden = true;
   document.title = `▶ ${tk.title} — RetroVerse`;
   mpViz();
   mpSync();
 }
 function mpQueueAlbum(albIdx, shuffle) {
+  MP.ctxRefs = null;
   MP.ctxAlb = albIdx;
   MP.shuffle = !!shuffle;
   MP.order = albTrackRefs(albIdx);
@@ -6676,7 +6687,20 @@ function mpQueueAlbum(albIdx, shuffle) {
   mpLoad(0);
   renderQueue();
 }
+// play a list of {alb,tr} refs (an artist, favorites, search results)
+function mpQueueRefs(refs, shuffle, startAt = 0) {
+  if (!refs.length) return;
+  MP.ctxAlb = -1; MP.ctxRefs = refs.slice();
+  MP.shuffle = !!shuffle;
+  MP.order = refs.slice();
+  if (shuffle) shuffleInPlace(MP.order);
+  else if (startAt) { MP.order = refs.slice(); }
+  $("#mp-shuffle")?.classList.toggle("on", MP.shuffle);
+  mpLoad(shuffle ? 0 : startAt);
+  renderQueue();
+}
 function mpQueueAll(shuffle) {
+  MP.ctxRefs = null;
   MP.ctxAlb = -1;
   MP.shuffle = !!shuffle;
   MP.order = allTrackRefs();
@@ -6692,6 +6716,7 @@ function mpPlayTrackAt(albIdx, trIdx) {
     if (at >= 0) return mpLoad(at);
   }
   // fresh context from this album
+  MP.ctxRefs = null;
   MP.ctxAlb = albIdx;
   MP.order = albTrackRefs(albIdx);
   if (MP.shuffle) {
@@ -6721,7 +6746,7 @@ function mpToggleShuffle() {
   MP.shuffle = !MP.shuffle;
   $("#mp-shuffle")?.classList.toggle("on", MP.shuffle);
   const cur = mpCur();
-  const base = MP.ctxAlb >= 0 ? albTrackRefs(MP.ctxAlb) : allTrackRefs();
+  const base = MP.ctxRefs ? MP.ctxRefs.slice() : MP.ctxAlb >= 0 ? albTrackRefs(MP.ctxAlb) : allTrackRefs();
   if (MP.shuffle && cur) {
     const rest = base.filter((x) => !(x.alb === cur.alb && x.tr === cur.tr));
     shuffleInPlace(rest);
@@ -6760,14 +6785,14 @@ window.SSMusic = {
   getState: () => {
     const ai = MP.ai, cur = mpCur();
     if (!ai || !cur || !MP.data) return { playing: false, active: false };
-    const alb = MP.data.albums[cur.alb], m = parseAlbum(alb.name);
+    const alb = MP.data.albums[cur.alb], m = albMeta(alb);
     return {
       active: true,
       playing: !ai.paused && !ai.ended,
       title: alb.tracks[cur.tr].title,
-      artist: m.artist || "RetroVerse",
+      artist: trackArtist(alb, alb.tracks[cur.tr]) || "RetroVerse",
       album: m.album,
-      artworkUrl: alb.art ? new URL(musicArtUrl(alb.name), location.href).href : null,
+      artworkUrl: alb.art ? new URL(musicArtUrl(alb), location.href).href : null,
       position: ai.currentTime || 0,
       duration: isFinite(ai.duration) ? ai.duration : 0,
       shuffle: MP.shuffle,
@@ -6791,13 +6816,109 @@ function renderQueue() {
     const alb = MP.data.albums[ref.alb], tk = alb.tracks[ref.tr];
     return el("div", { className: "qrow" + (i === 0 ? " playing" : ""), onclick: () => mpLoad(MP.pos + i) },
       el("span", { className: "q-t", textContent: tk.title }),
-      el("span", { className: "q-a", textContent: parseAlbum(alb.name).album }));
+      el("span", { className: "q-a", textContent: albMeta(alb).album }));
   }));
   const c = $("#mp-queue-count");
   if (c) c.textContent = `${MP.order.length - MP.pos - 1} up next`;
 }
 
-async function routeMusic(albumIdx) {
+// Music (RV-14, 3.137): Artists → albums (by year) → tracks, plus Mixes.
+// Routes: #/music · #/music/artist/<name> · #/music/<albumIdx> · #/music/favorites
+function musicLibrary(data) {
+  if (data._lib) return data._lib;
+  const artists = new Map(), mixes = [], byFile = new Map();
+  data.albums.forEach((a, i) => {
+    a.tracks.forEach((t, k) => byFile.set(t.file, [i, k]));
+    if (a.kind === "mix") { mixes.push(i); return; }
+    const name = albMeta(a).artist || "Unknown artist";
+    if (!artists.has(name)) artists.set(name, { name, albums: [], tracks: 0 });
+    const ar = artists.get(name); ar.albums.push(i); ar.tracks += a.tracks.length;
+  });
+  for (const ar of artists.values()) {
+    ar.albums.sort((x, y) => (data.albums[x].year || 9999) - (data.albums[y].year || 9999));
+    // cover: the artist's biggest album with art
+    ar.cover = [...ar.albums].sort((x, y) => data.albums[y].tracks.length - data.albums[x].tracks.length).find((x) => data.albums[x].art);
+  }
+  const sortKey = (n) => n.replace(/^the\s+/i, "");
+  const list = [...artists.values()].sort((x, y) => sortKey(x.name).localeCompare(sortKey(y.name), undefined, { numeric: true }));
+  data._lib = { artists: list, byName: artists, mixes, byFile };
+  return data._lib;
+}
+const musicCover = (a, cls) => {
+  const ph = el("span", { className: cls + " mu-ph", textContent: (albMeta(a).album || "♪").replace(/^the\s+/i, "").slice(0, 1).toUpperCase() });
+  if (!a || !a.art) return ph;
+  return el("img", { className: cls, src: musicArtUrl(a), loading: "lazy", alt: "", onerror: (e) => e.target.replaceWith(ph) });
+};
+const artistHref = (name) => "#/music/artist/" + encodeURIComponent(name);
+function musicTrackRow(data, ai, ti, num, opts = {}) {
+  const a = data.albums[ai], t = a.tracks[ti];
+  const fav = () => musicFavs().includes(t.file);
+  const heart = el("button", { className: "tk-fav" + (fav() ? " on" : ""), title: "Favorite", textContent: fav() ? "♥" : "♡",
+    onclick: (e) => { e.stopPropagation(); toggleMusicFav(t.file); heart.textContent = fav() ? "♥" : "♡"; heart.classList.toggle("on", fav()); } });
+  const sub = opts.showAlbum ? [trackArtist(a, t), albMeta(a).album].filter(Boolean).join(" · ") : (t.artist || "");
+  return el("div", {
+    className: "track" + (MP.alb === ai && MP.tr === ti ? " playing" : ""), tabIndex: 0,
+    dataset: { alb: String(ai), tr: String(ti) },
+    onkeydown: (e) => { if (e.key === "Enter") (opts.play || (() => mpPlayTrackAt(ai, ti)))(); },
+    onclick: () => (opts.play || (() => mpPlayTrackAt(ai, ti)))(),
+  },
+    el("span", { className: "num", textContent: String(num).padStart(2, "0") }),
+    el("span", { className: "tk-txt" }, el("span", { className: "tk-t", textContent: t.title }), sub && el("small", { textContent: sub })),
+    heart);
+}
+function musicHeader(title, sub, actions, crumbs) {
+  return el("header", { className: "mu-head" },
+    crumbs && el("nav", { className: "mu-crumbs" }, ...crumbs.flatMap((c, i) => [i ? el("span", { textContent: "›" }) : null,
+      c.href ? el("a", { href: c.href, textContent: c.label }) : el("span", { textContent: c.label })]).filter(Boolean)),
+    el("h1", { textContent: title }),
+    sub && el("p", { className: "mu-sub", textContent: sub }),
+    actions && el("div", { className: "mu-actions" }, ...actions));
+}
+function musicSearchBox(data, host) {
+  const lib = musicLibrary(data);
+  const input = el("input", { type: "search", className: "mu-search", placeholder: "Search artists, albums and songs…", ariaLabel: "Search music" });
+  const results = el("div", { className: "mu-results", hidden: true });
+  const run = () => {
+    const q = input.value.trim().toLowerCase();
+    results.hidden = !q; host.hidden = !!q;
+    if (!q) return;
+    const ars = lib.artists.filter((a) => a.name.toLowerCase().includes(q)).slice(0, 12);
+    const albs = data.albums.map((a, i) => [a, i]).filter(([a]) => `${albMeta(a).album} ${albMeta(a).artist}`.toLowerCase().includes(q)).slice(0, 18);
+    const trs = [];
+    for (let i = 0; i < data.albums.length && trs.length < 60; i++) {
+      const a = data.albums[i];
+      a.tracks.forEach((t, k) => { if (trs.length < 60 && `${t.title} ${trackArtist(a, t)}`.toLowerCase().includes(q)) trs.push([i, k]); });
+    }
+    results.replaceChildren(
+      ars.length ? el("section", { className: "mu-sec" }, el("h2", { textContent: "Artists" }),
+        el("div", { className: "mu-grid" }, ...ars.map((ar) => artistCard(data, ar)))) : "",
+      albs.length ? el("section", { className: "mu-sec" }, el("h2", { textContent: "Albums" }),
+        el("div", { className: "mu-grid" }, ...albs.map(([a, i]) => albumCard(a, i, true)))) : "",
+      trs.length ? el("section", { className: "mu-sec" }, el("h2", { textContent: "Songs" }),
+        el("div", { className: "track-list" }, ...trs.map(([ai, ti], n) => musicTrackRow(data, ai, ti, n + 1, { showAlbum: true,
+          play: () => mpQueueRefs(trs.map(([alb, tr]) => ({ alb, tr })), false, n) })))) : "",
+      !ars.length && !albs.length && !trs.length ? el("p", { className: "hint", textContent: `Nothing matches “${input.value}”.` }) : "");
+  };
+  input.oninput = debounce(run, 140);
+  return [input, results];
+}
+function artistCard(data, ar) {
+  const a = ar.cover != null ? data.albums[ar.cover] : null;
+  return el("a", { className: "mu-card mu-artist", href: artistHref(ar.name) },
+    el("div", { className: "mu-art round" }, a ? musicCover(a, "mu-img") : el("span", { className: "mu-img mu-ph", textContent: ar.name.slice(0, 1) })),
+    el("div", { className: "mu-t", textContent: ar.name }),
+    el("div", { className: "mu-s", textContent: `${ar.albums.length} release${ar.albums.length > 1 ? "s" : ""}` }));
+}
+function albumCard(a, i, withArtist) {
+  const m = albMeta(a);
+  return el("a", { className: "mu-card" + (MP.alb === i ? " nowplaying" : ""), href: `#/music/${i}` },
+    el("div", { className: "mu-art" }, musicCover(a, "mu-img"),
+      el("button", { className: "mu-play", title: "Play", ariaLabel: `Play ${m.album}`, textContent: "▶",
+        onclick: (e) => { e.preventDefault(); e.stopPropagation(); mpQueueAlbum(i, false); } })),
+    el("div", { className: "mu-t", textContent: m.album }),
+    el("div", { className: "mu-s", textContent: [withArtist ? m.artist : "", a.year, `${a.tracks.length} song${a.tracks.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") }));
+}
+async function routeMusic(sub, arg) {
   const token = ++state.render;
   spinner();
   const data = await mpData();
@@ -6806,117 +6927,115 @@ async function routeMusic(albumIdx) {
     view.replaceChildren(el("section", { className: "pane center" },
       el("div", { className: "big-emoji", textContent: "🎧" }),
       el("h1", { textContent: "Music" }),
-      el("p", { textContent: "No music on the server yet — drop albums into the Music folder and they'll show up here." }),
-      el("div", { className: "hint" }, "Served from ", el("code", { textContent: new URL(MUSIC_BASE, location.href).host }))));
+      el("p", { textContent: "No music on the server yet — drop albums into the Music folder and they'll show up here." })));
     return;
   }
   document.title = "Music — RetroVerse";
-  if (albumIdx === "favorites") {
-    const favs = musicFavs().map((key) => key.split(":").map(Number))
-      .filter(([a, t]) => data.albums[a]?.tracks[t]);
-    const list = el("div", { className: "track-list" }, ...(favs.length ? favs.map(([a, t], i) => {
-      const alb = data.albums[a], track = alb.tracks[t], meta = parseAlbum(alb.name);
-      return el("div", { className: "track", tabIndex: 0, onclick: () => mpPlayTrackAt(a, t) },
-        el("span", { className: "num", textContent: String(i + 1).padStart(2, "0") }),
-        el("span", { textContent: track.title }),
-        el("small", { textContent: `${meta.artist || "Unknown artist"} · ${meta.album}` }));
-    }) : [el("p", { className: "hint", textContent: "No favorite tracks yet. Tap the play/heart control beside a track to add one." })]));
-    view.replaceChildren(el("div", { className: "wrap" },
-      el("section", { className: "shelf", style: "padding:22px 0 8px" },
-        el("div", { className: "shelf-head" }, el("h2", { textContent: "Favorite tracks" }),
-          el("a", { className: "btn btn-ghost sm", href: "#/music", textContent: "Back to music" }))),
-      list));
-    mpBar(); mpAudio();
-    return;
-  }
-  const idx = Math.min(Math.max(0, albumIdx | 0), data.albums.length - 1);
-  const allTracks = allTrackRefs().map((r) => {
-    const a = data.albums[r.alb], t = a.tracks[r.tr];
-    return { ...r, title: t.title, artist: parseAlbum(a.name).artist, album: parseAlbum(a.name).album };
-  });
-  const genres = ["All", "Rock", "Rap / Hip-hop", "Electronic", "Jazz", "Metal", "Classical", "Other"];
-  const album = data.albums[idx];
-  const am = parseAlbum(album.name);
-
-  const trackList = el("div", { className: "track-list" },
-    ...album.tracks.map((t, i) => el("div", {
-      className: "track" + (MP.alb === idx && MP.tr === i ? " playing" : ""),
-      tabIndex: 0, dataset: { alb: String(idx), tr: String(i) },
-      onkeydown: (e) => { if (e.key === "Enter") mpPlayTrackAt(idx, i); },
-      onclick: () => mpPlayTrackAt(idx, i),
-    },
-      el("span", { className: "num", textContent: String(i + 1).padStart(2, "0") }),
-      el("span", { textContent: t.title }),
-      el("span", { className: "tk-play", textContent: musicFavs().includes(`${idx}:${i}`) ? "♥" : "▶",
-        onclick: (e) => { e.stopPropagation(); toggleMusicFav(`${idx}:${i}`); e.currentTarget.textContent = musicFavs().includes(`${idx}:${i}`) ? "♥" : "▶"; } }))));
-
-  const viz = el("canvas", { className: "viz" });
-
-  // searchable album list (with artist / album split)
-  const albSearch = el("input", { type: "search", className: "alb-search", placeholder: "Search albums or tracks…" });
-  const genreFilter = el("select", { className: "alb-search" }, ...genres.map((g) => el("option", { value: g, textContent: g })));
-  const albumList = el("div", { className: "album-list" });
-  const drawAlbums = () => {
-    const q = albSearch.value.trim().toLowerCase();
-    const matches = q ? allTracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q)) : [];
-    albumList.replaceChildren(...(q && matches.length
-      ? matches.slice(0, 80).map((t) => el("button", { className: "album-btn", onclick: () => mpPlayTrackAt(t.alb, t.tr) },
-        el("span", { className: "alb-txt" }, el("span", { textContent: t.title }), el("small", { textContent: `${t.artist || "Unknown artist"} · ${t.album}` }))))
-      : data.albums.map((a, i) => {
-      const m = parseAlbum(a.name);
-      const genre = (a.genre || m.artist || "").toLowerCase();
-      if (genreFilter.value !== "All" && !genre.includes(genreFilter.value.split(" ")[0].toLowerCase())) return null;
-      if (q && !(m.album + " " + m.artist + " " + a.name).toLowerCase().includes(q)) return null;
-      return el("button", {
-        className: "album-btn" + (i === idx ? " active" : "") + (MP.alb === i ? " nowplaying" : ""),
-        dataset: { alb: String(i) },
-        onclick: () => { location.hash = `#/music/${i}`; },
-      },
-        a.art
-          ? el("img", { className: "alb-thumb", src: musicArtUrl(a.name), loading: "lazy", alt: "" })
-          : el("span", { className: "alb-thumb ph", textContent: "♪" }),
-        el("span", { className: "alb-txt" },
-          el("span", { textContent: m.album }),
-          el("small", { textContent: `${m.artist ? m.artist + " · " : ""}${a.tracks.length} track${a.tracks.length > 1 ? "s" : ""}` })));
-    }).filter(Boolean)));
+  const lib = musicLibrary(data);
+  const done = (...kids) => {
+    view.replaceChildren(el("div", { className: "wrap music-page" }, ...kids));
+    mpBar(); mpAudio(); renderQueue();
   };
-  albSearch.oninput = debounce(drawAlbums, 120);
-  genreFilter.onchange = drawAlbums;
-  drawAlbums();
-
-  const albHead = el("div", { className: "alb-head" });
-  if (album.art) albHead.append(el("img", { className: "alb-cover", src: musicArtUrl(album.name), alt: "" }));
-  albHead.append(el("div", { className: "alb-head-info" },
-    am.artist && el("div", { className: "alb-artist", textContent: am.artist }),
-    el("h3", { style: "margin:2px 0 8px", textContent: am.album }),
-    el("div", { className: "alb-actions" },
-      el("button", { className: "btn btn-primary sm", textContent: "▶ Play", onclick: () => mpQueueAlbum(idx, prefs().musicShuffle === true) }),
-      el("button", { className: "btn btn-ghost sm", textContent: "🔀 Shuffle album", onclick: () => mpQueueAlbum(idx, true) }),
-      el("button", { className: "btn btn-ghost sm", textContent: "✉ Request music", onclick: async () => {
-      const title = prompt("Artist or song to request:");
-      if (!title) return;
-      await fetch(`${API}/request`, { method: "POST", headers: { "content-type": "application/json", ...tokenHdr() },
-        body: JSON.stringify({ title: `Music: ${title}`, note: "Requested from Music", who: AUTH.user?.display || "visitor" }) });
-      toast("Music request sent");
-      } }))));
-
-  const queuePanel = el("div", { className: "queue-panel", hidden: MP.pos < 0 },
-    el("div", { className: "queue-head" }, el("h4", { textContent: "Up next" }),
-      el("span", { className: "hint", id: "mp-queue-count" })),
+  const queuePanel = () => el("div", { className: "queue-panel", hidden: MP.pos < 0 },
+    el("div", { className: "queue-head" }, el("h4", { textContent: "Up next" }), el("span", { className: "hint", id: "mp-queue-count" })),
     el("div", { id: "mp-queue-list" }));
 
-  view.replaceChildren(el("div", { className: "wrap" },
-    el("section", { className: "shelf", style: "padding:22px 0 6px" },
-      el("div", { className: "shelf-head" }, el("h2", { textContent: "Music" }),
-        el("span", { className: "count", textContent: `${data.albums.length} album${data.albums.length > 1 ? "s" : ""}` }),
-        el("a", { href: "javascript:void 0", textContent: "🔀 Shuffle everything", onclick: () => mpQueueAll(true) }))),
-    el("div", { className: "music-layout" },
-      el("div", { className: "album-col" }, albSearch, genreFilter, el("a", { className: "btn btn-ghost sm", href: "#/music/favorites", textContent: "♥ Favorites" }), albumList),
-      el("div", {}, albHead, queuePanel, trackList, viz))));
-  mpBar();
-  mpAudio();
-  renderQueue();
-  if (MP.alb >= 0) mpViz(viz);
+  if (sub === "favorites") {
+    const refs = musicFavs().map((f) => lib.byFile.get(f)).filter(Boolean);
+    done(musicHeader("Favorite songs", refs.length ? `${refs.length} song${refs.length > 1 ? "s" : ""}` : "",
+      refs.length ? [el("button", { className: "btn btn-primary sm", textContent: "▶ Play", onclick: () => mpQueueRefs(refs.map(([alb, tr]) => ({ alb, tr })), false) }),
+        el("button", { className: "btn btn-ghost sm", textContent: "🔀 Shuffle", onclick: () => mpQueueRefs(refs.map(([alb, tr]) => ({ alb, tr })), true) })] : null,
+      [{ label: "Music", href: "#/music" }, { label: "Favorites" }]),
+      refs.length ? el("div", { className: "track-list" }, ...refs.map(([ai, ti], n) => musicTrackRow(data, ai, ti, n + 1, { showAlbum: true,
+        play: () => mpQueueRefs(refs.map(([alb, tr]) => ({ alb, tr })), false, n) })))
+        : el("p", { className: "hint", textContent: "No favorites yet. Tap ♡ beside a song to add it." }),
+      queuePanel());
+    return;
+  }
+
+  if (sub === "artist") {
+    const ar = lib.byName.get(arg);
+    if (!ar) { location.replace("#/music"); return; }
+    document.title = `${ar.name} — Music — RetroVerse`;
+    const refs = ar.albums.flatMap((i) => albTrackRefs(i));
+    const full = ar.albums.filter((i) => data.albums[i].tracks.length >= 5);
+    const small = ar.albums.filter((i) => data.albums[i].tracks.length < 5);
+    const years = ar.albums.map((i) => data.albums[i].year).filter(Boolean);
+    done(musicHeader(ar.name,
+      `${ar.albums.length} releases · ${ar.tracks.toLocaleString()} songs${years.length ? ` · ${Math.min(...years)}–${Math.max(...years)}` : ""}`,
+      [el("button", { className: "btn btn-primary sm", textContent: "🔀 Shuffle artist", onclick: () => mpQueueRefs(refs, true) }),
+        el("button", { className: "btn btn-ghost sm", textContent: "▶ Play in order", onclick: () => mpQueueRefs(refs, false) })],
+      [{ label: "Music", href: "#/music" }, { label: "Artists", href: "#/music" }]),
+      full.length ? el("section", { className: "mu-sec" }, el("h2", { textContent: "Albums" }),
+        el("div", { className: "mu-grid" }, ...full.map((i) => albumCard(data.albums[i], i)))) : "",
+      small.length ? el("section", { className: "mu-sec" }, el("h2", { textContent: "Singles & EPs" }),
+        el("div", { className: "mu-grid small" }, ...small.map((i) => albumCard(data.albums[i], i)))) : "",
+      queuePanel());
+    return;
+  }
+
+  if (sub != null && sub !== "" && /^\d+$/.test(sub)) {
+    const idx = Math.min(+sub, data.albums.length - 1), album = data.albums[idx], m = albMeta(album);
+    document.title = `${m.album} — Music — RetroVerse`;
+    const discs = new Set(album.tracks.map((t) => t.disc || 1));
+    const rows = [];
+    let lastDisc = 0;
+    album.tracks.forEach((t, i) => {
+      if (discs.size > 1 && (t.disc || 1) !== lastDisc) { lastDisc = t.disc || 1; rows.push(el("div", { className: "mu-disc", textContent: `Disc ${lastDisc}` })); }
+      rows.push(musicTrackRow(data, idx, i, i + 1));
+    });
+    const viz = el("canvas", { className: "viz" });
+    done(el("div", { className: "mu-album" },
+      el("div", { className: "mu-album-art" }, musicCover(album, "mu-img")),
+      el("div", { className: "mu-album-info" },
+        el("nav", { className: "mu-crumbs" }, el("a", { href: "#/music", textContent: "Music" }), el("span", { textContent: "›" }),
+          album.kind === "mix" ? el("span", { textContent: "Mixes" }) : el("a", { href: artistHref(m.artist), textContent: m.artist })),
+        el("div", { className: "mu-kind", textContent: album.kind === "mix" ? "Mix" : album.tracks.length < 5 ? "Single / EP" : "Album" }),
+        el("h1", { textContent: m.album }),
+        el("p", { className: "mu-sub" }, ...[album.kind !== "mix" && el("a", { href: artistHref(m.artist), textContent: m.artist }),
+          [album.year, `${album.tracks.length} song${album.tracks.length === 1 ? "" : "s"}`, discs.size > 1 ? `${discs.size} discs` : ""].filter(Boolean).join(" · ")].filter(Boolean)
+          .flatMap((x, i) => (i ? [" · ", x] : [x]))),
+        el("div", { className: "mu-actions" },
+          el("button", { className: "btn btn-primary sm", textContent: "▶ Play", onclick: () => mpQueueAlbum(idx, false) }),
+          el("button", { className: "btn btn-ghost sm", textContent: "🔀 Shuffle", onclick: () => mpQueueAlbum(idx, true) })))),
+      el("div", { className: "track-list" }, ...rows),
+      queuePanel(), viz);
+    if (MP.alb >= 0) mpViz(viz);
+    return;
+  }
+
+  // overview
+  const body = el("div");
+  const [search, results] = musicSearchBox(data, body);
+  const letters = [...new Set(lib.artists.map((a) => { const c = a.name.replace(/^the\s+/i, "")[0].toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; }))];
+  const total = data.albums.reduce((n, a) => n + a.tracks.length, 0);
+  body.append(
+    lib.mixes.length ? el("section", { className: "mu-sec" }, el("h2", { textContent: "Mixes" }),
+      el("div", { className: "mu-grid" }, ...lib.mixes.map((i) => albumCard(data.albums[i], i)))) : "",
+    el("section", { className: "mu-sec" },
+      el("div", { className: "mu-sec-head" }, el("h2", { textContent: "Artists" }),
+        el("div", { className: "mu-az" }, ...letters.map((c) => el("button", { textContent: c, onclick: () => {
+          const t = body.querySelector(`[data-letter="${c}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); t?.focus({ preventScroll: true });
+        } })))),
+      el("div", { className: "mu-grid" }, ...lib.artists.map((ar) => {
+        const card = artistCard(data, ar), c = ar.name.replace(/^the\s+/i, "")[0].toUpperCase();
+        card.dataset.letter = /[A-Z]/.test(c) ? c : "#";
+        return card;
+      }))));
+  // only the first card of each letter keeps the anchor
+  const seen = new Set();
+  body.querySelectorAll("[data-letter]").forEach((n) => { if (seen.has(n.dataset.letter)) delete n.dataset.letter; else seen.add(n.dataset.letter); });
+  done(musicHeader("Music", `${lib.artists.length} artists · ${data.albums.length - lib.mixes.length} albums · ${total.toLocaleString()} songs`,
+    [el("button", { className: "btn btn-primary sm", textContent: "🔀 Shuffle everything", onclick: () => mpQueueAll(true) }),
+      el("a", { className: "btn btn-ghost sm", href: "#/music/favorites", textContent: "♥ Favorites" }),
+      el("button", { className: "btn btn-ghost sm", textContent: "✉ Request music", onclick: async () => {
+        const title = prompt("Artist or song to request:");
+        if (!title) return;
+        await fetch(`${API}/request`, { method: "POST", headers: { "content-type": "application/json", ...tokenHdr() },
+          body: JSON.stringify({ title: `Music: ${title}`, note: "Requested from Music", who: AUTH.user?.display || "visitor" }) }).catch(() => {});
+        toast("Music request sent");
+      } })]),
+    search, results, body, queuePanel());
 }
 
 /* ---- routes: contact ---------------------------------------- */
@@ -8091,7 +8210,7 @@ async function router() {
   if (a === "franchises") { setNav("library"); return routeFranchises(); }
   if (a === "franchise" && b) { setNav("library"); return routeFranchise(b); }
   if (a === "movies") { setNav("media"); return routeMovies(); }
-  if (a === "music") { setNav("media"); return routeMusic(b); }
+  if (a === "music") { setNav("media"); return routeMusic(b, parts.slice(2).join("/")); }
   if (a === "contact") { setNav(null); return routeContact(); }
   if (a === "browse") { setNav("library"); return routeLibrary(); }
   if (a === "q" && b) { setNav(null); return routeSearch(b); }
