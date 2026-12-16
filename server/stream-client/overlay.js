@@ -61,13 +61,19 @@
     window.postMessage({type: 'TOUCH_GAMEPAD_SETUP', payload: {targetDivId: 'touch-gamepad-host', initialProfileName: sys === 'bigscreen' ? 'sixteenBit' : 'modern', visible: touch}}, location.origin);
     window.postMessage({type: 'TOUCH_GAMEPAD_VISIBILITY', payload: {targetDivId: 'touch-gamepad-host', visible: touch}}, location.origin);
   });
+  // Inside the app's stream frame, ask the RetroVerse page to close it
+  // rather than loading the site again inside the frame.
+  const leaveTo = () => {
+    if (window.top !== window) { window.parent.postMessage({type: 'rv-stream-close'}, origin); return; }
+    location.href = `${origin}${returnPath}`;
+  };
   button(owner ? 'Exit' : 'Leave stream', async () => {
-    if (!owner) { location.href = `${origin}${returnPath}`; return; }
+    if (!owner) { leaveTo(); return; }
     await request('stop');
     for (let i = 0; i < 15; i++) {
       const response = await fetch(`${origin}/stream/job?id=${encodeURIComponent(job)}`, {cache: 'no-store'});
       const state = await response.json();
-      if (state.stopped) { location.href = `${origin}${returnPath}`; return; }
+      if (state.stopped) { leaveTo(); return; }
       if (!response.ok || (state.phase === 'failed' && !state.stopping)) throw new Error(state.message || 'Exit was not confirmed. Try again.');
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
@@ -86,7 +92,7 @@
         const response = await fetch(`${origin}/stream/access?id=${encodeURIComponent(job)}`, {headers: {authorization: `Bearer ${token}`}, signal: AbortSignal.timeout(4000)});
         if (!response.ok) return;
         const access = await response.json();
-        const current = `${access.owner === true}:${access.role === 'controller' && access.owner !== true}`;
+        const current = `${access.owner === true}:${(access.role === 'controller' || access.slot != null) && access.owner !== true}`;
         if (current !== roleAtLoad) location.reload();
       } catch { /* keep the current session while the host is temporarily unreachable */ }
       finally { roleCheckBusy = false; }

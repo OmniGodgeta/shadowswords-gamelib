@@ -3095,6 +3095,38 @@ async function routeStreamGame(sys, file) {
 // the tab synchronously on the click (blank), then point it at the stream
 // once the launch call actually succeeds. If launch fails, close it again
 // rather than leaving a blank tab behind.
+// In the Android app a party stream plays in a full-screen frame over this
+// page instead of the phone's browser. The page underneath keeps the party
+// heartbeat, voice and notices alive; leaving it for 3 minutes would drop
+// the member and free their seat. Back, the ✕ and the stream's own
+// "Leave stream" button all close the frame.
+function openStreamFrame(url) {
+  closeStreamFrame(true);
+  const wrap = el("div", { id: "stream-frame", role: "dialog", ariaLabel: "Game stream" });
+  const frame = el("iframe", { src: url, title: "Game stream" });
+  frame.allow = "autoplay; gamepad; fullscreen; clipboard-read; clipboard-write";
+  frame.allowFullscreen = true;
+  const close = el("button", { className: "stream-frame-close", type: "button", textContent: "✕", ariaLabel: "Close stream", onclick: () => closeStreamFrame() });
+  wrap.append(frame, close);
+  document.body.append(wrap);
+  document.documentElement.classList.add("stream-frame-open");
+  history.pushState({ rvStreamFrame: 1 }, "");
+  setTimeout(() => { try { frame.focus(); } catch { /* */ } }, 300);
+}
+function closeStreamFrame(silent) {
+  const wrap = document.getElementById("stream-frame");
+  if (!wrap) return;
+  wrap.querySelector("iframe")?.setAttribute("src", "about:blank");
+  wrap.remove();
+  document.documentElement.classList.remove("stream-frame-open");
+  if (!silent && history.state?.rvStreamFrame) history.back();
+}
+window.addEventListener("popstate", () => { if (document.getElementById("stream-frame")) closeStreamFrame(true); });
+window.addEventListener("message", (e) => {
+  if (e.data?.type !== "rv-stream-close") return;
+  let host = ""; try { host = new URL(e.origin).hostname; } catch { /* */ }
+  if (host === location.hostname) closeStreamFrame();
+});
 function openStreamTicket(sys, hash) {
   // The Android app replaces window.open and hands the URL to the phone's
   // browser, so an empty pre-opened tab sends it nothing (the party's Play
@@ -3109,7 +3141,7 @@ function openStreamTicket(sys, hash) {
       if (!d?.url) throw new Error(d?.error || "no stream");
       const url = d.url + (hash || "");
       if (win) win.location.href = url;
-      else if (inApp) { window.open(url, "_blank"); toast("Opening the game stream…"); }
+      else if (inApp) openStreamFrame(url);
       else location.href = url;
       // Watching or joining a controller slot does not own the host game.
       if (!hash) watchStreamWindow(sys, win, d.job);

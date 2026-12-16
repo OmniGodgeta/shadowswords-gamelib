@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.127
+- In the Android app, a party's Watch / Play as Player N stream now plays in
+  a full-screen frame over the RetroVerse page instead of the phone's
+  browser. The page underneath keeps the party heartbeat, voice and notices
+  running (leaving it for 3 minutes dropped the member and freed their
+  seat). Back, the ✕ and the stream's "Leave stream" button close the frame.
+- Stream overlay (installed into containers with `install.py`): the 2.5 s
+  role check treated a seated guest (viewer + slot) as "not a player" and
+  reloaded the stream page every 2.5 s, so Player 2 kept disconnecting and
+  reconnecting. It now uses the same rule as page load. Inside the app's
+  frame, "Leave stream" / Exit ask the page to close the frame instead of
+  loading the site inside it. Installed in `selkies-ps2`; reinstall into the
+  other containers.
+
 ## Server (2026-12-15, GPU guard)
 - `/stream/launch` refuses to start a console when the card has less than
   2 GB of free video memory ("The graphics card is busy…") or when
