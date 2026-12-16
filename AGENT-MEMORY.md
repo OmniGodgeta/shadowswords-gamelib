@@ -22,8 +22,9 @@
   with screenshots; ALWAYS look at them (Wii's "picture" was a Dolphin error
   dialog). Gamepads reach emulators via Selkies' LD_PRELOAD interposer as
   SDL "Xbox 360 Controller" x4; mappings in `server/emulator-config/`.
-  Flycast BIOS lives in `~/.local/share/flycast/`. Wii U Cemu hang after
-  "Run title" and 3DS input are the open console bugs.
+  Flycast BIOS lives in `~/.local/share/flycast/`. Wii U "Run title" stall
+  was Cemu audio API 0 (DirectSound); launch sets 3. 3DS (Panda3DS) input,
+  audio and GPU are still open.
 
 ## Session 2026-12-13: LittleBigPlanet credits hill
 
