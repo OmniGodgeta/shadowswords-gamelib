@@ -41,6 +41,12 @@ ESDE = HOME / "ES-DE"
 GAMELISTS = ESDE / "gamelists"
 MEDIA_SRC = ESDE / "downloaded_media"
 ROMS = HOME / "Games" / "roms"
+# Systems whose games live outside the ES-DE farm folder, with the only file
+# types that are games there. ES-DE's switch2 folder holds Eden NX2 test
+# files; the owner's Switch 2 library (.nup, played with Lichii) is here.
+ROOT_OVERRIDE = {
+    "switch2": (Path("/run/media/shadowswords/Programs and OS/Emulators/Nintendo Switch 2"), {".nup"}),
+}
 LOGOS_SRC = ESDE / "themes" / "cathode-es-de" / "_inc" / "systems" / "logos"
 
 OUT = Path(__file__).parent / "docs"
@@ -114,7 +120,7 @@ DISC_TRACK = {".bin", ".iso", ".img", ".raw"}
 DISC_RE = re.compile(r"\s*[\(\[](disc|disk|side|track|cd)\s*\w+[\)\]]", re.I)
 
 
-def scan_system(root: Path) -> list[str]:
+def scan_system(root: Path, only_ext: set[str] | None = None) -> list[str]:
     """Return one representative rom path per distinct game under a system dir.
 
     Collapses format variants (game.tap / game.z80), regions/revisions, and
@@ -151,7 +157,7 @@ def scan_system(root: Path) -> list[str]:
             if fn.startswith("."):
                 continue
             ext = os.path.splitext(fn)[1].lower()
-            if not ext or ext in JUNK_EXT:
+            if not ext or ext in JUNK_EXT or (only_ext and ext not in only_ext):
                 continue
             rel = os.path.relpath(os.path.join(dirpath, fn), root)
             by_dir.setdefault(dirpath, []).append(rel)
@@ -1399,6 +1405,9 @@ def main():
 
     for sid in system_ids:
         root = ROMS / sid
+        only_ext = None
+        if sid in ROOT_OVERRIDE and ROOT_OVERRIDE[sid][0].is_dir():
+            root, only_ext = ROOT_OVERRIDE[sid]
         existing_ids = {}
         if sid == "xbox360":
             try:
@@ -1407,7 +1416,7 @@ def main():
                 pass
         try:
             rels = (xbox360_releases(root, curated_art) if sid == "xbox360" else
-                    ps3_releases(root) if sid == "ps3" else scan_system(root))
+                    ps3_releases(root) if sid == "ps3" else scan_system(root, only_ext))
         except OSError as e:
             sys.stderr.write(f"skip {sid}: {e}\n")
             continue

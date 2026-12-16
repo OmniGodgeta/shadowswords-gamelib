@@ -140,7 +140,8 @@ with `docker cp` (then `chown ubuntu:ubuntu`) after a container is recreated:
 | Wii U | `cemu/controller0-3.xml` | `/home/ubuntu/.config/Cemu/controllerProfiles/` (P1 GamePad, P2–4 Pro Controller) |
 
 The old keyboard files are kept beside them (`*.keyboard-default`). PS2,
-Xbox, Xbox 360, Switch and Flycast consoles already read the controllers.
+Xbox, Xbox 360 and Flycast consoles already read the controllers; Switch
+needs its Lichii config (below).
 
 3DS: Azahar replaced Panda3DS in `selkies-panda3ds` (container name kept)
 on 2026-12-15. Panda3DS never opened the controllers, sent no sound and drew
@@ -155,6 +156,37 @@ refuses encrypted dumps ("Failed to determine system mode (Error 8)"), so the
 library was decrypted in place with `tools/n3ds-decrypt.py --in-place` (the
 owner asked for the encrypted copies to go). Many dumps were already
 decrypted but still flagged encrypted; the tool fixes those flags too.
+
+Switch and Switch 2: the owner's **Lichii** (native Linux, Eden-based, build
+650, the same build as `~/Work/tools/lichii/build-650`) replaced Citron under
+Wine in `selkies-citron` on 2026-12-16 (container name and port kept; the
+Citron container is kept as `selkies-citron-before-lichii`, image
+`selkies-citron:before-lichii`). Lichii is copied to `/opt/lichii`; Citron's
+autostart is renamed `citron.desktop.disabled-lichii`. Mounts (set with
+`tools/selkies-secure-migrate.py remount`):
+`~/.local/share/lichii/nand` read-write and `.../keys` read-only at
+`/home/ubuntu/.local/share/lichii/`, the Switch 2 folder at
+`/home/ubuntu/Games/switch2`, and the `Nintendo Switch` drive folder plus
+`~/Work/tools/lichii/library/content` (updates/DLC links) at their host paths.
+The nand is the owner's live desktop data (saves backed up first to
+`~/.local/share/ssw-backups/lichii-saves-before-stream-2026-12-16/`); don't
+play the same game on the desktop and the stream at once. Lichii runs as root
+like the rest of the session, so the launch `chown`s the nand back to uid 1000
+at start and after Lichii exits. Its config is built from the owner's with
+`python3 -I emulator-config/lichii/apply-config.py ~/.config/lichii/qt-config.ini OUT`
+and copied to `/home/ubuntu/.config/lichii/qt-config.ini` (Lichii closed);
+`nx2_switches.txt` and `custom/` are copied as-is. Gotchas found:
+- Lichii stores SDL GUIDs with the CRC bytes zeroed: the Selkies pad is
+  `030000005e0400008e02000014010000`, though its log prints `030081b8…`.
+  With the CRC GUID nothing reaches the game.
+- Bindings use the pad's raw joystick numbers (Xbox: LB 4, RB 5, Back 6,
+  Start 7, Guide 8). The desktop DualSense profile looks like gamepad order
+  only because a DualSense's raw order is the same. Putting Minus/Home on
+  4/5 made L+R fire Lichii's Home+Minus "Exit" hotkey.
+- The desktop asks for a profile at every boot and is 21:9; the stream config
+  turns the prompt off (default profile) and uses 16:9.
+- Lichii reads `.nsz`/`.xcz`, so the "Decompressed/…" copies are no longer
+  listed (still mounted, unused).
 
 Wii U: Cemu's `settings.xml` had audio API 0 (DirectSound, Windows only);
 every game then stalled after "Run title" on its boot image. The Wii U launch

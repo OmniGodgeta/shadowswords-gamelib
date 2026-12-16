@@ -27,12 +27,14 @@ const WAIT = Number(process.env.WAIT || 40) * 1000;
 // PRESSES: standard-gamepad button indexes pressed in the first session
 // (default Start, A, Start, A). For a save check, press through a game's
 // first-run screens so it writes a save, then judge the relaunch picture.
-const PRESSES = (process.env.PRESSES || "9,0,9,0").split(",").map(Number);
+// "4+5" presses buttons together (L+R).
+const chords = (v) => v.split(",").map((c) => c.split("+").map(Number));
+const PRESSES = chords(process.env.PRESSES || "9,0,9,0");
 const PRESS_GAP = Number(process.env.PRESS_GAP || 1.8) * 1000;
 // RELAUNCH_PRESSES: buttons pressed in the relaunched session too (to reach
 // the screen where a game shows its loaded save). SHOTS=1: screenshot after
 // every press.
-const RELAUNCH_PRESSES = process.env.RELAUNCH_PRESSES ? process.env.RELAUNCH_PRESSES.split(",").map(Number) : null;
+const RELAUNCH_PRESSES = process.env.RELAUNCH_PRESSES ? chords(process.env.RELAUNCH_PRESSES) : null;
 const SHOTS = process.env.SHOTS === "1";
 const BOOT_TIMEOUT = Number(process.env.BOOT_TIMEOUT || 600) * 1000;
 const OUT = path.resolve(process.env.OUT || "stream-cycle-out", SYS);
@@ -123,15 +125,15 @@ async function watch(tag, s, { input = false, presses = PRESSES } = {}) {
     await sleep(800);
     let n = 0;
     for (const b of presses) {
-      await page.evaluate((i) => window.__pad.set(i, true), b); await sleep(180);
-      await page.evaluate((i) => window.__pad.set(i, false), b); await sleep(PRESS_GAP);
+      await page.evaluate((c) => c.forEach((i) => window.__pad.set(i, true)), b); await sleep(180);
+      await page.evaluate((c) => c.forEach((i) => window.__pad.set(i, false)), b); await sleep(PRESS_GAP);
       if (SHOTS) save(`${tag}-press-${String(++n).padStart(2, "0")}.png`, (await frameStats(page)).png);
     }
     await sleep(2500);
     const b = await frameStats(page);
     const fb = save(`${tag}-after-input.png`, b.png);
     const changed = Math.abs(a.mean - b.mean) > 1.5 || Math.abs(a.sd - b.sd) > 1.5 || !a.png.equals(b.png);
-    result.steps[`${tag}_input`] = { ok: null, msg: `buttons ${presses.join(",")} pressed; compare ${fa} with ${fb} (screen ${changed ? "changed" : "unchanged"})` };
+    result.steps[`${tag}_input`] = { ok: null, msg: `buttons ${presses.map((c) => c.join("+")).join(",")} pressed; compare ${fa} with ${fb} (screen ${changed ? "changed" : "unchanged"})` };
     log(`  look: input — ${result.steps[`${tag}_input`].msg}`);
   }
   return page;

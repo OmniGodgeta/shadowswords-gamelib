@@ -1155,6 +1155,19 @@ function issueStreamTicket(sys, jobId = null, sessionToken = "") {
 // (standard Mii; Ok) so a remote player is never stuck.
 const azaharAppletAccepter = () =>
   `(sleep 4; while pgrep -f 'azahar-extracted' >/dev/null; do for w in $(DISPLAY=:20 xdotool search --name '^(Mii Selector|Software Keyboard)$' 2>/dev/null); do DISPLAY=:20 xdotool windowactivate --sync $w key --window $w Return 2>/dev/null; done; sleep 2; done) & disown`;
+// Lichii runs as root (the Selkies session does), but its nand is the
+// owner's desktop data: hand files back to uid 1000 when a game starts and
+// after Lichii exits, or the desktop Lichii can't write its own saves. The
+// launch line spells the path /opt/lichi"i"/ and the watchers look for
+// '/opt/lichi[i]/', so no shell from this line (they all carry its text as
+// their command line) matches pgrep or the server's pkill of LICHII_KILL.
+const LICHII_KILL = "/opt/lichii/";
+const LICHII_NAND = "/home/ubuntu/.local/share/lichii/nand";
+function lichiiLaunch(p) {
+  return `chown -R 1000:1000 ${LICHII_NAND}; cd /tmp; DISPLAY=:20 HOME=/home/ubuntu nohup /opt/lichi"i"/AppRun -f -g '${p}' >/tmp/lichii-launch.log 2>&1 & disown; ` +
+    `(sleep 5; while pgrep -f '/opt/lichi[i]/' >/dev/null; do sleep 5; done; chown -R 1000:1000 ${LICHII_NAND}) >/dev/null 2>&1 & disown; ${fullscreenForcer('/opt/lichi[i]/')}`;
+}
+
 const fullscreenForcer = (killPattern) =>
   `(sleep 4; while pgrep -f '${killPattern}' >/dev/null; do DISPLAY=:20 wmctrl -r :ACTIVE: -b add,fullscreen 2>/dev/null; sleep 3; done) & disown`;
 // Prepended to every launch. The streamed desktop session gets Selkies'
@@ -1309,31 +1322,31 @@ const STREAM_SYSTEMS = {
     // server/emulator-config/azahar/apply-config.py (SDL pads, Vulkan).
     launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/azahar-extracted/AppRun -f '${p}' >/tmp/azahar-launch.log 2>&1 & disown; ${fullscreenForcer('azahar-extracted')}; ${azaharAppletAccepter()}`,
   },
-  // The owner's own Citron (Windows build) under Wine — see
-  // server/selkies-citron/README.md. Wine wants a Windows path; Z: is its
-  // mapping of /. Only .nsp/.xci: this Citron build doesn't read .nsz/.xcz
-  // (its own game list skips all 33 of them), so listing them would only
-  // offer games that crash on launch.
+  // Switch and Switch 2: the owner's Lichii (native Linux, Eden-based,
+  // build 650) replaced Citron-under-Wine 2026-12-16. The container keeps
+  // its old name and port. nand and keys are the owner's desktop Lichii data
+  // (saves shared: don't play the same game here and on the desktop at
+  // once); its config comes from server/emulator-config/lichii/apply-config.py.
+  // Lichii reads .nsz/.xcz itself, so the decompressed copies aren't listed.
   switch: {
     container: "selkies-citron",
     hostPort: 8098,
     containerRoot: "/home/ubuntu/Games/switch",
     hostRoot: path.join(os.homedir(), "Games", "roms", "switch"),
-    exts: new Set([".nsp", ".xci"]),
-    // The 33 .nsz in the main library are decompressed (lossless, `nsz -D`)
-    // into this second folder on the Game SSD, because the NTFS drive is 95%
-    // full. Listed under "Decompressed/…" and mounted read-only into the
-    // container (see server/selkies-citron/README.md).
-    extraRoots: [{
-      prefix: "Decompressed",
-      hostRoot: "/run/media/shadowswords/Game SSD/Switch (decompressed NSZ)",
-      containerRoot: "/home/ubuntu/Games/switch-nsp",
-    }],
+    exts: new Set([".nsp", ".xci", ".nsz", ".xcz"]),
     url: CITRON_URL,
-    // Wine runs the PE image as a process whose cmdline is the .exe path,
-    // so this matches the real emulator (and nothing else in the container).
-    killPattern: "citron.exe",
-    launch: (p) => `DISPLAY=:20 nohup wine /opt/citron/citron.exe -f -g 'Z:${p}' >/tmp/citron-launch.log 2>&1 & disown; ${fullscreenForcer('citron.exe')}`,
+    killPattern: LICHII_KILL,
+    launch: (p) => lichiiLaunch(p),
+  },
+  switch2: {
+    container: "selkies-citron",
+    hostPort: 8098,
+    containerRoot: "/home/ubuntu/Games/switch2",
+    hostRoot: "/run/media/shadowswords/Programs and OS/Emulators/Nintendo Switch 2",
+    exts: new Set([".nup"]),
+    url: CITRON_URL,
+    killPattern: LICHII_KILL,
+    launch: (p) => lichiiLaunch(p),
   },
   // One Flycast for every Sega board it plays. Launching Naomi quits a
   // Dreamcast game, same as Wii quitting GameCube.

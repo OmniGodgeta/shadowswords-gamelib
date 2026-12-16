@@ -5,6 +5,7 @@
     python3 tools/selkies-secure-migrate.py rollback selkies-ps2 [...]
     python3 tools/selkies-secure-migrate.py status
     python3 tools/selkies-secure-migrate.py bind selkies-flycast "/run/media/.../Arcade Flycast"
+    python3 tools/selkies-secure-migrate.py remount selkies-citron --drop /opt/citron/user/nand --add HOST:CTR[:ro]
 
 migrate, per container (it must be stopped):
   1. `docker commit` -> image `<name>:pre-secure` (keeps the writable layer:
@@ -156,9 +157,16 @@ def rollback(name):
 
 def bind(name, host):
     """Recreate a secure container with one more read-only folder, mounted
-    at the same path inside (so symlinks into it resolve). Same token, env,
-    binds, ports, GPU; the writable layer is kept via `<name>:pre-bind`, and
-    the old container stays as `<name>-prebind` until removed by hand."""
+    at the same path inside (so symlinks into it resolve)."""
+    host = os.path.realpath(host)
+    remount(name, add=[f"{host}:{host}:ro"])
+
+
+def remount(name, add=(), drop=()):
+    """Recreate a secure container with binds added (`host:ctr[:ro]`) and/or
+    dropped (by container path). Same token, env, ports, GPU; the writable
+    layer is kept via `<name>:pre-bind`, and the old container stays as
+    `<name>-prebind` until removed by hand."""
     c = inspect(name)
     if not c:
         raise SystemExit(f"{name}: no such container")
@@ -166,20 +174,29 @@ def bind(name, host):
         raise SystemExit(f"{name}: running; stop it first (RetroVerse off)")
     if inspect(name + "-prebind"):
         raise SystemExit(f"{name}: {name}-prebind exists; remove it after checking the last change")
-    host = os.path.realpath(host)
-    if not os.path.isdir(host):
-        raise SystemExit(f"{host}: not a folder")
-    if any(b.split(":")[0] == host for b in c["HostConfig"].get("Binds") or []):
-        raise SystemExit(f"{name}: {host} is already mounted")
+    binds = c["HostConfig"].get("Binds") or []
+    ctr_of = lambda b: b.split(":")[1]
+    for d in drop:
+        if not any(ctr_of(b) == d for b in binds):
+            raise SystemExit(f"{name}: nothing mounted at {d}")
+    for a in add:
+        host, ctr = a.split(":")[:2]
+        if not os.path.isdir(host):
+            raise SystemExit(f"{host}: not a folder")
+        if any(ctr_of(b) == ctr for b in binds) and ctr not in drop:
+            raise SystemExit(f"{name}: {ctr} is already mounted")
+    keep = dict(c, HostConfig=dict(c["HostConfig"], Binds=[b for b in binds if ctr_of(b) not in drop]))
     image = f"{name}:pre-bind"
     print(f"{name}: snapshot -> {image}")
     sh("docker", "commit", "--pause=false", name, image)
-    args = create_args(name, c) + ["-v", f"{host}:{host}:ro"]
+    args = create_args(name, keep)
+    for a in add:
+        args += ["-v", a]
     with tempfile.NamedTemporaryFile("w", delete=False, dir=DATA, prefix=".env-") as f:
         os.chmod(f.name, 0o600)
         f.write("\n".join(c["Config"]["Env"]) + "\n")
         envfile = f.name
-    print(f"{name}: rename old -> {name}-prebind, create with {host} (read-only)")
+    print(f"{name}: rename old -> {name}-prebind, create with +{len(add)} -{len(drop)} mounts")
     sh("docker", "rename", name, name + "-prebind")
     try:
         sh(*args, "--env-file", envfile, image)
@@ -205,6 +222,12 @@ if __name__ == "__main__":
         status()
     elif cmd == "bind" and len(names) == 2:
         bind(*names)
+    elif cmd == "remount" and names:
+        add = [v for f, v in zip(names[1::2], names[2::2]) if f == "--add"]
+        drop = [v for f, v in zip(names[1::2], names[2::2]) if f == "--drop"]
+        if len(add) + len(drop) != (len(names) - 1) // 2 or len(names) % 2 == 0:
+            raise SystemExit(__doc__)
+        remount(names[0], add, drop)
     elif cmd in ("migrate", "rollback") and names:
         for n in names:
             (migrate if cmd == "migrate" else rollback)(n)

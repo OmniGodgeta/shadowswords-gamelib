@@ -2862,6 +2862,7 @@ const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "wiiu", name: "Wii U", icon: "🎮" },
   { id: "n3ds", name: "Nintendo 3DS", icon: "🎮" },
   { id: "switch", name: "Nintendo Switch", icon: "🎮" },
+  { id: "switch2", name: "Nintendo Switch 2", icon: "🎮" },
   { id: "dreamcast", name: "Dreamcast", icon: "🎮" },
   { id: "naomi", name: "Naomi", icon: "🎮" },
   { id: "naomi2", name: "Naomi 2", icon: "🎮" },

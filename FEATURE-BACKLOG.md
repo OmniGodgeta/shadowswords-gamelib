@@ -42,11 +42,15 @@ party. Eight bugs fixed — see CHANGELOG 3.116.
 - Shared streamed consoles (RV-06): secure containers done; seat model
   (host = P1, friends get P2-P4, host can take back) phone-verified at 3.128.
 
-## Next — RV-01: reliable game sessions
+## Done — RV-01: reliable game sessions (closed 2026-12-16)
 
 **Phone test (2026-12-16): marked complete by the owner** (phone seat P2 in
-the app; the phone controller cycle is not required). Still open for RV-01:
-Mario Kart 8 Deluxe (Switch) boot crash after its first run. Save read-back
+the app; the phone controller cycle is not required). **Closed by the owner
+2026-12-16** with one known issue: Mario Kart 8 Deluxe crashed at boot under
+Citron after its first run (save, Mii database and shader cache ruled out;
+its v0.8.0 update not). Switch streaming moved from Citron to Lichii the same day,
+which also runs Switch 2; MK8D boots, relaunches and
+takes controller input on Lichii. Save read-back
 is now confirmed on GameCube (Melee) and 3DS (Super Mario 3D Land shows its
 saved file on relaunch); Switch saves are written and kept.
 
@@ -165,7 +169,8 @@ Land) and Switch (Celeste); only Melee showed the game reading it back. Open:
 Mario Kart 8 Deluxe crashes at boot after its first run.
 The PS3 desktop flow is covered by the earlier LittleBigPlanet record.
 Phone test: marked complete by the owner 2026-12-16. Save read-back seen on
-GameCube and 3DS (2026-12-16). Still needed for done: Mario Kart 8 Deluxe boot crash.
+GameCube and 3DS (2026-12-16). Closed 2026-12-16; MK8D boot crash recorded
+as a known per-game issue.
 **Done when:** repeated launch → game screen → input → quit → relaunch works on
 phone and desktop; stale quits leave newer games alone; a save survives relaunch.
 A process-start check alone cannot satisfy this milestone.

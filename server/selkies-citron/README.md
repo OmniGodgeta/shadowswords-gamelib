@@ -1,5 +1,10 @@
 # selkies-citron — Nintendo Switch, streamed
 
+> **2026-12-16: this container now runs Lichii, not Citron** (Switch and
+> Switch 2). See `../README.md`, "Switch and Switch 2". The Citron notes
+> below describe how the image was first built; the Citron container is kept
+> as `selkies-citron-before-lichii`.
+
 The owner's own **Citron** (Windows Canary build 0.6.1, portable folder)
 running under **Wine 10** inside a Selkies container, GPU-accelerated (Vulkan
 straight through winevulkan to the NVIDIA driver; no DXVK), streamed over

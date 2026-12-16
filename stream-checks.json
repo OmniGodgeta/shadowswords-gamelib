@@ -70,23 +70,6 @@
    "issues": []
   },
   {
-   "sys": "switch",
-   "file": "Mario Kart 8 Deluxe.nsp",
-   "status": "boot",
-   "date": "2026-12-15",
-   "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs): launch, picture, Exit, relaunch, picture, and an Exit from the first session refused while the newer game kept running, then Exit. Title screen showed; Start/A opened Select a Mii. The relaunch was still on its loading screen after 80 s (slow second boot, not a failure).",
-   "checks": {
-    "boot": "passed",
-    "quit": "passed",
-    "gameplay": "not_tested",
-    "controller": "not_tested",
-    "audio": "not_tested",
-    "saves": "not_tested"
-   },
-   "issues": []
-  },
-  {
    "sys": "dreamcast",
    "file": "Crazy Taxi (NA).chd",
    "status": "boot",
@@ -420,42 +403,6 @@
    "issues": []
   },
   {
-   "sys": "switch",
-   "file": "Mario Kart 8 Deluxe.nsp",
-   "status": "issue",
-   "date": "2026-12-16",
-   "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "After the first run reached Select a Mii, every launch stops on the loading spinner: Citron logs a guest null-pointer read and 'Cannot execute instruction at unmapped address' about 13 s in. Still crashes with its game save, the Mii database or its shader cache moved aside, so none of those is the cause. Celeste boots in the same container. The decompressed copy crashes the same way. Both apply the NAND update v0.8.0; an attempt to disable it per game did not take effect (Citron cleared the entry), so the update is not yet ruled out.",
-   "checks": {
-    "boot": "failed",
-    "quit": "passed",
-    "gameplay": "not_tested",
-    "controller": "not_tested",
-    "audio": "not_tested",
-    "saves": "not_tested"
-   },
-   "issues": [
-    "Crashes at boot after its first run; cause not found (game save, Mii database and shader cache ruled out)."
-   ]
-  },
-  {
-   "sys": "switch",
-   "file": "Decompressed/Celeste [01002B30028F6000][v0] (1.10 GB).nsp",
-   "status": "boot",
-   "date": "2026-12-16",
-   "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "Automated session cycle: boots to Adjust Screen Size, A pressed, Exit, relaunch, stale Exit refused, Exit. The game wrote settings.celeste to the Switch user save on the host drive and it was kept, but the relaunch showed Adjust Screen Size again.",
-   "checks": {
-    "boot": "passed",
-    "quit": "passed",
-    "gameplay": "not_tested",
-    "controller": "not_tested",
-    "audio": "not_tested",
-    "saves": "not_tested"
-   },
-   "issues": []
-  },
-  {
    "sys": "bigscreen",
    "file": "es-de",
    "status": "boot",
@@ -467,6 +414,57 @@
     "quit": "passed",
     "gameplay": "not_tested",
     "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "switch",
+   "file": "Mario Kart 8 Deluxe.nsp",
+   "status": "gameplay",
+   "date": "2026-12-16",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Lichii build 650 (replaced Citron the same day). Boots to the title with update 1.7.0 applied; L+R from the streamed pad opens Select a Mii. Launch, Exit and relaunch all pass; the relaunch that crashed every time under Citron now works.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "passed",
+    "controller": "passed",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "switch",
+   "file": "Celeste [01002B30028F6000][v0] (1.10 GB).nsz",
+   "status": "boot",
+   "date": "2026-12-16",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Lichii build 650 reads the .nsz directly (Citron needed the decompressed copy). Boots to Adjust Screen Size fullscreen at 16:9; launch, Exit and relaunch pass.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "switch2",
+   "file": "Mario Kart World + Update 1.8.0/Mario Kart World + Update 1.8.0.nup",
+   "status": "gameplay",
+   "date": "2026-12-16",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Lichii build 650, Vulkan on the RTX 5070 (about 10.4 of 12.2 GB VRAM in use). L+R opens the main menu, A picks Single Player and reaches character select. Launch, Exit and relaunch pass; an old session's Exit is refused.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "passed",
+    "controller": "passed",
     "audio": "not_tested",
     "saves": "not_tested"
    },

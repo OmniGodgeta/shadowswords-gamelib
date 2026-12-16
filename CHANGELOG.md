@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.129 — Switch and Switch 2 on Lichii (2026-12-16)
+- **RV-01 closed by the owner** with Mario Kart 8 Deluxe's Citron boot crash
+  as its known issue; it no longer happens on Lichii.
+- Switch streaming moved from Citron (Windows build under Wine) to the
+  owner's Lichii build 650 in the same container (`selkies-citron`, port
+  8731). It reads `.nsz`/`.xcz` itself, so the 33 "Decompressed/…" duplicates
+  left the list (116 Switch games). Saves are the owner's desktop Lichii nand.
+- New stream system **Nintendo Switch 2** (`switch2`, same container): the
+  eight `.nup` games in the `Nintendo Switch 2` folder. Site 3.129 adds it to
+  the stream list; `build.py` reads that folder for `switch2` (only `.nup`)
+  instead of ES-DE's switch2 folder, which holds Eden NX2 test files.
+- Checked end to end in the desktop browser: Mario Kart World (Switch 2) and
+  Mario Kart 8 Deluxe reach their menus with the streamed controller; launch,
+  Exit and relaunch pass; Celeste boots from its `.nsz`. Audio and saves not
+  checked yet.
+- `tools/selkies-secure-migrate.py remount` adds/drops mounts on a secure
+  container; `server/emulator-config/lichii/apply-config.py` builds the
+  stream config; `tools/stream-cycle-e2e.mjs` PRESSES accepts chords (`4+5`).
+
 ## Server (2026-12-16, RV-01 follow-up)
 - Wii: the seven `.wbfs` files that are only the first half of a split image
   (exactly 4 GiB − 32 KiB, no `.wbf1` on any drive) are hidden from the
