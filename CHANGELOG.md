@@ -19,8 +19,7 @@
   reloaded the stream page every 2.5 s, so Player 2 kept disconnecting and
   reconnecting. It now uses the same rule as page load. Inside the app's
   frame, "Leave stream" / Exit ask the page to close the frame instead of
-  loading the site inside it. Installed in `selkies-ps2`; reinstall into the
-  other containers.
+  loading the site inside it. Installed in all 10 containers.
 
 ## Server (2026-12-15, GPU guard)
 - `/stream/launch` refuses to start a console when the card has less than

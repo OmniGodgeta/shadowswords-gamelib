@@ -10,6 +10,14 @@
   rollback path; delete them only after the owner has played on the new ones.
 - 14:26 the NVIDIA driver deadlocked on VRAM exhaustion (Ollama model ~8 GB
   plus desktop); reboot needed. Check VRAM before stream tests.
+- 3.127/3.128 phone-verified (party seats): the owner is Player 1, a friend
+  taps Ask to play, is accepted and plays as Player 2 inside the app (a
+  full-screen frame over the site, so party voice and the seat survive;
+  opens landscape, 🔄 rotates). The phone's touch pad landed on virtual pad
+  2 in the Selkies log. Overlay fix (seated guests reloaded every 2.5 s)
+  installed in all 10 containers. Swiping the app away leaves the party and
+  frees the seat (intended). Free rotation by sensor in the frame would
+  need an app change (`_setStreaming` only follows the main URL).
 
 ## Session 2026-12-13: LittleBigPlanet credits hill
 

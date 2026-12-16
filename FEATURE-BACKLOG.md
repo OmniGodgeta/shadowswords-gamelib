@@ -39,8 +39,8 @@ party. Eight bugs fixed — see CHANGELOG 3.116.
 - Phone ↔ PC: browser netplay on the phone (Wi-Fi and mobile data), a party
   call with the phone's mic/speaker, and the Android app backgrounding during
   a game and a call. Owner can plug the phone into this PC for an adb session.
-- Shared streamed consoles (RV-06) still need the Selkies secure-mode
-  container migration before turn handoff.
+- Shared streamed consoles (RV-06): secure containers done; seat model
+  (host = P1, friends get P2-P4, host can take back) phone-verified at 3.128.
 
 ## Next — RV-01: reliable game sessions
 
