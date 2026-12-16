@@ -151,7 +151,8 @@ Xbox (Halo), Xbox 360 (Halo 3), Switch (Mario Kart 8 Deluxe), Dreamcast
 (Crazy Taxi), Naomi (Capcom vs SNK 2), Atomiswave (Metal Slug 6) and Wii U
 (Mario Kart 8, New Super Mario Bros. U, after fixing Cemu's audio setting). Fixed on
 the way: Naomi mount/BIOS/GD-ROM path, Flycast BIOS folder, GameCube/Wii/Wii U
-gamepad mappings, one-missed-probe launch failure. Open: 3DS input/audio/GPU, seven truncated Wii files.
+gamepad mappings, one-missed-probe launch failure, 3DS moved from Panda3DS to
+Azahar (Super Mario 3D Land: controller, sound, Vulkan). Open: seven truncated Wii files.
 The PS3 desktop flow is covered by the earlier LittleBigPlanet record.
 Still needed for done: the same cycle from the owner's phone with a physical
 controller, and saves on more than GameCube.

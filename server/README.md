@@ -141,7 +141,20 @@ with `docker cp` (then `chown ubuntu:ubuntu`) after a container is recreated:
 
 The old keyboard files are kept beside them (`*.keyboard-default`). PS2,
 Xbox, Xbox 360, Switch and Flycast consoles already read the controllers.
-3DS (Panda3DS) does not yet: input, audio and GPU rendering are open issues.
+
+3DS: Azahar replaced Panda3DS in `selkies-panda3ds` (container name kept)
+on 2026-12-15. Panda3DS never opened the controllers, sent no sound and drew
+on the CPU. Azahar 2127.1.1 (official `azahar.AppImage`, sha256 checked) is
+extracted to `/opt/azahar-extracted` (`chmod -R a+rX` after extracting);
+Panda3DS stays in `/opt/panda3ds-extracted` as a fallback, its autostart
+renamed `panda3ds.desktop.disabled-rv01`. Run
+`emulator-config/azahar/apply-config.py` in the container (Azahar closed) to
+map P1 to the controller and pick Vulkan (OpenGL lands on llvmpipe there).
+The AES keys are in `~/.local/share/azahar-emu/sysdata/` but Azahar still
+refuses encrypted dumps ("Failed to determine system mode (Error 8)"), so the
+library was decrypted in place with `tools/n3ds-decrypt.py --in-place` (the
+owner asked for the encrypted copies to go). Many dumps were already
+decrypted but still flagged encrypted; the tool fixes those flags too.
 
 Wii U: Cemu's `settings.xml` had audio API 0 (DirectSound, Windows only);
 every game then stalled after "Run title" on its boot image. The Wii U launch

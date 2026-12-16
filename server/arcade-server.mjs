@@ -1296,8 +1296,12 @@ const STREAM_SYSTEMS = {
     // relocating elsewhere (confirmed via `ps auxf`), so `killPattern`
     // matching that path is stable — same shape as Cemu, not Dolphin's
     // relocate case despite the similar ".wrapped" naming.
-    killPattern: "panda3ds-extracted",
-    launch: (p) => `DISPLAY=:20 nohup /opt/panda3ds-extracted/AppRun '${p}' >/tmp/panda3ds-launch.log 2>&1 & disown; ${fullscreenForcer('panda3ds-extracted')}`,
+    killPattern: "azahar-extracted",
+    // Azahar (Citra successor) replaced Panda3DS 2026-12-15: Panda3DS never
+    // opened the streamed controllers, had no audio and rendered on the CPU.
+    // Azahar needs decrypted games (tools/n3ds-decrypt.py) and its config from
+    // server/emulator-config/azahar/apply-config.py (SDL pads, Vulkan).
+    launch: (p) => `DISPLAY=:20 HOME=/home/ubuntu nohup /opt/azahar-extracted/AppRun -f '${p}' >/tmp/azahar-launch.log 2>&1 & disown; ${fullscreenForcer('azahar-extracted')}`,
   },
   // The owner's own Citron (Windows build) under Wine — see
   // server/selkies-citron/README.md. Wine wants a Windows path; Z: is its

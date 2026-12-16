@@ -20,8 +20,12 @@
 - Wii U fixed: every game stalled after "Run title" because Cemu's audio was
   set to DirectSound (Windows only). The launch now sets Cubeb; Mario Kart 8
   and New Super Mario Bros. U boot and take gamepad input.
-- Known issues recorded: 3DS ignores the gamepad / has audio off / renders
-  on the CPU, seven Wii files are truncated at 4 GiB.
+- 3DS: Azahar replaced Panda3DS (which ignored the gamepad, had no sound and
+  rendered on the CPU). Azahar only runs decrypted games, so the library was
+  decrypted in place with the new `tools/n3ds-decrypt.py`; mapping/Vulkan
+  config in `server/emulator-config/azahar/`. Super Mario 3D Land passes
+  the cycle with controller and sound. Live `~/arcade-server.mjs` synced.
+- Known issue recorded: seven Wii files are truncated at 4 GiB.
 
 ## 3.128
 - App stream frame: the app only follows the rotation sensor when the whole
