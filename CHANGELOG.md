@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.128
+- App stream frame: the app only follows the rotation sensor when the whole
+  page is a stream address, so the frame stayed portrait when the phone was
+  turned. Opening the frame now asks the app for landscape through
+  `window.SSPlay` like a game (which also keeps the screen awake), a 🔄
+  button under the ✕ switches landscape/portrait, and closing returns to
+  portrait.
+
 ## 3.127
 - In the Android app, a party's Watch / Play as Player N stream now plays in
   a full-screen frame over the RetroVerse page instead of the phone's

@@ -3107,10 +3107,17 @@ function openStreamFrame(url) {
   frame.allow = "autoplay; gamepad; fullscreen; clipboard-read; clipboard-write";
   frame.allowFullscreen = true;
   const close = el("button", { className: "stream-frame-close", type: "button", textContent: "✕", ariaLabel: "Close stream", onclick: () => closeStreamFrame() });
-  wrap.append(frame, close);
+  // The app only follows the sensor when the whole page is a stream, so ask
+  // it for landscape like a game does (this also keeps the screen awake);
+  // 🔄 switches between landscape and portrait.
+  let land = true;
+  const rotate = el("button", { className: "stream-frame-close stream-frame-rotate", type: "button", textContent: "🔄", ariaLabel: "Rotate: landscape / portrait",
+    onclick: () => { land = !land; setLandscape(land); } });
+  wrap.append(frame, close, rotate);
   document.body.append(wrap);
   document.documentElement.classList.add("stream-frame-open");
   history.pushState({ rvStreamFrame: 1 }, "");
+  setTimeout(() => setLandscape(true), 150);
   setTimeout(() => { try { frame.focus(); } catch { /* */ } }, 300);
 }
 function closeStreamFrame(silent) {
@@ -3119,6 +3126,7 @@ function closeStreamFrame(silent) {
   wrap.querySelector("iframe")?.setAttribute("src", "about:blank");
   wrap.remove();
   document.documentElement.classList.remove("stream-frame-open");
+  setLandscape(false);
   if (!silent && history.state?.rvStreamFrame) history.back();
 }
 window.addEventListener("popstate", () => { if (document.getElementById("stream-frame")) closeStreamFrame(true); });
