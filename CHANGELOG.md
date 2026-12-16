@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.139 — RV-18: "No sound" reports carry an audio check (2026-12-16)
+- Owner: no sound in any browser-emulator game in the Android app (S24
+  Ultra); the phone's browser has sound. Reproduced the app on the emulator
+  with a debuggable build: the WebView's OpenAL context runs at 48 kHz, the
+  game signal is present (peak 0.05–0.08 at volume 0.5), Android shows an
+  active USAGE_MEDIA AAudio player and normal audio mode. So the site and
+  the WebView produce sound; the loss is device-side on the phone.
+- "Report → No sound" now attaches `soundDiag()` (engine state, sample
+  rate, latencies, master gain, playing sources, measured peak, whether the
+  audio clock advances, user agent); the server keeps the last 5 per game
+  in stats.json `reports[...].diags`.
+
 ## 3.138 — RV-15: console pictures (2026-12-16)
 - New `tools/console-cutout.py` re-cuts console photos with an AI background
   remover (rembg, isnet-general-use; installed in `~/.cache/ssw-rembg`, not

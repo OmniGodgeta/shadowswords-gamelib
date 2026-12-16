@@ -2457,6 +2457,10 @@ async function gameReport(req, res) {
   const r = s.reports[key] || { sys, file, name: body.name || file, n: 0, issues: {}, last: 0, done: false };
   if (r.done && r.n > 0) { r.done = false; }   // reopen on a new report
   r.n++; r.issues[issue] = (r.issues[issue] || 0) + 1; r.last = now(); r.name = body.name || r.name;
+  // RV-18: keep the last few device audio checks sent with "No sound"
+  if (body.diag && typeof body.diag === "object") {
+    if (JSON.stringify(body.diag).length <= 2000) r.diags = [...(r.diags || []), { t: now(), ...body.diag }].slice(-5);
+  }
   s.reports[key] = r; statsDirty = true;
   const hook = cfg().discordWebhook;
   if (hook && r.n <= 3) {

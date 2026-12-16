@@ -5223,6 +5223,29 @@ async function startUpload(file) {
 
 const stateKey = (sys, file) => STATE_BASE + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
 
+// RV-18: a "No sound" report carries a short audio check from the device, so
+// a phone-only silence can be traced (engine running? signal present? which
+// WebView?) without a debugger on the phone.
+async function soundDiag() {
+  const d = { app: IN_APP, ua: navigator.userAgent.slice(0, 160), vis: document.visibilityState };
+  try {
+    const em = window.EJS_emulator, ctx = em?.Module?.AL?.currentCtx, ac = ctx?.audioCtx;
+    d.started = !!em?.started; d.core = window.EJS_core; d.vol = em?.volume; d.muted = em?.muted;
+    if (!ac) { d.al = "none"; return d; }
+    d.state = ac.state; d.rate = ac.sampleRate; d.outLat = +(ac.outputLatency || 0).toFixed(3); d.baseLat = +(ac.baseLatency || 0).toFixed(3);
+    d.gain = ctx.gain?.gain?.value;
+    const srcs = Object.values(ctx.sources || {});
+    d.srcs = srcs.map((x) => `${x.state}:${x.bufQueue?.length ?? "?"}`).join(",");
+    if (ac.state !== "running") { try { await ac.resume(); } catch { /* */ } d.stateAfterResume = ac.state; }
+    const an = ac.createAnalyser(); an.fftSize = 2048; ctx.gain.connect(an);
+    let peak = 0; const buf = new Float32Array(2048); const t0 = ac.currentTime;
+    for (let i = 0; i < 30; i++) { an.getFloatTimeDomainData(buf); for (const v of buf) peak = Math.max(peak, Math.abs(v)); await new Promise((r) => setTimeout(r, 50)); }
+    try { ctx.gain.disconnect(an); } catch { /* */ }
+    d.peak = +peak.toFixed(4); d.clockAdvanced = +(ac.currentTime - t0).toFixed(2);
+    d.sinkId = typeof ac.sinkId === "string" ? ac.sinkId || "default" : typeof ac.sinkId;
+  } catch (e) { d.err = String(e).slice(0, 120); }
+  return d;
+}
 function reportGame(sys, file, name) {
   const opts = ["Won't boot / black screen", "Crashes while playing", "Graphics glitches",
     "No sound", "Wrong / missing BIOS", "Controls don't work", "Missing / incorrect cover", "Incorrect title / game details"];
@@ -5234,8 +5257,9 @@ function reportGame(sys, file, name) {
         onclick: async () => {
           o.remove();
           try {
+            const diag = label === "No sound" ? await soundDiag() : undefined;
             const response = await fetch(`${API}/report`, { method: "POST", headers: { "content-type": "application/json", ...tokenHdr() },
-              body: JSON.stringify({ sys, file, name, issue: label }) });
+              body: JSON.stringify({ sys, file, name, issue: label, diag }) });
             if (!response.ok) throw new Error("Report rejected");
             toast("Thanks — logged it 👍");
           } catch { toast("Couldn't send the report"); }
