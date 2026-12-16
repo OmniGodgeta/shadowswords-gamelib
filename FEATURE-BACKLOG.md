@@ -44,6 +44,12 @@ party. Eight bugs fixed — see CHANGELOG 3.116.
 
 ## Next — RV-01: reliable game sessions
 
+**Phone test (2026-12-16): marked complete by the owner** (phone seat P2 in
+the app; the phone controller cycle is not required). Still open for RV-01:
+Mario Kart 8 Deluxe (Switch) boot crash after its first run. Save read-back
+is now confirmed on GameCube (Melee) and 3DS (Super Mario 3D Land shows its
+saved file on relaunch); Switch saves are written and kept.
+
 **Outcome:** Play opens the selected game; leaving it has a clear, safe result.
 **Area:** site, server, Android validation.
 
@@ -158,8 +164,8 @@ and relaunch on GameCube (Melee, confirmed by the game), 3DS (Super Mario 3D
 Land) and Switch (Celeste); only Melee showed the game reading it back. Open:
 Mario Kart 8 Deluxe crashes at boot after its first run.
 The PS3 desktop flow is covered by the earlier LittleBigPlanet record.
-Still needed for done: the same cycle from the owner's phone with a physical
-controller, and saves on more than GameCube.
+Phone test: marked complete by the owner 2026-12-16. Save read-back seen on
+GameCube and 3DS (2026-12-16). Still needed for done: Mario Kart 8 Deluxe boot crash.
 **Done when:** repeated launch → game screen → input → quit → relaunch works on
 phone and desktop; stale quits leave newer games alone; a save survives relaunch.
 A process-start check alone cannot satisfy this milestone.

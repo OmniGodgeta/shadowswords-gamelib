@@ -408,14 +408,14 @@
    "status": "boot",
    "date": "2026-12-15",
    "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs) on Azahar 2127.1.1 with the decrypted dump: launch, picture, streamed A pressed (Welcome dialog advanced to the StreetPass dialog), Exit, relaunch, picture, stale Exit refused, Exit. Azahar's audio stream was active on the captured sink and Selkies logged non-silent audio; Vulkan on the NVIDIA GPU. Save check (2026-12-16): pressing A through the first run passed Azahar's Mii Selector pop-up (now accepted automatically) and wrote the game save (GameData.bin); it was still there after Exit and two relaunches, and relaunches skipped the first-run dialogs. The game reading its progress back was not confirmed.",
+   "evidence": "Automated session cycle (tools/stream-cycle-e2e.mjs) on Azahar 2127.1.1 with the decrypted dump: launch, picture, streamed A pressed (Welcome dialog advanced to the StreetPass dialog), Exit, relaunch, picture, stale Exit refused, Exit. Azahar's audio stream was active on the captured sink and Selkies logged non-silent audio; Vulkan on the NVIDIA GPU. Save check (2026-12-16): pressing A through the first run passed Azahar's Mii Selector pop-up (now accepted automatically) and wrote the game save (GameData.bin); it was still there after Exit and two relaunches, and relaunches skipped the first-run dialogs. Read-back confirmed 2026-12-16: on relaunch the file-select screen listed file A as 'WORLD 1' (B and C 'New Game').",
    "checks": {
     "boot": "passed",
     "quit": "passed",
     "gameplay": "not_tested",
     "controller": "passed",
     "audio": "passed",
-    "saves": "not_tested"
+    "saves": "passed"
    },
    "issues": []
   },
@@ -425,7 +425,7 @@
    "status": "issue",
    "date": "2026-12-16",
    "device": "Desktop browser streaming from this Linux PC",
-   "evidence": "After the first run reached Select a Mii, every launch stops on the loading spinner: Citron logs a guest null-pointer read and 'Cannot execute instruction at unmapped address' about 13 s in. Still crashes with its game save, the Mii database or its shader cache moved aside, so none of those is the cause. Celeste boots in the same container.",
+   "evidence": "After the first run reached Select a Mii, every launch stops on the loading spinner: Citron logs a guest null-pointer read and 'Cannot execute instruction at unmapped address' about 13 s in. Still crashes with its game save, the Mii database or its shader cache moved aside, so none of those is the cause. Celeste boots in the same container. The decompressed copy crashes the same way. Both apply the NAND update v0.8.0; an attempt to disable it per game did not take effect (Citron cleared the entry), so the update is not yet ruled out.",
    "checks": {
     "boot": "failed",
     "quit": "passed",
@@ -445,6 +445,23 @@
    "date": "2026-12-16",
    "device": "Desktop browser streaming from this Linux PC",
    "evidence": "Automated session cycle: boots to Adjust Screen Size, A pressed, Exit, relaunch, stale Exit refused, Exit. The game wrote settings.celeste to the Switch user save on the host drive and it was kept, but the relaunch showed Adjust Screen Size again.",
+   "checks": {
+    "boot": "passed",
+    "quit": "passed",
+    "gameplay": "not_tested",
+    "controller": "not_tested",
+    "audio": "not_tested",
+    "saves": "not_tested"
+   },
+   "issues": []
+  },
+  {
+   "sys": "bigscreen",
+   "file": "es-de",
+   "status": "boot",
+   "date": "2026-12-16",
+   "device": "Desktop browser streaming from this Linux PC",
+   "evidence": "Regression after the RV-01 changes: automated session cycle (launch, picture, D-pad/A input, Exit, relaunch, stale Exit refused, Exit) passed on the current server and client.",
    "checks": {
     "boot": "passed",
     "quit": "passed",

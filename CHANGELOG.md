@@ -10,6 +10,9 @@
   through and writes its save.
 - `tools/stream-cycle-e2e.mjs` takes `PRESSES` / `PRESS_GAP` to press through
   first-run screens for save checks.
+- `tools/stream-cycle-e2e.mjs` also takes `RELAUNCH_PRESSES` and `SHOTS=1`
+  (a screenshot after each press). 3DS save read-back confirmed; Big Screen
+  session cycle re-passed. RV-01 phone test marked complete by the owner.
 - New open issue: Mario Kart 8 Deluxe (Switch) crashes at boot on every
   launch after its first run (cause not found; see stream-checks.json).
   Live `~/arcade-server.mjs` and `~/stream-support.mjs` synced.

@@ -29,6 +29,11 @@ const WAIT = Number(process.env.WAIT || 40) * 1000;
 // first-run screens so it writes a save, then judge the relaunch picture.
 const PRESSES = (process.env.PRESSES || "9,0,9,0").split(",").map(Number);
 const PRESS_GAP = Number(process.env.PRESS_GAP || 1.8) * 1000;
+// RELAUNCH_PRESSES: buttons pressed in the relaunched session too (to reach
+// the screen where a game shows its loaded save). SHOTS=1: screenshot after
+// every press.
+const RELAUNCH_PRESSES = process.env.RELAUNCH_PRESSES ? process.env.RELAUNCH_PRESSES.split(",").map(Number) : null;
+const SHOTS = process.env.SHOTS === "1";
 const BOOT_TIMEOUT = Number(process.env.BOOT_TIMEOUT || 600) * 1000;
 const OUT = path.resolve(process.env.OUT || "stream-cycle-out", SYS);
 const TS_HOST = "retroverse.tail51f9d6.ts.net", TS_IP = process.env.TS_IP || "100.65.133.127";
@@ -100,7 +105,7 @@ async function launch(tag) {
   return phase === "running" ? { job: r.body.job, token: r.body.streamToken, open: r.body.open, bootSecs: secs } : null;
 }
 
-async function watch(tag, s, { input = false } = {}) {
+async function watch(tag, s, { input = false, presses = PRESSES } = {}) {
   const page = await ctx.newPage();
   if (input) await page.addInitScript(FAKE_PAD);
   const ws = { frames: 0 };
@@ -116,15 +121,17 @@ async function watch(tag, s, { input = false } = {}) {
   if (input) {
     await page.evaluate(() => window.__pad.connect());
     await sleep(800);
-    for (const b of PRESSES) {
+    let n = 0;
+    for (const b of presses) {
       await page.evaluate((i) => window.__pad.set(i, true), b); await sleep(180);
       await page.evaluate((i) => window.__pad.set(i, false), b); await sleep(PRESS_GAP);
+      if (SHOTS) save(`${tag}-press-${String(++n).padStart(2, "0")}.png`, (await frameStats(page)).png);
     }
     await sleep(2500);
     const b = await frameStats(page);
     const fb = save(`${tag}-after-input.png`, b.png);
     const changed = Math.abs(a.mean - b.mean) > 1.5 || Math.abs(a.sd - b.sd) > 1.5 || !a.png.equals(b.png);
-    result.steps[`${tag}_input`] = { ok: null, msg: `buttons ${PRESSES.join(",")} pressed; compare ${fa} with ${fb} (screen ${changed ? "changed" : "unchanged"})` };
+    result.steps[`${tag}_input`] = { ok: null, msg: `buttons ${presses.join(",")} pressed; compare ${fa} with ${fb} (screen ${changed ? "changed" : "unchanged"})` };
     log(`  look: input — ${result.steps[`${tag}_input`].msg}`);
   }
   return page;
@@ -156,7 +163,7 @@ try {
   await sleep(3000);
   second = await launch("relaunch");
   if (!second) throw new Error("relaunch failed");
-  const p2 = await watch("relaunch", second);
+  const p2 = await watch("relaunch", second, RELAUNCH_PRESSES ? { input: true, presses: RELAUNCH_PRESSES } : {});
   // The first session's Exit must not stop the newer game.
   const stale = await api("/stream/stop", { method: "POST", headers: bearer(first.token), body: JSON.stringify({ job: first.job, sys: SYS }) });
   await sleep(2000);
