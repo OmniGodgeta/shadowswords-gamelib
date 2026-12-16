@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.141 — RV-18 fixed: saved EmulatorJS mute silenced every game (2026-12-16)
+- Root cause (from the 3.139 device audio check in the owner's reports):
+  `EJS_emulator.muted === true` on the S24 app. EmulatorJS stores its speaker
+  button in localStorage `ejs-settings` {volume, muted} and applies it to all
+  games; the app's WebView storage had it muted, the phone browser didn't.
+  Owner confirmed sound on everything after unmuting.
+- `unmuteEjsSettings()` runs before loader.js: clears a saved mute (and a
+  ~0 volume → 0.5) with a toast, so one tap can't silence every console
+  again. Muting during a game still works.
+- 3.140's app audio route is now opt-in (`appAudio: "media"`), its Settings
+  switch removed: it wasn't the cause.
+
 ## 3.140 — RV-18: preview clips stop in games; app sound route; no top-bar profile (2026-12-16)
 - Owner (S24 app): the home preview clip kept playing its audio after a game
   launched, and no game sound came through. A `<video>` removed from the DOM

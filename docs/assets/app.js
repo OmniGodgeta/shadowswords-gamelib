@@ -5233,7 +5233,7 @@ const stateKey = (sys, file) => STATE_BASE + encodeURIComponent(sys) + "/" + fil
 let APP_AUDIO_EL = null;
 function installAppAudioRoute() {
   if (!IN_APP || window.__sswAudioRoute) return;
-  if ((prefs().appAudio || "media") !== "media") return;
+  if (prefs().appAudio !== "media") return;   // 3.141: opt-in only (the S24 silence was the saved EJS mute)
   const Orig = window.AudioContext || window.webkitAudioContext;
   if (!Orig || !Orig.prototype.createMediaStreamDestination) return;
   window.__sswAudioRoute = true;
@@ -5257,6 +5257,23 @@ function installAppAudioRoute() {
   Routed.prototype = Orig.prototype;
   window.AudioContext = Routed;
   if (window.webkitAudioContext) window.webkitAudioContext = Routed;
+}
+// RV-18 (3.141): the real cause on the owner's S24. EmulatorJS saves its
+// speaker button state in localStorage "ejs-settings" {volume, muted} and
+// applies it to EVERY game; one mute tap in the app silenced all consoles
+// for good (the phone's browser has separate storage, so it had sound).
+// Every game now starts unmuted at a sane volume; muting mid-game still works.
+function unmuteEjsSettings() {
+  try {
+    const raw = localStorage.getItem("ejs-settings");
+    if (!raw) return;
+    const st = JSON.parse(raw);
+    const vol = typeof st.volume === "number" && st.volume > 0.05 ? st.volume : 0.5;
+    if (st.muted === true || st.volume !== vol) {
+      localStorage.setItem("ejs-settings", JSON.stringify({ ...st, muted: false, volume: vol }));
+      if (st.muted === true) setTimeout(() => toast("Game sound was muted — turned it back on 🔊"), 4000);
+    }
+  } catch { /* */ }
 }
 // RV-18: a "No sound" report carries a short audio check from the device, so
 // a phone-only silence can be traced (engine running? signal present? which
@@ -5932,6 +5949,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   const loadEjs = (base, isFallback) => {
     window.EJS_pathtodata = base;
     installAppAudioRoute();
+    unmuteEjsSettings();
     const s = el("script", { src: base + "loader.js" });
     s.onerror = () => {
       if (!isFallback) { npLog?.("ejs: local loader failed, trying CDN"); loadEjs("https://cdn.emulatorjs.org/stable/data/", true); return; }
@@ -7752,12 +7770,6 @@ function settingsCard() {
       })(),
       toggle("musicShuffle", "Shuffle albums by default", "Start an album shuffled when you hit Play"),
       toggle("previewSound", "Game sound on home previews", "Play each showcase clip's own audio"),
-      IN_APP ? (() => {
-        const cb = el("input", { type: "checkbox", checked: (p.appAudio || "media") === "media" });
-        cb.onchange = () => setPref("appAudio", cb.checked ? "media" : "direct");
-        return el("label", { className: "set-row" }, cb, el("div", {}, el("div", { textContent: "App game-sound fix" }),
-          el("div", { className: "hint", textContent: "Play emulator sound like a video. Turn off if games sound worse; takes effect on the next game" })));
-      })() : null,
       toggle("lite", "Lite mode", "Drop the scanlines, glow and animations"),
       raSettingsForm(),
       toggle("playingToasts", "Show “people playing now” popups", ""),
