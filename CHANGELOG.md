@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.136 — RV-13: new header and side menu (2026-12-16)
+- Header: frosted-glass bar with a moving brass line; top tabs Home / Play /
+  Watch & listen / Library sit in a pill with a highlight that slides to the
+  active tab; SVG search icon; burger animates into an X.
+- Side menu on every screen (was phones/app only): slides in from the left
+  over a dimmed, blurred page, with icons, an account card and four groups:
+  Play (Home, Consoles & games, Big Screen, Play together, Surprise me),
+  Watch & listen (Movies, Music, Live TV), Library (Browse, Collections,
+  Franchises, Favorites, Cloud saves), More (Chat, Install & offline,
+  Contact). Closes with ✕, the dimmed area, Esc, or any link; page behind
+  doesn't scroll; respects reduced motion and Lite mode.
+- Removed the Lounge (its chat is now its own page, `#/chat`) and the
+  YouTube Videos page; old `#/lounge`/`#/videos` links go to Watch & listen.
+  Keyboard: `g w` Watch & listen, `g t` Chat.
+- Verified headless (desktop and app user agent): menu opens, links route
+  and close it, redirects work, no new script errors.
+
 ## 3.135 — RV-16: arcade games with real names, one entry per game (2026-12-16)
 - New `tools/arcade-meta.py` writes `data/arcade-meta.json` and
   `ARCADE-ROMSET-AUDIT.md`. It checks every MAME/CPS1/CPS2/Neo Geo zip by CRC

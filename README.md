@@ -15,7 +15,7 @@ system. Three sections:
 - **Play** — 40-plus systems emulated in-browser via [EmulatorJS]; ROMs stream
   from the home server, or load-your-own with the file picker. Netplay and
   watch-party are tailnet-only.
-- **Lounge** — movies (Jellyfin), music, videos
+- **Watch & listen** — movies (Jellyfin), music, live TV
 - **Library** — every console, collections, franchises
 
 Dark 10-foot UI, hash-routed vanilla JS, no frontend build step.

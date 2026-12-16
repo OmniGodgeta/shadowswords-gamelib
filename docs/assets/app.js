@@ -2688,8 +2688,8 @@ async function routeHome() {
   frag.append(mpAnchor);
 
   const loungeHead = el("div", { className: "floor-break", hidden: true },
-    el("h2", { textContent: "Lounge" }),
-    el("a", { href: "#/lounge", textContent: "See all ›" }));
+    el("h2", { textContent: "Watch & listen" }),
+    el("a", { href: "#/media", textContent: "See all ›" }));
   frag.append(loungeHead);
   const moviesAnchor = el("div");
   frag.append(moviesAnchor);
@@ -3464,33 +3464,29 @@ function playStream(c) {
   uiRoot().append(o);
 }
 
-async function routeLounge() {
+// Watch & listen (RV-13; replaces the Lounge). The Lounge chat moved to #/chat.
+async function routeMedia() {
   ++state.render;
-  document.title = "Lounge — RetroVerse";
+  document.title = "Watch & listen — RetroVerse";
+  const card = (href, k, icon, title, sub) => el("a", { className: "lounge-card", href, dataset: { k } },
+    el("div", { className: "lg-k", textContent: icon }),
+    el("div", { className: "lg-t", textContent: title }),
+    el("div", { className: "lg-s", textContent: sub }));
   view.replaceChildren(el("div", { className: "wrap", style: "padding-top:28px" },
-    el("h1", { textContent: "Lounge" }),
-    el("p", { className: "hint", style: "margin:0 0 18px", textContent: "Step off the cabinets. Movies on Jellyfin, the album wall, and the YouTube uploads." }),
+    el("h1", { textContent: "Watch & listen" }),
+    el("p", { className: "hint", style: "margin:0 0 18px", textContent: "Movies, music and live channels from the home server, all inside RetroVerse." }),
     el("div", { className: "lounge-grid" },
-      el("a", { className: "lounge-card", href: "#/movies", dataset: { k: "movies" } },
-        el("div", { className: "lg-k", textContent: "🎬" }),
-        el("div", { className: "lg-t", textContent: "Movies" }),
-        el("div", { className: "lg-s", textContent: "The Jellyfin library — popcorn, couch, dim the scanlines." })),
-      el("a", { className: "lounge-card", href: "#/music", dataset: { k: "music" } },
-        el("div", { className: "lg-k", textContent: "🎧" }),
-        el("div", { className: "lg-t", textContent: "Music" }),
-        el("div", { className: "lg-s", textContent: "Albums on the home server. Plays in the background while you browse." })),
-      el("a", { className: "lounge-card", href: "#/videos", dataset: { k: "videos" } },
-        el("div", { className: "lg-k", textContent: "▶" }),
-        el("div", { className: "lg-t", textContent: "Videos" }),
-        el("div", { className: "lg-s", textContent: "Latest uploads from the YouTube channel." })),
-      el("a", { className: "lounge-card", href: "#/tv", dataset: { k: "tv" } },
-        el("div", { className: "lg-k", textContent: "📺" }),
-        el("div", { className: "lg-t", textContent: "Live TV" }),
-        el("div", { className: "lg-s", textContent: "News and public channels through VLC." }))),
-    el("section", { className: "shelf", style: "padding-top:26px" },
-      el("div", { className: "shelf-head" }, el("h2", { textContent: "Lounge chat" })),
-      el("p", { className: "shelf-note hint", textContent: "Everyone on the tailnet sees this. (The same feed is meant to power a floating party chat — see FEATURE-BACKLOG.)" }),
-      loungeChat())));
+      card("#/movies", "movies", "🎬", "Movies", "The Jellyfin library — popcorn, couch, dim the scanlines."),
+      card("#/music", "music", "🎧", "Music", "Albums on the home server. Plays in the background while you browse."),
+      card("#/tv", "tv", "📺", "Live TV", "News and public channels."))));
+}
+async function routeChat() {
+  ++state.render;
+  document.title = "Chat — RetroVerse";
+  view.replaceChildren(el("div", { className: "wrap", style: "padding-top:28px" },
+    el("h1", { textContent: "Chat" }),
+    el("p", { className: "hint", style: "margin:0 0 18px", textContent: "Everyone signed in to RetroVerse sees this." }),
+    loungeChat()));
 }
 async function routeTv() {
   const token = ++state.render;
@@ -4909,7 +4905,7 @@ async function routePlay() {
       el("div", { className: "shelf-head" }, el("h2", { textContent: "Friends & chat" })),
       el("p", { className: "shelf-note hint", textContent: "No one is playing right now. Start a game, then invite a friend from the room controls." }),
       el("div", { className: "hero-actions" },
-        el("a", { className: "btn btn-primary", href: "#/lounge", textContent: "Open Lounge chat" }))));
+        el("a", { className: "btn btn-primary", href: "#/chat", textContent: "Open chat" }))));
   }).catch(() => {});
 }
 
@@ -6969,33 +6965,6 @@ function routeContact() {
 }
 
 /* ---- routes: videos --------------------------------------- */
-async function routeVideos() {
-  const token = ++state.render;
-  spinner();
-  const vids = await fetch("data/videos.json").then((r) => r.json()).catch(() => []);
-  if (token !== state.render) return;
-  const frag = document.createDocumentFragment();
-  frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 6px" },
-    el("div", { className: "shelf-head" }, el("h2", { textContent: "Latest videos" }),
-      el("a", { href: YT_CHANNEL, ...extTarget, textContent: "Full channel ›" }))));
-  const grid = el("div", { className: "video-grid" });
-  if (vids.length) {
-    vids.slice(0, 15).forEach((v) => grid.append(el("div", {},
-      el("div", { className: "video-embed" },
-        el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}`, loading: "lazy",
-          allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture",
-          allowFullscreen: true, title: v.title })),
-      el("div", { className: "tile-cap", style: "padding:8px 2px" },
-        el("div", { className: "t", textContent: v.title }),
-        el("div", { className: "s", textContent: v.date || "" })))));
-  } else {
-    grid.append(el("div", { className: "video-embed channel" },
-      el("div", {}, el("div", { style: "font-size:32px;margin-bottom:8px", textContent: "▶" }),
-        el("a", { className: "btn btn-primary", href: YT_CHANNEL, ...extTarget, textContent: "Open the YouTube channel ↗" }))));
-  }
-  frag.append(el("div", { className: "wrap" }, grid));
-  view.replaceChildren(frag);
-}
 
 /* ---- discovery: collections / franchises / recently added -- */
 const _json = {};
@@ -7951,18 +7920,57 @@ async function routeSearch(qRaw) {
     }).catch(() => {});
 }
 
+/* ---- side menu (RV-13) ----------------------------------------- */
+// Slide/fade side menu. A function declaration so setNav() can close it on
+// every navigation. The page behind does not scroll while it is open.
+let drawerT = 0;
+function toggleDrawer(open) {
+  const d = document.getElementById("drawer"), scrim = document.getElementById("drawer-scrim");
+  if (!d) return;
+  if (open === undefined) open = !d.classList.contains("open");
+  clearTimeout(drawerT);
+  document.getElementById("menu-btn")?.setAttribute("aria-expanded", String(open));
+  document.documentElement.classList.toggle("drawer-open", open);
+  if (open) {
+    d.hidden = false; if (scrim) scrim.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      d.classList.add("open"); scrim?.classList.add("open");
+      (d.querySelector("a.active") || d.querySelector("a"))?.focus({ preventScroll: true });
+    }));
+  } else if (!d.hidden) {
+    d.classList.remove("open"); scrim?.classList.remove("open");
+    drawerT = setTimeout(() => { d.hidden = true; if (scrim) scrim.hidden = true; }, 280);
+  }
+}
+
 /* ---- router ------------------------------------------------- */
 function parseHash() {
   return location.hash.replace(/^#\/?/, "").split(/[/?]/).map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
 }
-const TOP_NAV = new Set(["home", "play", "lounge", "library"]);
+const TOP_NAV = new Set(["home", "play", "media", "library"]);
 function setNav(name) {
-  $$(".bar-link, .drawer a").forEach((a) => a.classList.toggle("active", a.dataset.nav === name));
+  $$(".bar-link").forEach((a) => a.classList.toggle("active", a.dataset.nav === name));
+  // Menu: the entry whose link is exactly this page wins (Big Screen, Movies…),
+  // else the section (Play for any game page).
+  const exact = $$(".drawer a[data-nav]").find((a) => a.getAttribute("href") === location.hash && location.hash.length > 2);
+  $$(".drawer a[data-nav]").forEach((a) => a.classList.toggle("active", exact ? a === exact : a.dataset.nav === name));
   const top = TOP_NAV.has(name);
   $("#bar-nav").hidden = !top;
   $("#back-btn").hidden = top;
-  $("#drawer").hidden = true;
+  toggleDrawer(false);
+  moveNavInk();
 }
+// Sliding highlight under the active top-bar tab.
+function moveNavInk() {
+  const nav = $("#bar-nav"), ink = $("#nav-ink");
+  if (!nav || !ink) return;
+  const a = nav.querySelector(".bar-link.active");
+  if (!a || nav.hidden || !a.offsetWidth) { ink.style.opacity = "0"; return; }
+  ink.style.opacity = "1";
+  ink.style.width = a.offsetWidth + "px";
+  ink.style.transform = `translateX(${a.offsetLeft}px)`;
+}
+addEventListener("resize", () => moveNavInk(), { passive: true });
 const _scrollY = {};
 function bootPartyEngine() {
   const q = new URLSearchParams(location.search);
@@ -8062,8 +8070,11 @@ async function router() {
   if (a === "netplay") { setNav("play"); return routeNetplay(); }
   if (a === "stream" && b) { setNav("play"); return parts.length > 2 ? routeStreamGame(b, parts.slice(2).join("/")) : routeStream(b); }
   if (a === "watch" && b) { setNav("play"); return routeWatch(b); }
-  if (a === "lounge") { setNav("lounge"); return routeLounge(); }
-  if (a === "tv") { setNav("lounge"); return routeTv(); }
+  // Lounge and Videos were retired (RV-13): old links land on Watch & listen.
+  if (a === "lounge" || a === "videos") { location.replace("#/media"); return; }
+  if (a === "media") { setNav("media"); return routeMedia(); }
+  if (a === "chat") { setNav(null); return routeChat(); }
+  if (a === "tv") { setNav("media"); return routeTv(); }
   if (a === "library") { setNav("library"); return routeLibrary(b); }
   if (a === "favorites") { setNav(null); return routeFavorites(); }
   if (a === "play-next") { setNav(null); return routePlayNext(); }
@@ -8079,9 +8090,8 @@ async function router() {
   if (a === "collection" && b) { setNav("library"); return routeCollection(b); }
   if (a === "franchises") { setNav("library"); return routeFranchises(); }
   if (a === "franchise" && b) { setNav("library"); return routeFranchise(b); }
-  if (a === "movies") { setNav("lounge"); return routeMovies(); }
-  if (a === "music") { setNav("lounge"); return routeMusic(b); }
-  if (a === "videos") { setNav("lounge"); return routeVideos(); }
+  if (a === "movies") { setNav("media"); return routeMovies(); }
+  if (a === "music") { setNav("media"); return routeMusic(b); }
   if (a === "contact") { setNav(null); return routeContact(); }
   if (a === "browse") { setNav("library"); return routeLibrary(); }
   if (a === "q" && b) { setNav(null); return routeSearch(b); }
@@ -8102,10 +8112,8 @@ window.addEventListener("hashchange", router);
 /* ---- chrome ----------------------------------------------- */
 $("#back-btn").onclick = () => (history.length > 1 ? history.back() : (location.hash = "#/"));
 const drawer = $("#drawer");
-const toggleDrawer = (open = drawer.hidden) => {
-  drawer.hidden = !open;
-  $("#menu-btn").setAttribute("aria-expanded", String(open));
-};
+$("#drawer-close").onclick = () => toggleDrawer(false);
+$("#drawer-scrim").onclick = () => toggleDrawer(false);
 $("#menu-btn").onclick = (e) => { e.preventDefault(); e.stopPropagation(); toggleDrawer(); };
 $("#party-chat-fab").onclick = openPartyChat;
 initChatFab();
@@ -8113,7 +8121,6 @@ drawer.addEventListener("click", (e) => { if (e.target.closest("a")) toggleDrawe
 document.addEventListener("click", (e) => {
   if (!drawer.hidden && !drawer.contains(e.target) && !e.target.closest("#menu-btn")) toggleDrawer(false);
 });
-addEventListener("scroll", () => { if (!drawer.hidden) toggleDrawer(false); }, { passive: true });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!drawer.hidden) toggleDrawer(false);
@@ -8214,7 +8221,7 @@ renderAcctChip();
 hydrateAuth();
 
 /* ---- keyboard shortcuts ------------------------------------- */
-const HELP = [["/", "search"], ["g h", "home"], ["g p", "play"], ["g l", "lounge"], ["g b", "library"],
+const HELP = [["/", "search"], ["g h", "home"], ["g p", "play"], ["g w", "watch & listen"], ["g b", "library"],
   ["g f", "favorites"], ["r", "random game"], ["l", "toggle lite mode"],
   ["Esc", "exit a game"], ["?", "this help"]];
 let _kchord = 0;
@@ -8242,7 +8249,7 @@ addEventListener("keydown", (e) => {
   const now = Date.now();
   if (_kchord && now - _kchord < 900) {
     _kchord = 0;
-    const map = { h: "#/", p: "#/play", m: "#/music", v: "#/videos", f: "#/favorites", c: "#/contact", s: "#/saves", l: "#/lounge", b: "#/library" };
+    const map = { h: "#/", p: "#/play", m: "#/music", w: "#/media", t: "#/chat", f: "#/favorites", c: "#/contact", s: "#/saves", b: "#/library" };
     if (map[e.key]) { location.hash = map[e.key]; return; }
   }
   if (e.key === "g") { _kchord = now; return; }

@@ -272,6 +272,7 @@ account chip/back button logic uses stay (`#menu-btn`, `#back-btn`,
 **Done when:** the drawer opens with a smooth animation, groups read at a
 glance on a phone and desktop, no dead entries, Videos/Lounge are gone and
 their hashes redirect, Big Screen is one tap from Play.
+**Status 2026-12-16 (3.136): done.** Header, side menu, Watch & listen, `#/chat`, redirects. Not yet checked on the real phone app.
 
 ## Requested 2026-12-16 — RV-14: an organised Music section
 

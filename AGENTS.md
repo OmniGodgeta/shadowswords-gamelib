@@ -93,8 +93,10 @@ The app is a WebView wrapper. These must not change shape without coordinating:
 - `window.sswOfflineStats()`, `window.sswCores()`.
 - PWA `manifest.json` `"id"` = `shadowswords-arcade` (kept through the rebrand
   so installed PWAs keep identity — change it and every install is orphaned).
-- Top nav labels: Home / Play / Lounge / Library. Deep hashes `#/movies`
-  `#/music` `#/videos` still work (Lounge children). Don't rename `#/play`.
+- Top nav labels (3.136, RV-13): Home / Play / Watch & listen (`#/media`) /
+  Library; the side menu (`#menu-btn`, `#drawer`, shown on every screen)
+  groups everything. `#/lounge` and `#/videos` redirect to `#/media`; the
+  Lounge chat is `#/chat`. Don't rename `#/play`, `#/movies`, `#/netplay`.
 
 ## 6. Testing in the browser-automation tab — known lies
 
