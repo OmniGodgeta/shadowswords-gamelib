@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.153 — Controllers reach app streams; GameCube on the GPU (2026-12-17)
+- **Root cause of "controller does nothing" in app streams:** the stream
+  frame opens `/stream/open` on the site and is redirected to the stream's
+  own port (another origin). `allow="gamepad"` only covers the first
+  origin, so the stream page was refused the Gamepad API by permissions
+  policy (Selkies only ever saw the touch pad). The frame now allows
+  `gamepad *` (and autoplay/fullscreen/clipboard) wherever it lands.
+- Controller relay as a backup: the site sends its pad state to the frame
+  (`rv-pad`, to the origin the overlay announces with `rv-pad-ready`); the
+  overlay feeds it to Selkies through `navigator.getGamepads` (kept in front
+  of Selkies' touch-pad wrapper via an accessor, re-entry safe) and
+  announces it until Selkies polls. Verified headless: a frame with no
+  native pad, relayed presses drove Mario Kart DD from the title to Grand
+  Prix 50cc. Overlay reinstalled in all 10 containers (no restart).
+- **GameCube/Wii ran at ~1 fps:** Dolphin used OpenGL, which on the
+  containers' Xvfb is Mesa llvmpipe (software). Live `Dolphin.ini` now has
+  `GFXBackend = Vulkan` (NVIDIA ICD; repo config updated) and
+  `BackgroundInput = True` again (lost when the file was rewritten on
+  12-16). Intro now plays at full speed.
+- PS2: PCSX2 `Renderer = 14` (Vulkan) pinned in the live container (was
+  auto). Renderer audit: Cemu, Flycast, RPCS3, Xenia, Citron, Azahar were
+  already Vulkan. **xemu (Xbox) is still llvmpipe**: its Vulkan renderer
+  needs a hardware GL context too (asserts in `create_display_image`), and
+  NVIDIA EGL cannot initialise on Xvfb; needs VirtualGL.
+
 ## 3.152 — Controller no longer closes app streams (2026-12-17)
 - In the Android app a stream plays in a frame over the site. The site's
   menu controller handler kept running underneath it: B went Back (closing

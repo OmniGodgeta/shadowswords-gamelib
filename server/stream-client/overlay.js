@@ -1,5 +1,79 @@
 // Shared controls for streams opened through a RetroVerse launch ID.
 (async () => {
+  // Controller relay. In the Android app this page plays inside a frame of
+  // the RetroVerse site, on another port, and the WebView may hand a Bluetooth
+  // controller only to the site. The site then sends its state here
+  // ('rv-pad'). While that relay is fresh, navigator.getGamepads returns the
+  // relayed pads in place of physical ones this page may see (often present
+  // but frozen when the frame lacks focus), so nothing is doubled; the touch
+  // pad is kept. The relayed pad is announced once, and Selkies picks it up
+  // like a local pad.
+  if (window.top !== window && typeof navigator.getGamepads === 'function') {
+    const SITE = 'https://retroverse.tail51f9d6.ts.net';
+    const TOUCH = /Universal Touch Gamepad/i;
+    const relayed = new Map(); // index -> pad object (kept, so references stay live)
+    let relayAt = 0, polledAt = 0, announcedAt = 0;
+    const announced = new Set();
+    // Selkies ignores a connect event that arrives before its session is
+    // set up, and only starts polling once it accepts one. So announce again
+    // while nobody is reading the relayed pad.
+    const announce = pad => { announced.add(pad.id); const ev = new Event('gamepadconnected'); ev.gamepad = pad; window.dispatchEvent(ev); };
+    // Selkies' touch pad may install its own getGamepads later (wrapping the
+    // native one it captured earlier). Keep whatever is installed as the
+    // inner function and always answer with this wrapper around it.
+    const nativeFn = navigator.getGamepads.bind(navigator);
+    // Refused by the frame's permissions policy: an empty list, not an error.
+    const native = () => { try { return nativeFn() || []; } catch { return []; } };
+    let inner = native, depth = 0;
+    // If the touch pad captured this wrapper as its "native" function, its
+    // call comes back here: answer that inner call with the real list.
+    const before = () => { if (depth) return native(); depth++; try { return inner() || []; } catch { return []; } finally { depth--; } };
+    const wrapper = function () {
+      if (depth) return native();
+      const list = [...before()];
+      while (list.length < 4) list.push(null);
+      if (performance.now() - relayAt > 2000) return list;
+      polledAt = performance.now();
+      for (let i = 0; i < list.length; i++) if (list[i] && !TOUCH.test(list[i].id)) list[i] = null;
+      for (const pad of relayed.values()) {
+        let i = list[pad.index] == null ? pad.index : list.findIndex(p => p == null);
+        if (i < 0) continue;
+        if (pad.index !== i) pad.index = i;
+        list[i] = pad;
+      }
+      return list;
+    };
+    try {
+      Object.defineProperty(navigator, 'getGamepads', {configurable: true, get: () => wrapper, set: f => { if (typeof f === 'function' && f !== wrapper) inner = f; }});
+    } catch { navigator.getGamepads = wrapper; }
+    window.addEventListener('gamepadconnected', e => { if (e.gamepad && !TOUCH.test(e.gamepad.id)) announced.add(e.gamepad.id); }, true);
+    window.addEventListener('message', e => {
+      if (e.source !== window.parent || e.origin !== SITE || e.data?.type !== 'rv-pad' || !Array.isArray(e.data.pads)) return;
+      relayAt = performance.now();
+      for (const src of e.data.pads.slice(0, 4)) {
+        const idx = Number(src.index) | 0;
+        let pad = relayed.get(idx);
+        if (!pad) {
+          pad = {id: 'RetroVerse relay: ' + String(src.id || 'Controller').slice(0, 80) + ' (STANDARD GAMEPAD)', index: idx, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: [], vibrationActuator: null};
+          relayed.set(idx, pad);
+        }
+        pad.axes = (src.axes || []).slice(0, 8).map(Number);
+        pad.buttons = (src.buttons || []).slice(0, 20).map(b => ({pressed: !!b[0], touched: !!b[0], value: Number(b[1]) || 0}));
+        pad.timestamp = performance.now();
+        if (!announced.has(pad.id)) announce(pad);
+      }
+    });
+    // A pad this page can see but that never fired gamepadconnected (the
+    // first press went to the site) is announced here too.
+    setInterval(() => {
+      if (performance.now() - relayAt < 2000) {
+        if (performance.now() - polledAt > 1500 && performance.now() - announcedAt > 3000) { announcedAt = performance.now(); for (const pad of relayed.values()) announce(pad); }
+        return;
+      }
+      for (const p of before()) if (p && !TOUCH.test(p.id) && !announced.has(p.id)) { announced.add(p.id); const ev = new Event('gamepadconnected'); ev.gamepad = p; window.dispatchEvent(ev); }
+    }, 500);
+    window.parent.postMessage({type: 'rv-pad-ready'}, SITE);
+  }
   const early = new Map();
   const capture = e => {
     if (e.origin === location.origin && e.source === window && ['serverSettings', 'pipelineStatusUpdate'].includes(e.data?.type)) early.set(e.data.type, e.data);

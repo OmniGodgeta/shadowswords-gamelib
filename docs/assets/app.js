@@ -3304,7 +3304,11 @@ function openStreamFrame(url) {
   closeStreamFrame(true);
   const wrap = el("div", { id: "stream-frame", role: "dialog", ariaLabel: "Game stream" });
   const frame = el("iframe", { src: url, title: "Game stream" });
-  frame.allow = "autoplay; gamepad; fullscreen; clipboard-read; clipboard-write";
+  // The frame opens /stream/open here and is redirected to the stream's own
+  // port (another origin). A bare "gamepad" would allow only this origin, so
+  // the stream page was refused controller access: allow it wherever the
+  // frame ends up (only RetroVerse stream pages are ever loaded in it).
+  frame.allow = "autoplay *; gamepad *; fullscreen *; clipboard-read *; clipboard-write *";
   frame.allowFullscreen = true;
   const close = el("button", { className: "stream-frame-close", type: "button", textContent: "✕", ariaLabel: "Close stream", onclick: () => closeStreamFrame() });
   // The app only follows the sensor when the whole page is a stream, so ask
@@ -9272,6 +9276,32 @@ function pollGameplayPad() {
     if (ptt !== _playbackPad.ptt) { _playbackPad.ptt = ptt; voiceSetMuted(!ptt); }
   }
 }
+// The Android WebView may give a Bluetooth controller only to this page, not
+// to the stream frame (another port, so another site). Send its state to
+// the frame's RetroVerse overlay, which feeds it to Selkies as a local pad.
+// Sent on every change, and twice a second while idle so the relay stays live.
+let _padRelay = { sig: "", at: 0 };
+// The frame opens on this site and is redirected to the stream's port, so
+// the overlay announces itself ('rv-pad-ready') and its origin is used.
+const STREAM_ORIGIN_RE = /^https:\/\/retroverse\.tail51f9d6\.ts\.net:\d+$/;
+window.addEventListener("message", (e) => {
+  if (e.data?.type !== "rv-pad-ready" || !STREAM_ORIGIN_RE.test(e.origin)) return;
+  const frame = document.querySelector("#stream-frame iframe");
+  if (frame && e.source === frame.contentWindow) frame.dataset.padOrigin = e.origin;
+});
+function relayPadsToStream(frame, pads, now) {
+  const origin = frame.dataset.padOrigin;
+  if (!origin) return;
+  const list = [...pads].filter(Boolean).slice(0, 4).map(p => ({
+    index: p.index, id: p.id,
+    axes: [...p.axes].map(a => Math.round(a * 1000) / 1000),
+    buttons: [...p.buttons].map(b => [b.pressed ? 1 : 0, Math.round(b.value * 1000) / 1000]),
+  }));
+  const sig = JSON.stringify(list);
+  if (sig === _padRelay.sig && now - _padRelay.at < 500) return;
+  _padRelay = { sig, at: now };
+  try { frame.contentWindow?.postMessage({ type: "rv-pad", pads: list }, origin); } catch { /* */ }
+}
 function pollPad() {
   _padRAF = requestAnimationFrame(pollPad);
   if (window.__emuUp) return;                       // EmulatorJS owns the pad in-game
@@ -9286,6 +9316,7 @@ function pollPad() {
   if (streamFrame) {
     for (const k in _padPrev) _padPrev[k] = 0;
     if (document.activeElement !== streamFrame && gp.buttons.some(x => x?.pressed)) { try { streamFrame.focus(); } catch { /* */ } }
+    relayPadsToStream(streamFrame, pads, performance.now());
     return;
   }
   const now = performance.now();

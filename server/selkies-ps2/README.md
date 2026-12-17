@@ -217,3 +217,8 @@ docker run --name selkies-ps2 -d --restart no --shm-size=2g \
   (likely JS-gated, blocking scrapers) so it couldn't be verified as the
   real source either. Didn't download from any of the unverified ones —
   revisit only once a trustworthy official source can actually be confirmed.
+
+## Renderer (2026-12-17)
+Live `~/.config/PCSX2/inis/PCSX2.ini` has `[EmuCore/GS] Renderer = 14`
+(Vulkan), pinned from auto. OpenGL on this Xvfb is Mesa llvmpipe
+(software); Vulkan reaches the NVIDIA card. Re-apply after a rebuild.
