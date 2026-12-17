@@ -2660,6 +2660,50 @@ function livePeopleShelf(live, title = "On the floor") {
 }
 
 /* ---- routes: browse --------------------------------------------- */
+// RV-07: the user's own lists on Home (only non-empty ones).
+async function homeListShelves(token) {
+  const out = [];
+  for (const key of ["next", "coop"]) {
+    const list = playNextList(key);
+    if (!list.games.length) continue;
+    const tiles = await Promise.all(list.games.map(async (saved) => {
+      const game = (await getSystem(saved.sys).catch(() => [])).find((g) => String(g.id) === saved.id);
+      return game ? favTile({ ...saved, ...game, sys: saved.sys }) : null;
+    }));
+    if (token !== state.render) return [];
+    const shown = tiles.filter(Boolean);
+    if (shown.length) out.push(shelf({ title: list.title, count: shown.length,
+      moreHref: key === "next" ? "#/play-next" : `#/play-next/${key}`, tiles: shown }));
+  }
+  return out;
+}
+// RV-07: "Because you played X": same console, same catalog genre, not in
+// recent plays or Finished. Shown only when the genre is listed and at least
+// four games match; the pick changes once a day, not on every visit.
+async function becauseYouPlayed(token) {
+  const last = recentList().find((r) => r.sys && r.file && r.sys !== "upload");
+  if (!last) return null;
+  const games = await getSystem(last.sys).catch(() => []);
+  if (token !== state.render) return null;
+  const seed = games.find((g) => g.file === last.file);
+  if (!seed || !seed.genre) return null;
+  const played = new Set(recentList().filter((r) => r.sys === last.sys).map((r) => r.file));
+  const done = new Set(playNextList("done").games.filter((g) => g.sys === last.sys).map((g) => g.id));
+  // Catalog genres are fine-grained ("Platform / Run & Jump"); match the main one.
+  const main = (x) => String(x || "").split(/\s*[/,]\s*/)[0].trim().toLowerCase();
+  const want = main(seed.genre);
+  const pool = surpriseCandidates(games).filter((g) => g.genre && main(g.genre) === want && g.file !== seed.file
+    && !played.has(g.file) && !done.has(String(g.id)));
+  if (pool.length < 4) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  const rank = (g) => { let h = 2166136261; for (const c of day + g.file) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+  const picks = pool.sort((a, b) => (!!b.img - !!a.img) || rank(a) - rank(b)).slice(0, 12);
+  const name = catalogDisplayName(seed);
+  return shelf({ title: `Because you played ${name}`, count: picks.length,
+    note: `${String(seed.genre).split(/\s*[/,]\s*/)[0]} games on ${sysName(last.sys)}, not in your recent plays.`,
+    tiles: picks.map((g) => gameTile({ ...g, _sys: last.sys, name: catalogDisplayName(g) })) });
+}
+
 async function routeHome() {
   const token = ++state.render;
   spinner();
@@ -2704,6 +2748,8 @@ async function routeHome() {
 
   const streamShelf = streamedHistoryShelf();
   if (streamShelf) frag.append(streamShelf);
+  const listsAnchor = el("div"), likeAnchor = el("div");
+  frag.append(listsAnchor, likeAnchor);
 
   const liveAnchor = el("div");
   frag.append(liveAnchor);
@@ -2785,6 +2831,15 @@ async function routeHome() {
             el("div", { className: "s", textContent: `${sysName(p.sys)} · ${p.count} play${p.count === 1 ? "" : "s"}` })));
       }) }));
     hydrateCovers(resolve, { save: backfillRecent });
+  });
+
+  homeListShelves(token).then((shelves) => {
+    if (token !== state.render) return;
+    if (shelves.length) listsAnchor.replaceWith(...shelves); else listsAnchor.remove();
+  });
+  becauseYouPlayed(token).then((sh) => {
+    if (token !== state.render) return;
+    if (sh) likeAnchor.replaceWith(sh); else likeAnchor.remove();
   });
 
   const mpSys = [...new Set(MULTIPLAYER_PICKS.map((p) => p.sys))];

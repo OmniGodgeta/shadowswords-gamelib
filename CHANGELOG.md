@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.148 — RV-07: your lists and "Because you played" on Home (2026-12-17)
+- Home shows your Play next and Couch co-op lists as shelves when they have
+  games (unavailable entries are left out; See all opens the list).
+- "Because you played <last browser game>": up to 12 games on the same
+  console with the same main catalog genre (catalog genres are fine-grained,
+  e.g. "Platform / Run & Jump", so "Platform" is matched), excluding recent
+  plays and Finished. Only shown when the last game has a genre and at
+  least four match; games with covers first, the order changes daily.
+- Verified headless with Super Mario World as the last game: Play next
+  shelf, 12 Super Nintendo platform games, same order after a reload.
+
 ## 3.147 — RV-05: snapshots of streamed consoles' saves (2026-12-17)
 - New `server/stream-saves.py`: snapshots of each streamed console's own
   saves (PS2 cards, Dolphin, Cemu, Panda3DS, Flycast, Xenia, RPCS3, xemu
