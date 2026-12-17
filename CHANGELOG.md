@@ -1,5 +1,20 @@
 # Changelog
 
+## Arcade import — 272 replacement sets (2026-12-17, no site version change)
+- Hermes collected replacement sets with `tools/arcade-find-prompt.md`
+  (checked with the new `tools/arcade-verify.py`, which runs arcade-meta's
+  own rules); Claude Code re-verified the drop folder (273/273 OK) and
+  imported 272 (264 MAME, 4 CPS1, 4 CPS2: hsf2, mvsc, ssf2t, xmcota). Skipped
+  superman: the `cchip.zip` BIOS Hermes added to ~/Games/bios already makes
+  the library copy complete. Every replaced zip is backed up in
+  `~/.local/share/ssw-backups/arcade-2026-12-17/` (list in `imported.txt`).
+- Playable: MAME 1664 → 2013 (games shown 980 → 1214), CPS1 110 → 116
+  (30 → 33), CPS2 210 → 218 (40 → 41). Still to replace: 288 / 20 / 22
+  (mostly clones; see ARCADE-ROMSET-AUDIT.md). Hermes's checklist:
+  ~/Downloads/arcade-find/checklist.md.
+- Boot-checked headless: Wonder Boy, Zing Zing Zip (mame2003_plus), Marvel
+  vs. Capcom, Hyper Street Fighter II (fbalpha2012_cps2), with audio.
+
 ## 3.142 — RV-10: play speed ladder on the triggers (2026-12-16)
 - In browser games, R2 (or the "Faster" key) is one step faster per press:
   ×2, ×4, ×10, ×20, ×50; L2 (or "Slower") one step slower: 1/2, 1/4, 1/10,

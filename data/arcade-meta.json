@@ -278,16 +278,11 @@
 "year": 1993
 },
 "dynwar": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "dynwar",
 "label": "USA, B-Board 89624B-?",
 "maker": "Capcom",
-"missing": [
-"tk24b1.1a",
-"lwio.11e"
-],
-"show": false,
+"show": true,
 "title": "Dynasty Wars",
 "year": 1989
 },
@@ -298,8 +293,7 @@
 "label": "Japan",
 "maker": "Capcom",
 "missing": [
-"tk22b.1a",
-"lwio.12c"
+"tk22b.1a"
 ],
 "show": false,
 "title": "Tenchi wo Kurau",
@@ -1167,39 +1161,11 @@
 "year": 1991
 },
 "sf2hf": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "sf2hf",
 "label": "World",
 "maker": "Capcom",
-"missing": [
-"s92-1m.3a",
-"s92-3m.5a",
-"s92-2m.4a",
-"s92-4m.6a",
-"s92-5m.7a",
-"s92-7m.9a",
-"s92-6m.8a",
-"s92-8m.10a",
-"s92-10m.3c",
-"s92-12m.5c",
-"s92-11m.4c",
-"s92-13m.6c",
-"s92_09.11a",
-"s92_18.11c",
-"s92_19.12c",
-"buf1",
-"ioa1",
-"prg1",
-"rom1",
-"sou1",
-"s9263b.1a",
-"iob1.12d",
-"bprg1.11d",
-"ioc1.ic7",
-"c632.ic1"
-],
-"show": false,
+"show": true,
 "title": "Street Fighter II': Hyper Fighting",
 "year": 1992
 },
@@ -1471,27 +1437,26 @@
 "year": 1992
 },
 "sfach": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "sfzch",
 "label": "CPS Changer, Publicity USA",
 "maker": "Capcom",
-"missing": [
-"sfz63b.1a"
-],
-"show": false,
+"show": true,
 "title": "Street Fighter Alpha: Warriors' Dreams",
+"versions": [
+{
+"core": "fbneo",
+"file": "sfzch.zip",
+"label": "CPS Changer, Japan"
+}
+],
 "year": 1995
 },
 "sfzch": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "sfzch",
 "label": "CPS Changer, Japan",
 "maker": "Capcom",
-"missing": [
-"sfz63b.1a"
-],
 "show": false,
 "title": "Street Fighter Zero",
 "year": 1995
@@ -1599,17 +1564,24 @@
 "year": 1989
 },
 "varth": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "varth",
 "label": "World",
 "maker": "Capcom",
-"missing": [
-"va24b.1a",
-"iob1.11e"
-],
-"show": false,
+"show": true,
 "title": "Varth: Operation Thunderstorm",
+"versions": [
+{
+"core": "fbneo",
+"file": "varthr1.zip",
+"label": "World"
+},
+{
+"core": "mame2003_plus",
+"file": "varthj.zip",
+"label": "Japan"
+}
+],
 "year": 1992
 },
 "varthj": {
@@ -1617,20 +1589,15 @@
 "family": "varth",
 "label": "Japan",
 "maker": "Capcom",
-"show": true,
+"show": false,
 "title": "Varth: Operation Thunderstorm",
 "year": 1992
 },
 "varthr1": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "varth",
 "label": "World",
 "maker": "Capcom",
-"missing": [
-"va24b.1a",
-"iob1.11e"
-],
 "show": false,
 "title": "Varth: Operation Thunderstorm",
 "year": 1992
@@ -1643,7 +1610,6 @@
 "maker": "Capcom (Romstar license)",
 "missing": [
 "va63b.1a",
-"iob1.12d",
 "bprg1.11d"
 ],
 "show": false,
@@ -2754,17 +2720,24 @@
 "why": "unknown set"
 },
 "hsf2": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "hsf2",
 "label": "USA",
 "maker": "Capcom",
-"missing": [
-"hs2u.03",
-"hs2u.04"
-],
-"show": false,
+"show": true,
 "title": "Hyper Street Fighter II: The Anniversary Edition",
+"versions": [
+{
+"core": "fbalpha2012_cps2",
+"file": "hsf2j.zip",
+"label": "Japan"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "hsf2d.zip",
+"label": "Asia Phoenix Edition, bootleg"
+}
+],
 "year": 2004
 },
 "hsf2d": {
@@ -2781,15 +2754,8 @@
 "family": "hsf2",
 "label": "Japan",
 "maker": "Capcom",
-"show": true,
+"show": false,
 "title": "Hyper Street Fighter II: The Anniversary Edition",
-"versions": [
-{
-"core": "fbalpha2012_cps2",
-"file": "hsf2d.zip",
-"label": "Asia Phoenix Edition, bootleg"
-}
-],
 "year": 2004
 },
 "jyangoku": {
@@ -3186,16 +3152,59 @@
 "year": 1997
 },
 "mvsc": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "mvsc",
 "label": "Europe",
 "maker": "Capcom",
-"missing": [
-"mvce.04a"
-],
-"show": false,
+"show": true,
 "title": "Marvel Vs. Capcom: Clash of Super Heroes",
+"versions": [
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscu.zip",
+"label": "USA"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvsca.zip",
+"label": "Asia (mvsca)"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscar1.zip",
+"label": "Asia (mvscar1)"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscb.zip",
+"label": "Brazil"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvsch.zip",
+"label": "Hispanic"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscr1.zip",
+"label": "Europe"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscj.zip",
+"label": "Japan (mvscj)"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscjr1.zip",
+"label": "Japan (mvscjr1)"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "mvscud.zip",
+"label": "USA Phoenix Edition, bootleg"
+}
+],
 "year": 1998
 },
 "mvsca": {
@@ -3266,50 +3275,8 @@
 "family": "mvsc",
 "label": "USA",
 "maker": "Capcom",
-"show": true,
+"show": false,
 "title": "Marvel Vs. Capcom: Clash of Super Heroes",
-"versions": [
-{
-"core": "fbalpha2012_cps2",
-"file": "mvsca.zip",
-"label": "Asia (mvsca)"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvscar1.zip",
-"label": "Asia (mvscar1)"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvscb.zip",
-"label": "Brazil"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvsch.zip",
-"label": "Hispanic"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvscr1.zip",
-"label": "Europe"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvscj.zip",
-"label": "Japan (mvscj)"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvscjr1.zip",
-"label": "Japan (mvscjr1)"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "mvscud.zip",
-"label": "USA Phoenix Edition, bootleg"
-}
-],
 "year": 1998
 },
 "mvscud": {
@@ -4309,41 +4276,46 @@
 "year": 1993
 },
 "ssf2t": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "ssf2t",
 "label": "World",
 "maker": "Capcom",
-"missing": [
-"sfx.13m",
-"sfx.15m",
-"sfx.17m",
-"sfx.19m",
-"sfx.14m",
-"sfx.16m",
-"sfx.18m",
-"sfx.20m"
-],
-"show": false,
+"show": true,
 "title": "Super Street Fighter II Turbo",
+"versions": [
+{
+"core": "fbalpha2012_cps2",
+"file": "ssf2tu.zip",
+"label": "USA (ssf2tu)"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "ssf2tur1.zip",
+"label": "USA (ssf2tur1)"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "ssf2ta.zip",
+"label": "Asia"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "ssf2xj.zip",
+"label": "Japan"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "ssf2xjd.zip",
+"label": "super street fighter 2 X Japan Phoenix Edition"
+}
+],
 "year": 1994
 },
 "ssf2ta": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "ssf2t",
 "label": "Asia",
 "maker": "Capcom",
-"missing": [
-"sfx.13m",
-"sfx.15m",
-"sfx.17m",
-"sfx.19m",
-"sfx.14m",
-"sfx.16m",
-"sfx.18m",
-"sfx.20m"
-],
 "show": false,
 "title": "Super Street Fighter II Turbo",
 "year": 1994
@@ -4385,41 +4357,19 @@
 "year": 1993
 },
 "ssf2tu": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "ssf2t",
 "label": "USA",
 "maker": "Capcom",
-"missing": [
-"sfx.13m",
-"sfx.15m",
-"sfx.17m",
-"sfx.19m",
-"sfx.14m",
-"sfx.16m",
-"sfx.18m",
-"sfx.20m"
-],
 "show": false,
 "title": "Super Street Fighter II Turbo",
 "year": 1994
 },
 "ssf2tur1": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "ssf2t",
 "label": "USA",
 "maker": "Capcom",
-"missing": [
-"sfx.13m",
-"sfx.15m",
-"sfx.17m",
-"sfx.19m",
-"sfx.14m",
-"sfx.16m",
-"sfx.18m",
-"sfx.20m"
-],
 "show": false,
 "title": "Super Street Fighter II Turbo",
 "year": 1994
@@ -4443,40 +4393,18 @@
 "year": 1993
 },
 "ssf2xj": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "ssf2t",
 "label": "Japan",
 "maker": "Capcom",
-"missing": [
-"sfx.13m",
-"sfx.15m",
-"sfx.17m",
-"sfx.19m",
-"sfx.14m",
-"sfx.16m",
-"sfx.18m",
-"sfx.20m"
-],
 "show": false,
 "title": "Super Street Fighter II X: Grand Master Challenge",
 "year": 1994
 },
 "ssf2xjd": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "ssf2t",
 "label": "super street fighter 2 X Japan Phoenix Edition",
-"missing": [
-"sfx.13m",
-"sfx.15m",
-"sfx.17m",
-"sfx.19m",
-"sfx.14m",
-"sfx.16m",
-"sfx.18m",
-"sfx.20m"
-],
 "show": false,
 "title": "Super Street Fighter II X - grand master challenge",
 "year": 1994
@@ -4660,19 +4588,24 @@
 "year": 1997
 },
 "xmcota": {
-"closest": "fbalpha2012_cps2",
-"core": null,
+"core": "",
 "family": "xmcota",
 "label": "Europe",
 "maker": "Capcom",
-"missing": [
-"xmne.03f",
-"xmne.04f",
-"xmne.05b",
-"xmne.10b"
-],
-"show": false,
+"show": true,
 "title": "X-Men: Children of the Atom",
+"versions": [
+{
+"core": "fbalpha2012_cps2",
+"file": "xmcotah.zip",
+"label": "Hispanic"
+},
+{
+"core": "fbalpha2012_cps2",
+"file": "xmcotajr.zip",
+"label": "Japan rent version"
+}
+],
 "year": 1994
 },
 "xmcotaa": {
@@ -4683,7 +4616,9 @@
 "maker": "Capcom",
 "missing": [
 "xmna.03e",
-"xmna.04e"
+"xmna.04e",
+"xmn.05a",
+"xmn.10a"
 ],
 "show": false,
 "title": "X-Men: Children of the Atom",
@@ -4711,7 +4646,9 @@
 "maker": "Capcom",
 "missing": [
 "xmnj.03e",
-"xmnj.04e"
+"xmnj.04e",
+"xmn.05a",
+"xmn.10a"
 ],
 "show": false,
 "title": "X-Men: Children of the Atom",
@@ -4755,24 +4692,17 @@
 "year": 1994
 },
 "xmcotau": {
-"core": "",
+"closest": "fbalpha2012_cps2",
+"core": null,
 "family": "xmcota",
 "label": "USA",
 "maker": "Capcom",
-"show": true,
-"title": "X-Men: Children of the Atom",
-"versions": [
-{
-"core": "fbalpha2012_cps2",
-"file": "xmcotah.zip",
-"label": "Hispanic"
-},
-{
-"core": "fbalpha2012_cps2",
-"file": "xmcotajr.zip",
-"label": "Japan rent version"
-}
+"missing": [
+"xmn.05a",
+"xmn.10a"
 ],
+"show": false,
+"title": "X-Men: Children of the Atom",
 "year": 1994
 },
 "xmvsf": {
@@ -4977,49 +4907,40 @@
 "year": 1990
 },
 "1942": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "1942",
 "label": "Revision B",
 "maker": "Capcom",
-"missing": [
-"01d_sb-2.bin",
-"02d_sb-3.bin",
-"k06_sb-1.bin",
-"01m_sb-9.bin"
-],
-"show": false,
+"show": true,
 "title": "1942",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "1942a.zip",
+"label": "Revision A"
+},
+{
+"core": "mame2003_plus",
+"file": "1942b.zip",
+"label": "First Version"
+}
+],
 "year": 1984
 },
 "1942a": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "1942",
 "label": "Revision A",
 "maker": "Capcom",
-"missing": [
-"01d_sb-2.bin",
-"02d_sb-3.bin",
-"k06_sb-1.bin",
-"01m_sb-9.bin"
-],
 "show": false,
 "title": "1942",
 "year": 1984
 },
 "1942b": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "1942",
 "label": "First Version",
 "maker": "Capcom",
-"missing": [
-"01d_sb-2.bin",
-"02d_sb-3.bin",
-"k06_sb-1.bin",
-"01m_sb-9.bin"
-],
 "show": false,
 "title": "1942",
 "year": 1984
@@ -5107,20 +5028,11 @@
 "year": 1976
 },
 "3countb": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "3countb",
 "label": "NGM-043 ~ NGH-043",
 "maker": "SNK",
-"missing": [
-"043-p1.p1",
-"043-c1.c1",
-"043-c2.c2",
-"043-c3.c3",
-"043-c4.c4",
-"043-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "3 Count Bout",
 "year": 1993
 },
@@ -5139,33 +5051,27 @@
 "year": 1984
 },
 "3wonders": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "3wonders",
 "label": "World",
 "maker": "Capcom",
-"missing": [
-"rte.30a",
-"rte.35a",
-"rte.31a",
-"rte.36a",
-"rte.29a",
-"rte.34a"
-],
-"show": false,
+"show": true,
 "title": "Three Wonders",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "wonder3.zip",
+"label": "Japan"
+}
+],
 "year": 1991
 },
 "4dwarrio": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "4dwarrio",
 "label": "315-5162",
 "maker": "Coreland / Sega",
-"missing": [
-"pr5317.76"
-],
-"show": false,
+"show": true,
 "title": "4-D Warriors",
 "year": 1985
 },
@@ -5179,30 +5085,29 @@
 "year": 1981
 },
 "64streej": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "64street",
 "label": "Japan",
 "maker": "Jaleco",
-"missing": [
-"pr91009.12"
-],
 "players": "2",
 "show": false,
 "title": "64th. Street - A Detective Story",
 "year": 1991
 },
 "64street": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "64street",
 "label": "World",
 "maker": "Jaleco",
-"missing": [
-"pr91009.12"
-],
-"show": false,
+"show": true,
 "title": "64th. Street: A Detective Story",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "64streej.zip",
+"label": "Japan"
+}
+],
 "year": 1991
 },
 "720": {
@@ -5274,25 +5179,24 @@
 "year": 1985
 },
 "aafb": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "aafb",
 "label": "Leland, rev E",
 "maker": "Leland Corporation",
-"missing": [
-"03-28000.u3",
-"26001-01.2t",
-"03-28002.u8",
-"03-28009.u94",
-"03-28010.u95",
-"03-28005.u70",
-"03-28007.u92",
-"03-28004.u69",
-"03-28006.u90",
-"03-28003.u67"
-],
-"show": false,
+"show": true,
 "title": "All American Football",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "aafbb.zip",
+"label": "Leland, rev B"
+},
+{
+"core": "mame2003_plus",
+"file": "aafbd2p.zip",
+"label": "Leland, rev D, 2 players"
+}
+],
 "year": 1989
 },
 "aafbb": {
@@ -5300,15 +5204,8 @@
 "family": "aafb",
 "label": "Leland, rev B",
 "maker": "Leland Corporation",
-"show": true,
+"show": false,
 "title": "All American Football",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "aafbd2p.zip",
-"label": "Leland, rev D, 2 players"
-}
-],
 "year": 1989
 },
 "aafbd2p": {
@@ -5394,16 +5291,10 @@
 "year": 1989
 },
 "aeroboto": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "formatz",
 "label": "",
 "maker": "Jaleco (Williams license)",
-"missing": [
-"10c",
-"10b",
-"10a"
-],
 "show": false,
 "title": "Aeroboto",
 "year": 1984
@@ -5453,16 +5344,11 @@
 "year": 1992
 },
 "airbustr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "airbustr",
 "label": "World",
 "maker": "Kaneko (Namco license)",
-"missing": [
-"pr12.h19",
-"pr13.l15"
-],
-"show": false,
+"show": true,
 "title": "Air Buster: Trouble Specialty Raid Unit",
 "year": 1990
 },
@@ -5527,15 +5413,11 @@
 "year": 1987
 },
 "alcon": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "alcon",
 "label": "US",
 "maker": "Toaplan / Taito America Corp.",
-"missing": [
-"a77_13.bin"
-],
-"show": false,
+"show": true,
 "title": "Alcon",
 "year": 1986
 },
@@ -5550,18 +5432,11 @@
 "why": "unknown set"
 },
 "alexkidd": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "alexkidd",
 "label": "set 2, unprotected",
 "maker": "Sega",
-"missing": [
-"epr-10447.43",
-"epr-10445.26",
-"epr-10448.42",
-"epr-10446.25"
-],
-"show": false,
+"show": true,
 "title": "Alex Kidd: The Lost Stars",
 "year": 1986
 },
@@ -5717,17 +5592,11 @@
 "why": "unknown set"
 },
 "alpham2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "alpham2",
 "label": "NGM-007 ~ NGH-007",
 "maker": "SNK",
-"missing": [
-"007-p1.p1",
-"007-p2.p2",
-"007-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Alpha Mission II",
 "year": 1991
 },
@@ -5864,16 +5733,11 @@
 "year": 1982
 },
 "androdun": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "androdun",
 "label": "NGM-049 ~ NGH-049",
 "maker": "Visco",
-"missing": [
-"049-m1.m1",
-"049-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Andro Dunos",
 "year": 1992
 },
@@ -5896,15 +5760,11 @@
 "year": 1994
 },
 "aof": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "aof",
 "label": "NGM-044 ~ NGH-044",
 "maker": "SNK",
-"missing": [
-"044-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Art of Fighting",
 "year": 1992
 },
@@ -5918,37 +5778,20 @@
 "year": 1994
 },
 "aof3": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "aof3",
 "label": "",
 "maker": "SNK",
-"missing": [
-"096-c1.c1",
-"096-c2.c2",
-"096-c3.c3",
-"096-c4.c4",
-"096-c5.c5",
-"096-c6.c6"
-],
-"show": false,
+"show": true,
 "title": "Art of Fighting 3 - The Path of the Warrior",
 "year": 1996
 },
 "apb": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "apb",
 "label": "rev 7",
 "maker": "Atari Games",
-"missing": [
-"7128-6f.051",
-"7129-6n.051",
-"5134-2a.051",
-"5135-2bc.051",
-"5136-2d.051"
-],
-"show": false,
+"show": true,
 "title": "APB - All Points Bulletin",
 "year": 1987
 },
@@ -6527,16 +6370,19 @@
 "year": 1979
 },
 "astyanax": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "astyanax",
 "label": "EPROM version",
 "maker": "Jaleco",
-"missing": [
-"rd.bpr"
-],
-"show": false,
+"show": true,
 "title": "The Astyanax",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "lordofk.zip",
+"label": "Japan"
+}
+],
 "year": 1989
 },
 "atarifb": {
@@ -6749,15 +6595,11 @@
 "why": "unknown set"
 },
 "aurail": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "aurail",
 "label": "set 3, US, unprotected",
 "maker": "Sega / Westone",
-"missing": [
-"315-5298.b9"
-],
-"show": false,
+"show": true,
 "title": "Aurail",
 "year": 1990
 },
@@ -6777,34 +6619,29 @@
 "year": 1978
 },
 "avenger2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "avengers",
 "label": "US set 2",
 "maker": "Capcom",
-"missing": [
-"03.8k",
-"tbb_2bpr.7j",
-"tbb_1bpr.1e"
-],
 "players": "2",
 "show": false,
 "title": "Avengers",
 "year": 1987
 },
 "avengers": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "avengers",
 "label": "US, rev. D",
 "maker": "Capcom",
-"missing": [
-"03.8k",
-"tbb_2bpr.7j",
-"tbb_1bpr.1e"
-],
-"show": false,
+"show": true,
 "title": "Avengers",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "avenger2.zip",
+"label": "US set 2"
+}
+],
 "year": 1987
 },
 "avspirit": {
@@ -6872,75 +6709,65 @@
 "year": 1989
 },
 "bagman": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bagman",
 "label": "",
 "maker": "Valadon Automation",
-"missing": [
-"r6.bin"
-],
-"show": false,
+"show": true,
 "title": "Bagman",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "bagmans.zip",
+"label": "Stern Electronics, revision A5"
+},
+{
+"core": "mame2003_plus",
+"file": "bagmans2.zip",
+"label": "Stern set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "bagnard.zip",
+"label": "set 1"
+}
+],
 "year": 1982
 },
 "bagmans": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bagman",
 "label": "Stern Electronics, revision A5",
 "maker": "Valadon Automation (Stern Electronics license)",
-"missing": [
-"r6.bin"
-],
 "show": false,
 "title": "Bagman",
 "year": 1982
 },
 "bagmans2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bagman",
 "label": "Stern set 2",
 "maker": "Valadon Automation (Stern license)",
-"missing": [
-"r6.bin"
-],
 "players": "2",
 "show": false,
 "title": "Bagman",
 "year": 1982
 },
 "bagnard": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bagman",
 "label": "set 1",
 "maker": "Valadon Automation",
-"missing": [
-"r6.bin"
-],
 "show": false,
 "title": "Le Bagnard",
 "year": 1982
 },
 "bakatono": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "bakatono",
 "label": "MOM-002 ~ MOH-002",
 "maker": "Monolith Corp.",
-"missing": [
-"036-p1.p1",
-"036-c1.c1",
-"036-c2.c2",
-"036-c3.c3",
-"036-c4.c4",
-"036-m1.m1",
-"036-v1.v1",
-"036-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Bakatonosama Mahjong Manyuuki",
 "year": 1991
 },
@@ -6963,14 +6790,10 @@
 "year": 1986
 },
 "bandido": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sheriff",
 "label": "",
 "maker": "Exidy",
-"missing": [
-"82s137.3l"
-],
 "players": "1",
 "show": false,
 "title": "Bandido",
@@ -7228,15 +7051,11 @@
 "year": 1984
 },
 "berabohm": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "berabohm",
 "label": "Japan, Rev C",
 "maker": "Namco",
-"missing": [
-"bm1_p7c.bin"
-],
-"show": false,
+"show": true,
 "title": "Chou Zetsurinjin Berabowman",
 "year": 1988
 },
@@ -7340,17 +7159,11 @@
 "year": 1983
 },
 "bigstrik": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bigstrik",
 "label": "",
 "maker": "Jaleco",
-"missing": [
-"91105v10.11",
-"91105v10.10",
-"82s131.12"
-],
-"show": false,
+"show": true,
 "title": "Big Striker",
 "year": 1992
 },
@@ -7399,31 +7212,20 @@
 "year": 1987
 },
 "bjourney": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "bjourney",
 "label": "ALM-001 ~ ALH-001",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"022-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Blue's Journey",
 "year": 1990
 },
 "bjtwin": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bjtwin",
 "label": "set 1",
 "maker": "NMK",
-"missing": [
-"93087-1.bin",
-"93087-2.bin",
-"8.bpr",
-"9.bpr"
-],
-"show": false,
+"show": true,
 "title": "Bombjack Twin",
 "year": 1993
 },
@@ -7474,27 +7276,11 @@
 "year": 1987
 },
 "blandia": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "blandia",
 "label": "",
 "maker": "Allumer",
-"missing": [
-"ux001001.003",
-"ux001002.004",
-"ux001003.202",
-"ux001005.200",
-"ux001007.201",
-"ux001006.063",
-"ux001008.064",
-"ux001009.065",
-"ux001010.066",
-"ux001011.067",
-"ux001012.068",
-"ux001013.069",
-"ux001014.070"
-],
-"show": false,
+"show": true,
 "title": "Blandia",
 "year": 1992
 },
@@ -7544,34 +7330,19 @@
 "year": 1987
 },
 "blazstar": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "blazstar",
 "label": "",
 "maker": "Yumekobo",
-"missing": [
-"239-c1.c1",
-"239-c2.c2",
-"239-c3.c3",
-"239-c4.c4",
-"239-c5.c5",
-"239-c6.c6",
-"239-c7.c7",
-"239-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Blazing Star",
 "year": 1998
 },
 "blckgalb": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "blockgal",
 "label": "bootleg",
 "maker": "bootleg",
-"missing": [
-"pr5317.76"
-],
 "players": "2",
 "show": false,
 "title": "Block Gal",
@@ -7642,17 +7413,24 @@
 "year": 1987
 },
 "block": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "block",
 "label": "World Joystick",
 "maker": "Capcom",
-"missing": [
-"ble_05.bin",
-"ble_06.bin"
-],
-"show": false,
+"show": true,
 "title": "Block Block",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "blockj.zip",
+"label": "Japan"
+},
+{
+"core": "mame2003_plus",
+"file": "blockbl.zip",
+"label": "bootleg"
+}
+],
 "year": 1991
 },
 "blockade": {
@@ -7683,16 +7461,19 @@
 "year": 1994
 },
 "blockgal": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "blockgal",
 "label": "MC-8123B, 317-0029",
 "maker": "Sega / Vic Tokai",
-"missing": [
-"pr5317.76"
-],
-"show": false,
+"show": true,
 "title": "Block Gal",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "blckgalb.zip",
+"label": "bootleg"
+}
+],
 "year": 1987
 },
 "blockhl": {
@@ -7716,15 +7497,8 @@
 "family": "block",
 "label": "Japan",
 "maker": "Capcom",
-"show": true,
+"show": false,
 "title": "Block Block",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "blockbl.zip",
-"label": "bootleg"
-}
-],
 "year": 1991
 },
 "blockout": {
@@ -8048,15 +7822,11 @@
 "year": 1989
 },
 "bouldash": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bouldash",
 "label": "World",
 "maker": "Data East Corporation (licensed from First Star)",
-"missing": [
-"ta-16.21k"
-],
-"show": false,
+"show": true,
 "title": "Boulder Dash",
 "year": 1990
 },
@@ -8088,18 +7858,11 @@
 "year": 1981
 },
 "brain": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "brain",
 "label": "",
 "maker": "Coreland / Sega",
-"missing": [
-"bprom.3",
-"bprom.2",
-"bprom.1",
-"pr5317.76"
-],
-"show": false,
+"show": true,
 "title": "Brain",
 "year": 1986
 },
@@ -8113,16 +7876,11 @@
 "year": 1996
 },
 "breakrev": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "breakrev",
 "label": "",
 "maker": "Visco",
-"missing": [
-"245-c5.c5",
-"245-c6.c6"
-],
-"show": false,
+"show": true,
 "title": "Breakers Revenge",
 "year": 1998
 },
@@ -8210,29 +7968,20 @@
 "year": 1979
 },
 "bstars": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "bstars",
 "label": "NGM-002",
 "maker": "SNK",
-"missing": [
-"002-pg.p1",
-"002-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Baseball Stars Professional",
 "year": 1990
 },
 "bstars2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "bstars2",
 "label": "",
 "maker": "SNK",
-"missing": [
-"041-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Baseball Stars 2",
 "year": 1992
 },
@@ -8315,43 +8064,51 @@
 "year": 1982
 },
 "bubbobr1": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bublbobl",
 "label": "US",
 "maker": "Taito America Corporation (Romstar license)",
-"missing": [
-"a78-01.17"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Bubble Bobble",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "bublbobl.zip",
+"label": "Japan, Ver 0.1"
+},
+{
+"core": "mame2003_plus",
+"file": "bublbobr.zip",
+"label": "US with mode select"
+},
+{
+"core": "mame2003_plus",
+"file": "sboblbob.zip",
+"label": "sboblbob"
+},
+{
+"core": "mame2003_plus",
+"file": "boblbobl.zip",
+"label": "bootleg of Bubble Bobble"
+}
+],
 "year": 1986
 },
 "bublbobl": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bublbobl",
 "label": "Japan, Ver 0.1",
 "maker": "Taito Corporation",
-"missing": [
-"a78-06-1.51",
-"a78-05-1.52",
-"a78-01.17"
-],
 "show": false,
 "title": "Bubble Bobble",
 "year": 1986
 },
 "bublbobr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bublbobl",
 "label": "US with mode select",
 "maker": "Taito America Corporation (Romstar license)",
-"missing": [
-"a78-01.17"
-],
 "players": "2",
 "show": false,
 "title": "Bubble Bobble",
@@ -8391,16 +8148,11 @@
 "why": "unknown set"
 },
 "bwidow": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "bwidow",
 "label": "",
 "maker": "Atari",
-"missing": [
-"136017.105",
-"136017.106"
-],
-"show": false,
+"show": true,
 "title": "Black Widow",
 "year": 1982
 },
@@ -8500,16 +8252,11 @@
 "why": "unknown set"
 },
 "cameltry": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "cameltry",
 "label": "World, YM2610",
 "maker": "Taito America Corporation",
-"missing": [
-"c38-11",
-"c38-14"
-],
-"show": false,
+"show": true,
 "title": "Cameltry",
 "year": 1989
 },
@@ -8519,17 +8266,11 @@
 "why": "unknown set"
 },
 "canyon": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "canyon",
 "label": "",
 "maker": "Atari",
-"missing": [
-"9499-01.j1",
-"9503-01.p1",
-"9491-01.j6"
-],
-"show": false,
+"show": true,
 "title": "Canyon Bomber",
 "year": 1977
 },
@@ -9050,19 +8791,19 @@
 "year": 1980
 },
 "chelnov": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "chelnov",
 "label": "World",
 "maker": "Data East Corporation",
-"missing": [
-"ee08-e.j16",
-"ee11-e.j19",
-"a-j14.bin",
-"a-j18.bin"
-],
-"show": false,
+"show": true,
 "title": "Atomic Runner Chelnov",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "chelnovj.zip",
+"label": "Japan"
+}
+],
 "year": 1988
 },
 "chelnovj": {
@@ -9070,7 +8811,7 @@
 "family": "chelnov",
 "label": "Japan",
 "maker": "Data East Corporation",
-"show": true,
+"show": false,
 "title": "Atomic Runner Chelnov",
 "year": 1988
 },
@@ -9107,15 +8848,11 @@
 "year": 1986
 },
 "chimerab": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "chimerab",
 "label": "Japan, prototype, set 1",
 "maker": "Jaleco",
-"missing": [
-"pr-91044"
-],
-"show": false,
+"show": true,
 "title": "Chimera Beast",
 "year": 1993
 },
@@ -9151,16 +8888,11 @@
 "why": "unknown set"
 },
 "chukatai": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "chukatai",
 "label": "World, P0-028-A PCB",
 "maker": "Taito Corporation Japan",
-"missing": [
-"b44-12w",
-"b44-8742.mcu"
-],
-"show": false,
+"show": true,
 "title": "Chuka Taisen",
 "year": 1988
 },
@@ -9227,17 +8959,11 @@
 "year": 1984
 },
 "cischeat": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "cischeat",
 "label": "",
 "maker": "Jaleco",
-"missing": [
-"ch9072.01",
-"ch9072.02",
-"ch9072.03"
-],
-"show": false,
+"show": true,
 "title": "Cisco Heat",
 "year": 1990
 },
@@ -9400,41 +9126,51 @@
 "year": 1978
 },
 "cninja": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "cninja",
 "label": "World ver 4",
 "maker": "Data East Corporation",
-"missing": [
-"mb7122h.7v"
-],
-"show": false,
+"show": true,
 "title": "Caveman Ninja",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "cninja0.zip",
+"label": "World revision 0"
+},
+{
+"core": "mame2003_plus",
+"file": "cninjau.zip",
+"label": "US ver 4"
+},
+{
+"core": "mame2003_plus",
+"file": "joemac.zip",
+"label": "Japan ver 1"
+},
+{
+"core": "mame2003_plus",
+"file": "stoneage.zip",
+"label": "bootleg of Caveman Ninja"
+}
+],
 "year": 1991
 },
 "cninja0": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "cninja",
 "label": "World revision 0",
 "maker": "Data East Corporation",
-"missing": [
-"mb7122h.7v"
-],
 "players": "2",
 "show": false,
 "title": "Caveman Ninja",
 "year": 1991
 },
 "cninjau": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "cninja",
 "label": "US ver 4",
 "maker": "Data East Corporation",
-"missing": [
-"mb7122h.7v"
-],
 "show": false,
 "title": "Caveman Ninja",
 "year": 1991
@@ -9730,17 +9466,12 @@
 "year": 1985
 },
 "copsnrob": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "copsnrob",
 "label": "",
 "maker": "Atari",
-"missing": [
-"5768.n4",
-"5769.d5"
-],
 "players": "4",
-"show": false,
+"show": true,
 "title": "Cops'n Robbers",
 "year": 1976
 },
@@ -9853,16 +9584,12 @@
 "year": 1979
 },
 "crater": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crater",
 "label": "",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
 "players": "1",
-"show": false,
+"show": true,
 "title": "Crater Raider",
 "year": 1984
 },
@@ -10000,15 +9727,11 @@
 "year": 1983
 },
 "crsword": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "crsword",
 "label": "ALM-002 ~ ALH-002",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"037-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Crossed Swords",
 "year": 1991
 },
@@ -10022,40 +9745,55 @@
 "year": 1985
 },
 "crush": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crush",
 "label": "set 1",
 "maker": "Alpha Denshi Co. / Kural Samno Electric, Ltd.",
-"missing": [
-"2s140.4a"
-],
-"show": false,
+"show": true,
 "title": "Crush Roller",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "maketrax.zip",
+"label": "US set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "crush2.zip",
+"label": "set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "crush3.zip",
+"label": "set 3"
+},
+{
+"core": "mame2003_plus",
+"file": "mbrush.zip",
+"label": "bootleg of Crush Roller (mbrush)"
+},
+{
+"core": "mame2003_plus",
+"file": "paintrlr.zip",
+"label": "bootleg of Crush Roller (paintrlr)"
+}
+],
 "year": 1981
 },
 "crush2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crush",
 "label": "set 2",
 "maker": "Alpha Denshi Co. / Kural Esco Electric, Ltd.",
-"missing": [
-"2s140.4a"
-],
 "show": false,
 "title": "Crush Roller",
 "year": 1981
 },
 "crush3": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crush",
 "label": "set 3",
 "maker": "Alpha Denshi Co. / Kural Electric, Ltd.",
-"missing": [
-"2s140.4a"
-],
 "show": false,
 "title": "Crush Roller",
 "year": 1981
@@ -10085,18 +9823,11 @@
 "year": 1987
 },
 "csprint": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "csprint",
 "label": "rev 3",
 "maker": "Atari Games",
-"missing": [
-"3126-7l.045",
-"2127-7n.045",
-"2125-6f.045",
-"2122-6n.045"
-],
-"show": false,
+"show": true,
 "title": "Championship Sprint",
 "year": 1986
 },
@@ -10176,15 +9907,11 @@
 "year": 1992
 },
 "cybattlr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "cybattlr",
 "label": "",
 "maker": "Jaleco",
-"missing": [
-"pr-91028.12"
-],
-"show": false,
+"show": true,
 "title": "Cybattler",
 "year": 1993
 },
@@ -10252,15 +9979,11 @@
 "year": 1989
 },
 "cyberlip": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "cyberlip",
 "label": "NGM-010",
 "maker": "SNK",
-"missing": [
-"010-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Cyber-Lip",
 "year": 1990
 },
@@ -10486,28 +10209,19 @@
 "year": 1982
 },
 "ddonpach": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "ddonpach",
 "label": "World, 1997 2/ 5 Master Ver.",
 "maker": "Cave (Atlus license)",
-"missing": [
-"b1.u27",
-"b2.u26"
-],
-"show": false,
+"show": true,
 "title": "DoDonPachi",
 "year": 1997
 },
 "ddrago3b": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "ddragon3",
 "label": "bootleg",
 "maker": "bootleg",
-"missing": [
-"mb7114h.38"
-],
 "players": "3",
 "show": false,
 "title": "Double Dragon 3 - The Rosetta Stone",
@@ -10535,30 +10249,28 @@
 "year": 1987
 },
 "ddragon2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "ddragon2",
 "label": "World",
 "maker": "Technos Japan",
-"missing": [
-"26ac-0e.63",
-"26a8-0e.19"
-],
-"show": false,
+"show": true,
 "title": "Double Dragon II: The Revenge",
 "year": 1988
 },
 "ddragon3": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "ddragon3",
 "label": "US",
 "maker": "East Technology / Technos Japan",
-"missing": [
-"mb7114h.38"
-],
-"show": false,
+"show": true,
 "title": "Double Dragon 3: The Rosetta Stone",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "ddrago3b.zip",
+"label": "bootleg"
+}
+],
 "year": 1990
 },
 "ddragonb": {
@@ -10718,17 +10430,11 @@
 "year": 1982
 },
 "demonwld": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "demonwld",
 "label": "World, Japan, set 1",
 "maker": "Toaplan",
-"missing": [
-"rom10.v2",
-"rom09.v2",
-"rom11.v2"
-],
-"show": false,
+"show": true,
 "title": "Demon's World",
 "year": 1990
 },
@@ -10872,16 +10578,11 @@
 "year": 1988
 },
 "devzone": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "devzone",
 "label": "",
 "maker": "Universal",
-"missing": [
-"ic12.sub",
-"ic1.sub"
-],
-"show": false,
+"show": true,
 "title": "Devil Zone",
 "year": 1980
 },
@@ -10910,36 +10611,27 @@
 "year": 1989
 },
 "digdug": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "digdug",
 "label": "rev 2",
 "maker": "Namco",
-"missing": [
-"dd1a.1",
-"dd1a.2",
-"dd1a.3",
-"dd1a.4",
-"dd1a.5",
-"dd1a.6",
-"136007.109"
-],
-"show": false,
+"show": true,
 "title": "Dig Dug",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "dzigzag.zip",
+"label": "Dig Dug hardware"
+}
+],
 "year": 1982
 },
 "digdug2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "digdug2",
 "label": "New Ver.",
 "maker": "Namco",
-"missing": [
-"d23_3.1d",
-"d23_1.1b",
-"d21-7.5k"
-],
-"show": false,
+"show": true,
 "title": "Dig Dug II",
 "year": 1985
 },
@@ -10960,8 +10652,7 @@
 "136007.203",
 "136007.204",
 "136007.205",
-"136007.206",
-"136007.109"
+"136007.206"
 ],
 "show": false,
 "title": "Dig Dug",
@@ -10974,7 +10665,12 @@
 "label": "rev 1",
 "maker": "Namco",
 "missing": [
-"136007.109"
+"136007.101",
+"136007.102",
+"136007.103",
+"dd1.4b",
+"dd1.5b",
+"dd1.6b"
 ],
 "players": "2",
 "show": false,
@@ -11088,18 +10784,19 @@
 "why": "unknown set"
 },
 "dkong": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dkong",
 "label": "US set 1",
 "maker": "Nintendo of America",
-"missing": [
-"c-2k.bpr",
-"c-2j.bpr",
-"v-5e.bpr"
-],
-"show": false,
+"show": true,
 "title": "Donkey Kong",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "dkongjp.zip",
+"label": "Japan set 1"
+}
+],
 "year": 1981
 },
 "dkong3": {
@@ -11128,16 +10825,10 @@
 "year": 1983
 },
 "dkongjp": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dkong",
 "label": "Japan set 1",
 "maker": "Nintendo",
-"missing": [
-"c-2k.bpr",
-"c-2j.bpr",
-"v-5e.bpr"
-],
 "players": "2",
 "show": false,
 "title": "Donkey Kong",
@@ -11238,85 +10929,77 @@
 "year": 1989
 },
 "domino": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "domino",
 "label": "set 1",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Domino Man",
 "year": 1982
 },
 "dominos": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dominos",
 "label": "",
 "maker": "Atari",
-"missing": [
-"6400-01.m2",
-"6401-01.e2"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Dominos",
 "year": 1977
 },
 "dondokod": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dondokod",
 "label": "World, rev 1",
 "maker": "Taito Corporation Japan",
-"missing": [
-"b95-wrld.7"
-],
-"show": false,
+"show": true,
 "title": "Don Doko Don",
 "year": 1989
 },
 "dorunru2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dorunrun",
 "label": "set 2",
 "maker": "Universal",
-"missing": [
-"bprom2.bin"
-],
 "players": "2",
 "show": false,
 "title": "Do! Run Run",
 "year": 1984
 },
 "dorunruc": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dorunrun",
 "label": "Do's Castle hardware",
 "maker": "Universal",
-"missing": [
-"bprom2.bin"
-],
 "players": "2",
 "show": false,
 "title": "Do! Run Run",
 "year": 1984
 },
 "dorunrun": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dorunrun",
 "label": "set 1",
 "maker": "Universal",
-"missing": [
-"bprom2.bin"
-],
-"show": false,
+"show": true,
 "title": "Do! Run Run",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "dorunru2.zip",
+"label": "set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "dorunruc.zip",
+"label": "Do's Castle hardware"
+},
+{
+"core": "mame2003_plus",
+"file": "spiero.zip",
+"label": "Japan"
+}
+],
 "year": 1984
 },
 "dotriku2": {
@@ -11346,27 +11029,26 @@
 "year": 1990
 },
 "dotron": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dotron",
 "label": "Upright, 10/4/83",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Discs of Tron",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "dotrone.zip",
+"label": "Environmental"
+}
+],
 "year": 1983
 },
 "dotrone": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "dotron",
 "label": "Environmental",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
 "show": false,
 "title": "Discs of Tron",
 "year": 1983
@@ -11482,15 +11164,11 @@
 "year": 1991
 },
 "drtoppel": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "drtoppel",
 "label": "World",
 "maker": "Kaneko / Taito Corporation Japan",
-"missing": [
-"b19-11w"
-],
-"show": false,
+"show": true,
 "title": "Dr. Toppel's Adventure",
 "year": 1987
 },
@@ -11615,14 +11293,10 @@
 "year": 1989
 },
 "dzigzag": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "digdug",
 "label": "Dig Dug hardware",
 "maker": "bootleg",
-"missing": [
-"136007.109"
-],
 "players": "2",
 "show": false,
 "title": "Zig Zag",
@@ -11684,22 +11358,11 @@
 "year": 1983
 },
 "eightman": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "eightman",
 "label": "NGM-025 ~ NGH-025",
 "maker": "SNK / Pallas",
-"missing": [
-"025-p1.p1",
-"025-c1.c1",
-"025-c2.c2",
-"025-c3.c3",
-"025-c4.c4",
-"025-m1.m1",
-"025-v1.v1",
-"025-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Eight Man",
 "year": 1991
 },
@@ -11766,40 +11429,40 @@
 "year": 1983
 },
 "elim2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "elim2",
 "label": "2 Players, set 1",
 "maker": "Gremlin",
-"missing": [
-"s-c.u39"
-],
-"show": false,
+"show": true,
 "title": "Eliminator",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "elim2a.zip",
+"label": "2 Players, set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "elim4.zip",
+"label": "4 Players"
+}
+],
 "year": 1981
 },
 "elim2a": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "elim2",
 "label": "2 Players, set 2",
 "maker": "Gremlin",
-"missing": [
-"s-c.u39"
-],
 "show": false,
 "title": "Eliminator",
 "year": 1981
 },
 "elim4": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "elim2",
 "label": "4 Players",
 "maker": "Gremlin",
-"missing": [
-"s-c.u39"
-],
 "show": false,
 "title": "Eliminator",
 "year": 1981
@@ -11927,42 +11590,28 @@
 "year": 1983
 },
 "esprade": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "esprade",
 "label": "World, 1998 4/22 International Ver.",
 "maker": "Cave (Atlus license)",
-"missing": [
-"u42_i.bin",
-"u41_i.bin"
-],
-"show": false,
+"show": true,
 "title": "ESP Ra.De. - A.D.2018 Tokyo",
 "year": 1998
 },
 "eswat": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "eswat",
 "label": "set 4, World, FD1094 317-0130",
 "maker": "Sega",
-"missing": [
-"rom-e.bin",
-"rom-o.bin",
-"scr-0.bin",
-"scr-1.bin",
-"scr-2.bin",
-"obj0-o.bin",
-"obj0-e.bin",
-"obj1-o.bin",
-"obj1-e.bin",
-"obj2-o.bin",
-"obj2-e.bin",
-"s-prog.bin",
-"sound-0.bin"
-],
-"show": false,
+"show": true,
 "title": "Cyber Police ESWAT",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "eswatbl.zip",
+"label": "bootleg, set 1"
+}
+],
 "year": 1989
 },
 "eswatbl": {
@@ -11970,7 +11619,7 @@
 "family": "eswat",
 "label": "bootleg, set 1",
 "maker": "bootleg",
-"show": true,
+"show": false,
 "title": "Cyber Police ESWAT",
 "year": 1989
 },
@@ -12043,56 +11692,56 @@
 "year": 1983
 },
 "exedexes": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "exedexes",
 "label": "",
 "maker": "Capcom",
-"missing": [
-"06l_e-06.bin",
-"k06_e-08.bin",
-"l03_e-09.bin",
-"03e_e-01.bin"
-],
-"show": false,
+"show": true,
 "title": "Exed Exes",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "savgbees.zip",
+"label": "savgbees"
+}
+],
 "year": 1985
 },
 "exerion": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "exerion",
 "label": "",
 "maker": "Jaleco",
-"missing": [
-"exerion.h10"
-],
-"show": false,
+"show": true,
 "title": "Exerion",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "exeriont.zip",
+"label": "Taito"
+},
+{
+"core": "mame2003_plus",
+"file": "exerionb.zip",
+"label": "bootleg, set 1"
+}
+],
 "year": 1983
 },
 "exerionb": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "exerion",
 "label": "bootleg, set 1",
 "maker": "bootleg",
-"missing": [
-"exerion.h10"
-],
 "show": false,
 "title": "Exerion",
 "year": 1983
 },
 "exeriont": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "exerion",
 "label": "Taito",
 "maker": "Jaleco (Taito America license)",
-"missing": [
-"exerion.h10"
-],
 "show": false,
 "title": "Exerion",
 "year": 1983
@@ -12195,27 +11844,11 @@
 "year": 1988
 },
 "f1gpstar": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "f1gpstar",
 "label": "ver 4.0",
 "maker": "Jaleco",
-"missing": [
-"90015-04.w09",
-"90015-03.w08",
-"90015-02.w07",
-"90015-01.w06",
-"90015-20.r45",
-"ch9072-4",
-"ch9072-5",
-"ch9072-6",
-"ch9072-8",
-"pr88004q",
-"pr88004w",
-"pr90015a",
-"pr90015b"
-],
-"show": false,
+"show": true,
 "title": "Grand Prix Star",
 "year": 1992
 },
@@ -12312,15 +11945,11 @@
 "year": 1982
 },
 "fastlane": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "fastlane",
 "label": "",
 "maker": "Konami",
-"missing": [
-"752e03.6h"
-],
-"show": false,
+"show": true,
 "title": "Fast Lane",
 "year": 1987
 },
@@ -12334,44 +11963,29 @@
 "year": 1993
 },
 "fatfury1": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "fatfury1",
 "label": "NGM-033 ~ NGH-033",
 "maker": "SNK",
-"missing": [
-"033-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Fatal Fury - King of Fighters",
 "year": 1991
 },
 "fatfury2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "fatfury2",
 "label": "NGM-047 ~ NGH-047",
 "maker": "SNK",
-"missing": [
-"047-p1.p1"
-],
-"show": false,
+"show": true,
 "title": "Fatal Fury 2",
 "year": 1992
 },
 "fatfury3": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "fatfury3",
 "label": "NGM-069 ~ NGH-069",
 "maker": "SNK",
-"missing": [
-"069-c1.c1",
-"069-c2.c2",
-"069-c3.c3",
-"069-c4.c4"
-],
-"show": false,
+"show": true,
 "title": "Fatal Fury 3 - Road to the Final Victory",
 "year": 1995
 },
@@ -12385,34 +11999,22 @@
 "year": 1983
 },
 "fbfrenzy": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "fbfrenzy",
 "label": "NGM-034 ~ NGH-034",
 "maker": "SNK",
-"missing": [
-"034-p1.p1",
-"034-c1.c1",
-"034-c2.c2",
-"034-c3.c3",
-"034-c4.c4",
-"034-m1.m1",
-"034-v1.v1",
-"034-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Football Frenzy",
 "year": 1992
 },
 "ffantasy": {
-"closest": "mame2003_plus",
+"closest": "fbneo",
 "core": null,
 "family": "hippodrm",
 "label": "Japan, revision 3",
 "maker": "Data East Corporation",
 "missing": [
-"ff-02-2.bin",
-"ff-01-2.bin"
+"ex01-3.3b"
 ],
 "show": false,
 "title": "Fighting Fantasy",
@@ -12458,30 +12060,20 @@
 "year": 1989
 },
 "fhawk": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "fhawk",
 "label": "World",
 "maker": "Taito",
-"missing": [
-"b70-11.bin"
-],
-"show": false,
+"show": true,
 "title": "Fighting Hawk",
 "year": 1988
 },
 "fightfev": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "fightfev",
 "label": "set 1",
 "maker": "Viccom",
-"missing": [
-"060-p1.p1",
-"060-s1.s1",
-"060-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Fight Fever",
 "year": 1994
 },
@@ -12556,18 +12148,19 @@
 "year": 1979
 },
 "fireshrk": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "fireshrk",
 "label": "",
 "maker": "Toaplan",
-"missing": [
-"hd647180.017",
-"tp017_13.bpr",
-"tp017_14.bpr"
-],
-"show": false,
+"show": true,
 "title": "Fire Shark",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "samesame.zip",
+"label": "Japan, 1P set"
+}
+],
 "year": 1990
 },
 "firetpbl": {
@@ -12624,21 +12217,11 @@
 "year": 1985
 },
 "flicky": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "flicky",
 "label": "128k Version, 315-5051",
 "maker": "Sega",
-"missing": [
-"epr-5868.62",
-"epr-5867.61",
-"epr-5866.64",
-"epr-5865.63",
-"epr-5864.66",
-"epr-5863.65",
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "Flicky",
 "year": 1984
 },
@@ -12648,15 +12231,11 @@
 "why": "unknown set"
 },
 "flipshot": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "flipshot",
 "label": "",
 "maker": "Visco",
-"missing": [
-"247-p1.p1"
-],
-"show": false,
+"show": true,
 "title": "Battle Flip Shot",
 "year": 1998
 },
@@ -12750,18 +12329,19 @@
 "year": 1988
 },
 "formatz": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "formatz",
 "label": "",
 "maker": "Jaleco",
-"missing": [
-"10c",
-"10b",
-"10a"
-],
-"show": false,
+"show": true,
 "title": "Formation Z",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "aeroboto.zip",
+"label": "aeroboto"
+}
+],
 "year": 1984
 },
 "fpoint": {
@@ -12771,17 +12351,20 @@
 "maker": "Sega",
 "show": true,
 "title": "Flash Point",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "fpointbl.zip",
+"label": "World, bootleg"
+}
+],
 "year": 1989
 },
 "fpointbl": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "fpoint",
 "label": "World, bootleg",
 "maker": "bootleg (Datsu)",
-"missing": [
-"flpoint.001"
-],
 "show": false,
 "title": "Flash Point",
 "year": 1989
@@ -12903,17 +12486,19 @@
 "year": 1982
 },
 "fround": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "fround",
 "label": "version M",
 "maker": "Konami",
-"missing": [
-"870_m21.bin",
-"870_m20.bin"
-],
-"show": false,
+"show": true,
 "title": "The Final Round",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "hpuncher.zip",
+"label": "Japan"
+}
+],
 "year": 1988
 },
 "fshark": {
@@ -13025,24 +12610,29 @@
 "year": 1987
 },
 "galaga": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "galaga",
 "label": "Namco rev. B",
 "maker": "Namco",
-"missing": [
-"gg1-1b.3p",
-"gg1-2b.3m",
-"gg1-4b.2l",
-"gg1-5b.3f",
-"gg1-7b.2c",
-"prom-4.2n",
-"prom-3.1c",
-"prom-1.1d",
-"prom-2.5c"
-],
-"show": false,
+"show": true,
 "title": "Galaga",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "galagamw.zip",
+"label": "Midway set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "gallag.zip",
+"label": "gallag"
+},
+{
+"core": "mame2003_plus",
+"file": "nebulbee.zip",
+"label": "nebulbee"
+}
+],
 "year": 1981
 },
 "galaga3": {
@@ -13112,17 +12702,10 @@
 "why": "unknown set"
 },
 "galagamw": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "galaga",
 "label": "Midway set 1",
 "maker": "Namco (Midway license)",
-"missing": [
-"prom-4.2n",
-"prom-3.1c",
-"prom-1.1d",
-"prom-2.5c"
-],
 "show": false,
 "title": "Galaga",
 "year": 1981
@@ -13244,17 +12827,10 @@
 "year": 1985
 },
 "gallag": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "galaga",
 "label": "",
 "maker": "bootleg",
-"missing": [
-"prom-4.2n",
-"prom-3.1c",
-"prom-1.1d",
-"prom-2.5c"
-],
 "show": false,
 "title": "Gallag",
 "year": 1982
@@ -13367,27 +12943,26 @@
 "year": 1984
 },
 "gardia": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gardia",
 "label": "317-0006",
 "maker": "Coreland / Sega",
-"missing": [
-"pr5317.4"
-],
-"show": false,
+"show": true,
 "title": "Gardia",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "gardiab.zip",
+"label": "317-0007?, bootleg"
+}
+],
 "year": 1986
 },
 "gardiab": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gardia",
 "label": "317-0007?, bootleg",
 "maker": "bootleg",
-"missing": [
-"pr5317.4"
-],
 "show": false,
 "title": "Gardia",
 "year": 1986
@@ -13430,27 +13005,19 @@
 "year": 1990
 },
 "gaunt2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gaunt2",
 "label": "",
 "maker": "Atari Games",
-"missing": [
-"1104-6p.043"
-],
-"show": false,
+"show": true,
 "title": "Gauntlet II",
 "year": 1986
 },
 "gaunt2p": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gauntlet",
 "label": "2 Players, rev 6",
 "maker": "Atari Games",
-"missing": [
-"104-6p.037"
-],
 "players": "4",
 "show": false,
 "title": "Gauntlet",
@@ -13467,16 +13034,19 @@
 "why": "unknown set"
 },
 "gauntlet": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gauntlet",
 "label": "rev 14",
 "maker": "Atari Games",
-"missing": [
-"104-6p.037"
-],
-"show": false,
+"show": true,
 "title": "Gauntlet",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "gaunt2p.zip",
+"label": "2 Players, rev 6"
+}
+],
 "year": 1985
 },
 "gberet": {
@@ -13680,15 +13250,11 @@
 "year": 1988
 },
 "ghox": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "ghox",
 "label": "spinner",
 "maker": "Toaplan",
-"missing": [
-"hd647180.021"
-],
-"show": false,
+"show": true,
 "title": "Ghox",
 "year": 1991
 },
@@ -13746,59 +13312,65 @@
 "year": 1977
 },
 "gng": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gng",
 "label": "World? set 1",
 "maker": "Capcom",
-"missing": [
-"tbp24s10.14k",
-"63s141.2e"
-],
-"show": false,
+"show": true,
 "title": "Ghosts'n Goblins",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "gnga.zip",
+"label": "World? set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "gngt.zip",
+"label": "US"
+},
+{
+"core": "mame2003_plus",
+"file": "makaimuc.zip",
+"label": "Japan Revision C"
+},
+{
+"core": "mame2003_plus",
+"file": "makaimug.zip",
+"label": "Japan Revision G"
+},
+{
+"core": "mame2003_plus",
+"file": "makaimur.zip",
+"label": "Japan revision A?"
+}
+],
 "year": 1985
 },
 "gnga": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gng",
 "label": "World? set 2",
 "maker": "Capcom",
-"missing": [
-"tbp24s10.14k",
-"63s141.2e"
-],
 "show": false,
 "title": "Ghosts'n Goblins",
 "year": 1985
 },
 "gngt": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gng",
 "label": "US",
 "maker": "Capcom (Taito America license)",
-"missing": [
-"tbp24s10.14k",
-"63s141.2e"
-],
 "show": false,
 "title": "Ghosts'n Goblins",
 "year": 1985
 },
 "goalx3": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "goalx3",
 "label": "",
 "maker": "Visco",
-"missing": [
-"209-c1.c1",
-"209-c2.c2",
-"209-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Goal! Goal! Goal!",
 "year": 1995
 },
@@ -13816,18 +13388,11 @@
 "year": 1987
 },
 "goldmedl": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "goldmedl",
 "label": "set 1, Alpha68k II PCB",
 "maker": "SNK",
-"missing": [
-"38.bin",
-"39.bin",
-"40.bin",
-"1.bin"
-],
-"show": false,
+"show": true,
 "title": "Gold Medalist",
 "year": 1988
 },
@@ -13915,16 +13480,19 @@
 "year": 1989
 },
 "gondo": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "gondo",
 "label": "World",
 "maker": "Data East Corporation",
-"missing": [
-"mb7122e.10b"
-],
-"show": false,
+"show": true,
 "title": "Gondomania",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "makyosen.zip",
+"label": "Japan"
+}
+],
 "year": 1987
 },
 "gorf": {
@@ -13962,15 +13530,11 @@
 "year": 1981
 },
 "gowcaizr": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "gowcaizr",
 "label": "",
 "maker": "Technos Japan",
-"missing": [
-"094-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Voltage Fighter - Gowcaizer",
 "year": 1995
 },
@@ -14102,15 +13666,11 @@
 "year": 1985
 },
 "grindstm": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "grindstm",
 "label": "",
 "maker": "Toaplan",
-"missing": [
-"01.bin"
-],
-"show": false,
+"show": true,
 "title": "Grind Stormer",
 "year": 1992
 },
@@ -14212,18 +13772,19 @@
 "year": 1980
 },
 "gtmr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gtmr",
 "label": "Taiwan 94/07/18",
 "maker": "Kaneko",
-"missing": [
-"mmd0x2.u124.bin",
-"mms1x2.u30.bin",
-"mms0x2.u29.bin"
-],
-"show": false,
+"show": true,
 "title": "1000 Miglia: Great 1000 Miles Rally",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "gtmre.zip",
+"label": "94/09/06"
+}
+],
 "year": 1994
 },
 "gtmre": {
@@ -14231,7 +13792,7 @@
 "family": "gtmr",
 "label": "94/09/06",
 "maker": "Kaneko",
-"show": true,
+"show": false,
 "title": "Great 1000 Miles Rally: Evolution Model!!!",
 "year": 1994
 },
@@ -14246,16 +13807,11 @@
 "why": "unknown set"
 },
 "gunbird": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gunbird",
 "label": "World",
 "maker": "Psikyo",
-"missing": [
-"4-u46.bin",
-"5-u39.bin"
-],
-"show": false,
+"show": true,
 "title": "Gunbird",
 "year": 1994
 },
@@ -14356,44 +13912,41 @@
 "year": 1992
 },
 "gunsmoka": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gunsmoke",
 "label": "US set 2",
 "maker": "Capcom (Romstar license)",
-"missing": [
-"02j_g-10.bin",
-"01f_g-05.bin"
-],
 "players": "2",
 "show": false,
 "title": "Gun.Smoke",
 "year": 1986
 },
 "gunsmoke": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gunsmoke",
 "label": "World, 1985-11-15",
 "maker": "Capcom",
-"missing": [
-"02j_g-10.bin",
-"01f_g-05.bin"
-],
-"show": false,
+"show": true,
 "title": "Gun.Smoke",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "gunsmoka.zip",
+"label": "US set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "gunsmokj.zip",
+"label": "Japan"
+}
+],
 "year": 1985
 },
 "gunsmokj": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gunsmoke",
 "label": "Japan",
 "maker": "Capcom",
-"missing": [
-"02j_g-10.bin",
-"01f_g-05.bin"
-],
 "players": "2",
 "show": false,
 "title": "Gun.Smoke",
@@ -14405,16 +13958,11 @@
 "why": "unknown set"
 },
 "gururin": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "gururin",
 "label": "",
 "maker": "Face",
-"missing": [
-"067-s1.s1",
-"067-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Gururin",
 "year": 1994
 },
@@ -14548,15 +14096,11 @@
 "year": 1983
 },
 "hachoo": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hachoo",
 "label": "World, set 1",
 "maker": "Jaleco",
-"missing": [
-"ht.bin"
-],
-"show": false,
+"show": true,
 "title": "Hachoo!",
 "year": 1989
 },
@@ -14600,30 +14144,8 @@
 "family": "puckman",
 "label": "set 1",
 "maker": "hack (Igleck)",
-"show": true,
+"show": false,
 "title": "Hangly-Man",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "hangly2.zip",
-"label": "set 2"
-},
-{
-"core": "mame2003_plus",
-"file": "pacheart.zip",
-"label": "Hearts"
-},
-{
-"core": "mame2003_plus",
-"file": "pacmod.zip",
-"label": "Midway, harder"
-},
-{
-"core": "mame2003_plus",
-"file": "pacmanbl.zip",
-"label": "bootleg on Galaxian hardware, set 1"
-}
-],
 "year": 1981
 },
 "hangly2": {
@@ -14708,17 +14230,19 @@
 "year": 1987
 },
 "hcastle": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hcastle",
 "label": "version M",
 "maker": "Konami",
-"missing": [
-"m03.k12",
-"b06.k8"
-],
-"show": false,
+"show": true,
 "title": "Haunted Castle",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "hcastlej.zip",
+"label": "Japan version P"
+}
+],
 "year": 1988
 },
 "hcastlea": {
@@ -14732,7 +14256,7 @@
 "label": "Japan version P",
 "maker": "Konami",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Akuma-Jou Dracula",
 "year": 1988
 },
@@ -14753,17 +14277,12 @@
 "year": 1979
 },
 "headon2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "headon2",
 "label": "",
 "maker": "Sega",
-"missing": [
-"u65.bin",
-"u66.bin"
-],
 "players": "1",
-"show": false,
+"show": true,
 "title": "Head On 2",
 "year": 1979
 },
@@ -14822,16 +14341,11 @@
 "year": 1980
 },
 "hellfire": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hellfire",
 "label": "2P set",
 "maker": "Toaplan (Taito license)",
-"missing": [
-"3w.bpr",
-"6b.bpr"
-],
-"show": false,
+"show": true,
 "title": "Hellfire",
 "year": 1989
 },
@@ -14843,8 +14357,8 @@
 "maker": "Seatongrove UK, Ltd.",
 "missing": [
 "82s147.hh",
-"(needs parent cvs.zip)",
-"(needs parent huncholy.zip)"
+"(needs parent huncholy.zip)",
+"(needs parent cvs.zip)"
 ],
 "show": false,
 "title": "Herbie at the Olympics",
@@ -14890,16 +14404,11 @@
 "year": 1990
 },
 "higemaru": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "higemaru",
 "label": "",
 "maker": "Capcom",
-"missing": [
-"hgb4",
-"hgb2"
-],
-"show": false,
+"show": true,
 "title": "Pirate Ship Higemaru",
 "year": 1984
 },
@@ -14918,18 +14427,11 @@
 "why": "unknown set"
 },
 "hippodrm": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hippodrm",
 "label": "US",
 "maker": "Data East USA",
-"missing": [
-"ew15",
-"ew10",
-"ew06",
-"ew17"
-],
-"show": false,
+"show": true,
 "title": "Hippodrome",
 "year": 1989
 },
@@ -15105,7 +14607,7 @@
 "family": "fround",
 "label": "Japan",
 "maker": "Konami",
-"show": true,
+"show": false,
 "title": "Hard Puncher",
 "year": 1988
 },
@@ -15184,15 +14686,11 @@
 "year": 1981
 },
 "hvymetal": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hvymetal",
 "label": "315-5135",
 "maker": "Sega",
-"missing": [
-"pr5317p.4"
-],
-"show": false,
+"show": true,
 "title": "Heavy Metal",
 "year": 1985
 },
@@ -15215,31 +14713,26 @@
 "year": 1983
 },
 "hydra": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hydra",
 "label": "",
 "maker": "Atari Games",
-"missing": [
-"079-1040.bin",
-"079-1041.bin",
-"079-1042.bin"
-],
-"show": false,
+"show": true,
 "title": "Hydra",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "hydrap.zip",
+"label": "prototype 5/14/90"
+}
+],
 "year": 1990
 },
 "hydrap": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "hydra",
 "label": "prototype 5/14/90",
 "maker": "Atari Games",
-"missing": [
-"079-1040.bin",
-"079-1041.bin",
-"079-1042.bin"
-],
 "show": false,
 "title": "Hydra",
 "year": 1990
@@ -15360,27 +14853,26 @@
 "year": 1988
 },
 "imsorry": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "imsorry",
 "label": "315-5110, US",
 "maker": "Coreland / Sega",
-"missing": [
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "I'm Sorry",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "imsorryj.zip",
+"label": "315-5110, Japan"
+}
+],
 "year": 1985
 },
 "imsorryj": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "imsorry",
 "label": "315-5110, Japan",
 "maker": "Coreland / Sega",
-"missing": [
-"pr-5317.76"
-],
 "show": false,
 "title": "Gonbee no I'm Sorry",
 "year": 1985
@@ -15460,15 +14952,11 @@
 "year": 1984
 },
 "insector": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "insector",
 "label": "prototype",
 "maker": "Gottlieb",
-"missing": [
-"gv106s.bin"
-],
-"show": false,
+"show": true,
 "title": "Insector",
 "year": 1982
 },
@@ -15756,17 +15244,11 @@
 "year": 1986
 },
 "irrmaze": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "irrmaze",
 "label": "",
 "maker": "SNK / Saurus",
-"missing": [
-"236-p1.p1",
-"236-v2.v2",
-"236-bios_japan_hack.sp1"
-],
-"show": false,
+"show": true,
 "title": "The Irritating Maze",
 "year": 1997
 },
@@ -15905,16 +15387,11 @@
 "year": 1986
 },
 "janshin": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "janshin",
 "label": "",
 "maker": "Aicom",
-"missing": [
-"048-p1.p1",
-"048-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Janshin Densetsu - Quest of Jongmaster",
 "year": 1994
 },
@@ -15937,28 +15414,20 @@
 "year": 1984
 },
 "joemac": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "cninja",
 "label": "Japan ver 1",
 "maker": "Data East Corporation",
-"missing": [
-"mb7122h.7v"
-],
 "show": false,
 "title": "Tatakae Genshizin Joe & Mac",
 "year": 1991
 },
 "journey": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "journey",
 "label": "",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Journey",
 "year": 1983
 },
@@ -16028,15 +15497,11 @@
 "year": 1983
 },
 "joyjoy": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "joyjoy",
 "label": "NGM-021 ~ NGH-021",
 "maker": "SNK",
-"missing": [
-"021-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Puzzled",
 "year": 1990
 },
@@ -16212,18 +15677,11 @@
 "year": 1988
 },
 "kabukikl": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "kabukikl",
 "label": "",
 "maker": "Hudson",
-"missing": [
-"092-c1.c1",
-"092-c2.c2",
-"092-c3.c3",
-"092-c4.c4"
-],
-"show": false,
+"show": true,
 "title": "Far East of Eden - Kabuki Klash",
 "year": 1995
 },
@@ -16510,16 +15968,19 @@
 "year": 1985
 },
 "kicknrun": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "kicknrun",
 "label": "World",
 "maker": "Taito Corporation",
-"missing": [
-"a87-01_jph1021p.h8"
-],
-"show": false,
+"show": true,
 "title": "Kick and Run",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "mexico86.zip",
+"label": "bootleg of Kick and Run, set 1"
+}
+],
 "year": 1986
 },
 "kickoff": {
@@ -16536,15 +15997,11 @@
 "year": 1988
 },
 "kickridr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "kickridr",
 "label": "",
 "maker": "Universal",
-"missing": [
-"8300b-2"
-],
-"show": false,
+"show": true,
 "title": "Kick Rider",
 "year": 1984
 },
@@ -16565,30 +16022,20 @@
 "year": 1986
 },
 "kikcubic": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "kikcubic",
 "label": "Japan",
 "maker": "Irem",
-"missing": [
-"8d",
-"6h",
-"7s"
-],
-"show": false,
+"show": true,
 "title": "Meikyu Jima",
 "year": 1988
 },
 "kikikai": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "kikikai",
 "label": "",
 "maker": "Taito Corporation",
-"missing": [
-"a85-01_jph1020p.h8"
-],
-"show": false,
+"show": true,
 "title": "KiKi KaiKai",
 "year": 1986
 },
@@ -16821,20 +16268,11 @@
 "year": 1994
 },
 "kof95": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "kof95",
 "label": "NGM-084",
 "maker": "SNK",
-"missing": [
-"084-p1.p1",
-"084-c1.c1",
-"084-c2.c2",
-"084-c3.c3",
-"084-c4.c4",
-"084-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "The King of Fighters '95",
 "year": 1995
 },
@@ -16857,16 +16295,11 @@
 "year": 1997
 },
 "kof98": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "kof98",
 "label": "NGM-2420",
 "maker": "SNK",
-"missing": [
-"242-p1.p1",
-"242-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "The King of Fighters '98 - The Slugfest",
 "year": 1998
 },
@@ -16915,37 +16348,20 @@
 "year": 1990
 },
 "kotm": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "kotm",
 "label": "set 1",
 "maker": "SNK",
-"missing": [
-"016-p1.p1",
-"016-p2.p2",
-"016-c1.c1",
-"016-c2.c2",
-"016-c3.c3",
-"016-c4.c4",
-"016-m1.m1",
-"016-v1.v1",
-"016-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "King of the Monsters",
 "year": 1991
 },
 "kotm2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "kotm2",
 "label": "NGM-039 ~ NGH-039",
 "maker": "SNK",
-"missing": [
-"039-c3.c3",
-"039-c4.c4"
-],
-"show": false,
+"show": true,
 "title": "King of the Monsters 2 - The Next Thing",
 "year": 1992
 },
@@ -16976,15 +16392,11 @@
 "year": 1982
 },
 "kroozr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "kroozr",
 "label": "",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Kozmik Kroozr",
 "year": 1982
 },
@@ -17080,7 +16492,7 @@
 "label": "Japan bootleg",
 "maker": "bootleg",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Nekketsu Kouha Kunio-kun",
 "year": 1986
 },
@@ -17199,18 +16611,11 @@
 "year": 1982
 },
 "lastblad": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "lastblad",
 "label": "NGM-2340",
 "maker": "SNK",
-"missing": [
-"234-p1.p1",
-"234-c5.c5",
-"234-c6.c6",
-"234-v4.v4"
-],
-"show": false,
+"show": true,
 "title": "The Last Blade",
 "year": 1997
 },
@@ -17224,16 +16629,24 @@
 "year": 1998
 },
 "lastduel": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "lastduel",
 "label": "US New Ver.",
 "maker": "Capcom",
-"missing": [
-"63s141.3d"
-],
-"show": false,
+"show": true,
 "title": "Last Duel",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "lstduela.zip",
+"label": "US set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "lstduelb.zip",
+"label": "bootleg"
+}
+],
 "year": 1988
 },
 "lastmiss": {
@@ -17257,18 +16670,11 @@
 "year": 1976
 },
 "lbowling": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "lbowling",
 "label": "NGM-019 ~ NGH-019",
 "maker": "SNK",
-"missing": [
-"019-p1.p1",
-"019-c1.c1",
-"019-c2.c2",
-"019-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "League Bowling",
 "year": 1990
 },
@@ -17298,23 +16704,11 @@
 "year": 1984
 },
 "ldrun3": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "ldrun3",
 "label": "",
 "maker": "Irem (licensed from Broderbund)",
-"missing": [
-"lr3a4eb.bin",
-"lr3a4db.bin",
-"lr3a4bb.bin",
-"lr3b4kb.bin",
-"snxb4fb.bin",
-"lr3b3nb.bin",
-"snxb4nb.bin",
-"snxb4cb.bin",
-"snxb4eb.bin"
-],
-"show": false,
+"show": true,
 "title": "Lode Runner III - The Golden Labyrinth",
 "year": 1985
 },
@@ -17346,15 +16740,11 @@
 "year": 1988
 },
 "legendos": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "legendos",
 "label": "",
 "maker": "SNK / Wave",
-"missing": [
-"029-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Legend of Success Joe",
 "year": 1991
 },
@@ -17426,19 +16816,12 @@
 "year": 1990
 },
 "liberatr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "liberatr",
 "label": "set 1",
 "maker": "Atari",
-"missing": [
-"136012.123",
-"136012.124",
-"136012.125",
-"136012.126"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Liberator",
 "year": 1982
 },
@@ -17650,14 +17033,10 @@
 "year": 1982
 },
 "lordofk": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "astyanax",
 "label": "Japan",
 "maker": "Jaleco",
-"missing": [
-"rd.bpr"
-],
 "show": false,
 "title": "The Lord of King",
 "year": 1989
@@ -17753,28 +17132,20 @@
 "year": 1986
 },
 "lstduela": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "lastduel",
 "label": "US set 2",
 "maker": "Capcom",
-"missing": [
-"63s141.3d"
-],
 "players": "2",
 "show": false,
 "title": "Last Duel",
 "year": 1988
 },
 "lstduelb": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "lastduel",
 "label": "bootleg",
 "maker": "bootleg",
-"missing": [
-"63s141.3d"
-],
 "players": "2",
 "show": false,
 "title": "Last Duel",
@@ -17790,41 +17161,41 @@
 "year": 1980
 },
 "lwings": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "lwings",
 "label": "US, rev. C",
 "maker": "Capcom",
-"missing": [
-"63s141.15g"
-],
-"show": false,
+"show": true,
 "title": "Legendary Wings",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "lwings2.zip",
+"label": "US set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "lwingsjp.zip",
+"label": "Japan"
+}
+],
 "year": 1986
 },
 "lwings2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "lwings",
 "label": "US set 2",
 "maker": "Capcom",
-"missing": [
-"63s141.15g"
-],
 "players": "2",
 "show": false,
 "title": "Legendary Wings",
 "year": 1986
 },
 "lwingsjp": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "lwings",
 "label": "Japan",
 "maker": "Capcom",
-"missing": [
-"63s141.15g"
-],
 "players": "2",
 "show": false,
 "title": "Ares no Tsubasa",
@@ -17850,30 +17221,21 @@
 "year": 1977
 },
 "mach3": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mach3",
 "label": "",
 "maker": "Mylstar",
-"missing": [
-"m3target.bin"
-],
 "players": "1",
-"show": false,
+"show": true,
 "title": "M.A.C.H. 3",
 "year": 1983
 },
 "machomou": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "machomou",
 "label": "",
 "maker": "Techstar",
-"missing": [
-"mm-pr1.1",
-"mm-pr2.2"
-],
-"show": false,
+"show": true,
 "title": "Macho Mouse",
 "year": 1982
 },
@@ -17940,56 +17302,44 @@
 "year": 1996
 },
 "magdrop3": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "magdrop3",
 "label": "",
 "maker": "Data East Corporation",
-"missing": [
-"233-c1.c1",
-"233-c2.c2",
-"233-c3.c3",
-"233-c4.c4"
-],
-"show": false,
+"show": true,
 "title": "Magical Drop III",
 "year": 1997
 },
 "magix": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "magix",
 "label": "",
 "maker": "Yun Sung",
-"missing": [
-"yunsung8.04"
-],
-"show": false,
+"show": true,
 "title": "Magix",
 "year": 1995
 },
 "maglord": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "maglord",
 "label": "NGM-005",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"005-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Magician Lord",
+"versions": [
+{
+"core": "fbneo",
+"file": "maglordh.zip",
+"label": "NGH-005"
+}
+],
 "year": 1990
 },
 "maglordh": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "maglord",
 "label": "NGH-005",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"005-m1.m1"
-],
 "show": false,
 "title": "Magician Lord",
 "year": 1990
@@ -18004,16 +17354,11 @@
 "year": 1980
 },
 "mahretsu": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "mahretsu",
 "label": "NGM-004 ~ NGH-004",
 "maker": "SNK",
-"missing": [
-"004-s1.s1",
-"004-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Mahjong Kyo Retsuden",
 "year": 1990
 },
@@ -18097,71 +17442,48 @@
 "year": 1988
 },
 "makaimuc": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gng",
 "label": "Japan Revision C",
 "maker": "Capcom",
-"missing": [
-"tbp24s10.14k",
-"63s141.2e"
-],
 "players": "2",
 "show": false,
 "title": "Makai-Mura",
 "year": 1985
 },
 "makaimug": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gng",
 "label": "Japan Revision G",
 "maker": "Capcom",
-"missing": [
-"tbp24s10.14k",
-"63s141.2e"
-],
 "players": "2",
 "show": false,
 "title": "Makai-Mura",
 "year": 1985
 },
 "makaimur": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gng",
 "label": "Japan revision A?",
 "maker": "Capcom",
-"missing": [
-"tbp24s10.14k",
-"63s141.2e"
-],
 "show": false,
 "title": "Makaimura",
 "year": 1985
 },
 "maketrax": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crush",
 "label": "US set 1",
 "maker": "Alpha Denshi Co. / Kural (Williams license)",
-"missing": [
-"2s140.4a"
-],
 "show": false,
 "title": "Make Trax",
 "year": 1981
 },
 "makyosen": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "gondo",
 "label": "Japan",
 "maker": "Data East Corporation",
-"missing": [
-"mb7122e.10b"
-],
 "show": false,
 "title": "Makyou Senshi",
 "year": 1987
@@ -18304,17 +17626,11 @@
 "year": 1990
 },
 "marukodq": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "marukodq",
 "label": "",
 "maker": "Takara",
-"missing": [
-"206-s1.s1",
-"206-c1.c1",
-"206-c2.c2"
-],
-"show": false,
+"show": true,
 "title": "Chibi Maruko-chan: Maruko Deluxe Quiz",
 "year": 1995
 },
@@ -18479,14 +17795,10 @@
 "year": 1993
 },
 "mbrush": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crush",
 "label": "bootleg of Crush Roller",
 "maker": "bootleg (Olympia)",
-"missing": [
-"2s140.4a"
-],
 "show": false,
 "title": "Magic Brush",
 "year": 1981
@@ -18552,21 +17864,24 @@
 "label": "Kosuka",
 "maker": "Konami / Interlogic + Kosuka",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Mega Zone",
 "year": 1983
 },
 "megazone": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "megazone",
 "label": "version L",
 "maker": "Konami",
-"missing": [
-"319e11.bin"
-],
-"show": false,
+"show": true,
 "title": "Mega Zone",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "megaznik.zip",
+"label": "Kosuka"
+}
+],
 "year": 1983
 },
 "meikyuh": {
@@ -18618,16 +17933,12 @@
 "year": 1990
 },
 "mermaid": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mermaid",
 "label": "",
 "maker": "[Sanritsu] Rock-ola",
-"missing": [
-"g960_42.39"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Mermaid",
 "year": 1982
 },
@@ -18664,7 +17975,7 @@
 "family": "kicknrun",
 "label": "bootleg of Kick and Run, set 1",
 "maker": "bootleg",
-"show": true,
+"show": false,
 "title": "Mexico 86",
 "year": 1986
 },
@@ -18779,55 +18090,50 @@
 "year": 1989
 },
 "midres": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "midres",
 "label": "World, set 1",
 "maker": "Data East Corporation",
-"missing": [
-"7114.prm"
-],
-"show": false,
+"show": true,
 "title": "Midnight Resistance",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "midresu.zip",
+"label": "US"
+},
+{
+"core": "mame2003_plus",
+"file": "midresj.zip",
+"label": "Japan"
+}
+],
 "year": 1989
 },
 "midresj": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "midres",
 "label": "Japan",
 "maker": "Data East Corporation",
-"missing": [
-"7114.prm"
-],
 "show": false,
 "title": "Midnight Resistance",
 "year": 1989
 },
 "midresu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "midres",
 "label": "US",
 "maker": "Data East USA",
-"missing": [
-"7114.prm"
-],
 "show": false,
 "title": "Midnight Resistance",
 "year": 1989
 },
 "miexchng": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "miexchng",
 "label": "",
 "maker": "Face",
-"missing": [
-"231-c3.c3",
-"231-c4.c4"
-],
-"show": false,
+"show": true,
 "title": "Money Puzzle Exchanger",
 "year": 1997
 },
@@ -18880,22 +18186,11 @@
 "year": 1982
 },
 "minasan": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "minasan",
 "label": "MOM-001 ~ MOH-001",
 "maker": "Monolith Corp.",
-"missing": [
-"027-p1.p1",
-"027-c1.c1",
-"027-c2.c2",
-"027-c3.c3",
-"027-c4.c4",
-"027-m1.m1",
-"027-v11.v11",
-"027-v21.v21"
-],
-"show": false,
+"show": true,
 "title": "Minasan no Okagesamadesu! Dai Sugoroku Taikai",
 "year": 1990
 },
@@ -18909,26 +18204,27 @@
 "year": 1983
 },
 "minigol2": {
-"core": "",
+"closest": "mame2003_plus",
+"core": null,
 "family": "minigolf",
 "label": "set 2",
 "maker": "Bally/Sente",
+"missing": [
+"cd23.u3a",
+"cd6ef.u1a"
+],
 "players": "1",
-"show": true,
+"show": false,
 "title": "Mini Golf",
 "year": 1985
 },
 "minigolf": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "minigolf",
 "label": "set 1",
 "maker": "Bally/Sente",
-"missing": [
-"1a-ver2"
-],
 "players": "1",
-"show": false,
+"show": true,
 "title": "Mini Golf",
 "year": 1985
 },
@@ -19489,66 +18785,78 @@
 "year": 1982
 },
 "mrdo": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "",
 "maker": "Universal",
-"missing": [
-"j10--4.bin"
-],
-"show": false,
+"show": true,
 "title": "Mr. Do!",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "mrdofix.zip",
+"label": "bugfixed"
+},
+{
+"core": "mame2003_plus",
+"file": "mrdot.zip",
+"label": "Taito"
+},
+{
+"core": "mame2003_plus",
+"file": "mrdu.zip",
+"label": "mrdu"
+},
+{
+"core": "mame2003_plus",
+"file": "mrlo.zip",
+"label": "mrlo"
+},
+{
+"core": "mame2003_plus",
+"file": "yankeedo.zip",
+"label": "yankeedo"
+},
+{
+"core": "mame2003_plus",
+"file": "mrdoy.zip",
+"label": "prototype"
+}
+],
 "year": 1982
 },
 "mrdofix": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "bugfixed",
 "maker": "Universal (Taito license)",
-"missing": [
-"j10--4.bin"
-],
 "show": false,
 "title": "Mr. Do!",
 "year": 1982
 },
 "mrdot": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "Taito",
 "maker": "Universal (Taito license)",
-"missing": [
-"j10--4.bin"
-],
 "show": false,
 "title": "Mr. Do!",
 "year": 1982
 },
 "mrdoy": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "prototype",
 "maker": "Universal",
-"missing": [
-"j10--4.bin"
-],
 "show": false,
 "title": "Mr. Do!",
 "year": 1982
 },
 "mrdu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "",
 "maker": "bootleg",
-"missing": [
-"j10--4.bin"
-],
 "show": false,
 "title": "Mr. Du!",
 "year": 1982
@@ -19588,42 +18896,29 @@
 "year": 1983
 },
 "mrlo": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "",
 "maker": "bootleg",
-"missing": [
-"j10--4.bin"
-],
 "show": false,
 "title": "Mr. Lo!",
 "year": 1982
 },
 "mrtnt": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrtnt",
 "label": "",
 "maker": "Techstar (Telko license)",
-"missing": [
-"82s123.7f",
-"82s126.4a"
-],
-"show": false,
+"show": true,
 "title": "Mr. TNT",
 "year": 1983
 },
 "mrviking": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrviking",
 "label": "315-5041",
 "maker": "Sega",
-"missing": [
-"pr-5317.106"
-],
-"show": false,
+"show": true,
 "title": "Mister Viking",
 "year": 1984
 },
@@ -19633,18 +18928,11 @@
 "why": "unknown set"
 },
 "mslug": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "mslug",
 "label": "",
 "maker": "Nazca",
-"missing": [
-"201-c1.c1",
-"201-c2.c2",
-"201-c3.c3",
-"201-c4.c4"
-],
-"show": false,
+"show": true,
 "title": "Metal Slug - Super Vehicle-001",
 "year": 1996
 },
@@ -19663,22 +18951,19 @@
 "why": "unknown set"
 },
 "mspacman": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mspacman",
 "label": "",
 "maker": "Midway / General Computer Corporation",
-"missing": [
-"pacman.6e",
-"pacman.6f",
-"pacman.6h",
-"pacman.6j",
-"u5",
-"u6",
-"u7"
-],
-"show": false,
+"show": true,
 "title": "Ms. Pac-Man",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "pacgal.zip",
+"label": "set 1"
+}
+],
 "year": 1981
 },
 "msword": {
@@ -19801,16 +19086,19 @@
 "year": 1987
 },
 "myhero": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "myhero",
 "label": "US, not encrypted",
 "maker": "Coreland / Sega",
-"missing": [
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "My Hero",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "myherok.zip",
+"label": "Korea"
+}
+],
 "year": 1985
 },
 "myheroj": {
@@ -19819,14 +19107,10 @@
 "why": "unknown set"
 },
 "myherok": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "myhero",
 "label": "Korea",
 "maker": "Coreland / Sega",
-"missing": [
-"pr-5317.76"
-],
 "show": false,
 "title": "Cheongchun Ilbeonji",
 "year": 1985
@@ -19857,34 +19141,20 @@
 "year": 1992
 },
 "mystston": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mystston",
 "label": "",
 "maker": "Technos Japan",
-"missing": [
-"rom6.bin",
-"rom5.bin",
-"rom4.bin",
-"rom3.bin",
-"rom2.bin",
-"rom1.bin"
-],
-"show": false,
+"show": true,
 "title": "Mysterious Stones - Dr. John's Adventure",
 "year": 1984
 },
 "nam1975": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "nam1975",
 "label": "NGM-001 ~ NGH-001",
 "maker": "SNK",
-"missing": [
-"001-s1.s1",
-"001-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "NAM-1975",
 "year": 1990
 },
@@ -20115,21 +19385,11 @@
 "year": 1990
 },
 "ncommand": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "ncommand",
 "label": "",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"050-p1.p1",
-"050-c1.c1",
-"050-c2.c2",
-"050-c3.c3",
-"050-c4.c4",
-"050-m1.m1",
-"050-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Ninja Commando",
 "year": 1992
 },
@@ -20138,7 +19398,7 @@
 "family": "galaga",
 "label": "",
 "maker": "bootleg",
-"show": true,
+"show": false,
 "title": "Nebulous Bee",
 "year": 1981
 },
@@ -20199,44 +19459,29 @@
 "year": 1990
 },
 "neobombe": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "neobombe",
 "label": "",
 "maker": "Hudson",
-"missing": [
-"093-c1.c1",
-"093-c2.c2",
-"093-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Neo Bomberman",
 "year": 1997
 },
 "neocup98": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "neocup98",
 "label": "",
 "maker": "SNK",
-"missing": [
-"244-c1.c1"
-],
-"show": false,
+"show": true,
 "title": "Neo-Geo Cup '98 - The Road to the Victory",
 "year": 1998
 },
 "neodrift": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "neodrift",
 "label": "",
 "maker": "Visco",
-"missing": [
-"213-c1.c1",
-"213-c2.c2"
-],
-"show": false,
+"show": true,
 "title": "Neo Drift Out - New Technology",
 "year": 1996
 },
@@ -20246,17 +19491,11 @@
 "why": "bios"
 },
 "neomrdo": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "neomrdo",
 "label": "",
 "maker": "Visco",
-"missing": [
-"207-p1.p1",
-"207-s1.s1",
-"207-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Neo Mr. Do!",
 "year": 1996
 },
@@ -20366,22 +19605,11 @@
 "year": 1990
 },
 "ninjamas": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "ninjamas",
 "label": "",
 "maker": "ADK / SNK",
-"missing": [
-"217-c1.c1",
-"217-c2.c2",
-"217-c3.c3",
-"217-c4.c4",
-"217-c5.c5",
-"217-c6.c6",
-"217-c7.c7",
-"217-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Ninja Master's - Haoh-ninpo-cho",
 "year": 1996
 },
@@ -20402,15 +19630,11 @@
 "year": 1986
 },
 "nitedrvr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "nitedrvr",
 "label": "",
 "maker": "Atari",
-"missing": [
-"6559-01.h7"
-],
-"show": false,
+"show": true,
 "title": "Night Driver",
 "year": 1976
 },
@@ -20482,8 +19706,7 @@
 "epr-6614.131",
 "epr-6615.132",
 "epr-6577.133",
-"epr-6617.134",
-"pr-5317.76"
+"epr-6617.134"
 ],
 "show": false,
 "title": "Ninja Princess",
@@ -20496,7 +19719,6 @@
 "label": "128k Ver. bootleg[Q]",
 "maker": "bootleg?",
 "missing": [
-"pr-5317.76",
 "nprinces.129",
 "nprinces.123"
 ],
@@ -20506,14 +19728,10 @@
 "year": 1985
 },
 "nprincsu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "seganinj",
 "label": "64k Ver. not encrypted",
 "maker": "Sega",
-"missing": [
-"pr-5317.76"
-],
 "players": "2",
 "show": false,
 "title": "Ninja Princess",
@@ -20791,18 +20009,11 @@
 "year": 1986
 },
 "outzone": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "outzone",
 "label": "",
 "maker": "Toaplan",
-"missing": [
-"18.bin",
-"19.bin",
-"tp018_10.bpr",
-"tp018_11.bpr"
-],
-"show": false,
+"show": true,
 "title": "Out Zone",
 "year": 1990
 },
@@ -20871,7 +20082,7 @@
 "family": "mspacman",
 "label": "set 1",
 "maker": "hack",
-"show": true,
+"show": false,
 "title": "Pac-Gal",
 "year": 1981
 },
@@ -20947,6 +20158,7 @@
 "maker": "Namco (Midway license)",
 "missing": [
 "pacman.6e",
+"pacman.6f",
 "pacman.6h",
 "pacman.6j"
 ],
@@ -21017,35 +20229,33 @@
 "missing": [
 "pap2-6.4c",
 "pap2-5.4e",
-"pap2-4.3l",
-"pap1-3.3m"
+"pap2-4.3l"
 ],
 "show": false,
 "title": "Pac-Man & Chomp Chomp",
 "year": 1983
 },
 "pacnpal": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pacnpal",
 "label": "",
 "maker": "Namco",
-"missing": [
-"pap1-3.3m"
-],
-"show": false,
+"show": true,
 "title": "Pac & Pal",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "pacnpal2.zip",
+"label": "older"
+}
+],
 "year": 1983
 },
 "pacnpal2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pacnpal",
 "label": "older",
 "maker": "Namco",
-"missing": [
-"pap1-3.3m"
-],
 "show": false,
 "title": "Pac & Pal",
 "year": 1983
@@ -21060,14 +20270,10 @@
 "year": 1982
 },
 "paintrlr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "crush",
 "label": "bootleg of Crush Roller",
 "maker": "bootleg",
-"missing": [
-"2s140.4a"
-],
 "show": false,
 "title": "Paint Roller",
 "year": 1981
@@ -21151,20 +20357,19 @@
 "year": 1989
 },
 "panic": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "panic",
 "label": "version E",
 "maker": "Universal",
-"missing": [
-"spe1",
-"spe2",
-"spe3",
-"spe4",
-"spe7"
-],
-"show": false,
+"show": true,
 "title": "Space Panic",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "panicger.zip",
+"label": "German"
+}
+],
 "year": 1980
 },
 "panica": {
@@ -21173,15 +20378,11 @@
 "why": "unknown set"
 },
 "panicbom": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "panicbom",
 "label": "",
 "maker": "Eighting / Hudson",
-"missing": [
-"073-p1.p1"
-],
-"show": false,
+"show": true,
 "title": "Panic Bomber",
 "year": 1994
 },
@@ -21190,34 +20391,25 @@
 "family": "panic",
 "label": "German",
 "maker": "Universal (ADP Automaten license)",
-"show": true,
+"show": false,
 "title": "Space Panic",
 "year": 1980
 },
 "paperboy": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "paperboy",
 "label": "rev 3",
 "maker": "Atari Games",
-"missing": [
-"cpu_a02.rv3"
-],
-"show": false,
+"show": true,
 "title": "Paperboy",
 "year": 1984
 },
 "parodius": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "parodius",
 "label": "World, set 1",
 "maker": "Konami",
-"missing": [
-"955l01.bin",
-"955l02.bin"
-],
-"show": false,
+"show": true,
 "title": "Parodius Da!: Shinwa kara Owarai e",
 "year": 1990
 },
@@ -21298,19 +20490,11 @@
 "year": 1982
 },
 "pbobble": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pbobble",
 "label": "Japan, B-System",
 "maker": "Taito Corporation",
-"missing": [
-"pb-1c18.bin",
-"pb-ic2.bin",
-"pb-ic27.bin",
-"pb-ic14.bin",
-"pb-ic9.bin"
-],
-"show": false,
+"show": true,
 "title": "Puzzle Bobble",
 "year": 1994
 },
@@ -21373,23 +20557,19 @@
 "year": 1993
 },
 "pengo": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pengo",
 "label": "World, not encrypted, rev A",
 "maker": "Sega",
-"missing": [
-"epr-5128.ic8",
-"epr-5129.ic7",
-"epr-5130.ic15",
-"epr-5131a.ic14",
-"epr-5132.ic21",
-"epr-5133.ic20",
-"epr-5134.ic32",
-"epr-5135a.ic31"
-],
-"show": false,
+"show": true,
 "title": "Pengo",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "penta.zip",
+"label": "bootleg"
+}
+],
 "year": 1982
 },
 "pengo2": {
@@ -21407,7 +20587,7 @@
 "family": "pengo",
 "label": "bootleg",
 "maker": "bootleg (Grinbee Shouji)",
-"show": true,
+"show": false,
 "title": "Penta",
 "year": 1982
 },
@@ -21444,17 +20624,11 @@
 "why": "bios"
 },
 "pgoal": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "pgoal",
 "label": "NGM-219",
 "maker": "Saurus",
-"missing": [
-"219-c1.c1",
-"219-c2.c2",
-"219-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Pleasure Goal",
 "year": 1996
 },
@@ -21664,16 +20838,11 @@
 "year": 1985
 },
 "pipedrm": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pipedrm",
 "label": "World",
 "maker": "Video System Co.",
-"missing": [
-"01.u12",
-"02.u11"
-],
-"show": false,
+"show": true,
 "title": "Pipe Dream",
 "year": 1990
 },
@@ -21712,92 +20881,72 @@
 "year": 1981
 },
 "pisces": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pisces",
 "label": "",
 "maker": "Subelectro",
-"missing": [
-"p1.bin",
-"p3.bin",
-"g09.bin",
-"g11.bin",
-"g10.bin",
-"g12.bin",
-"colour.bin"
-],
-"show": false,
+"show": true,
 "title": "Pisces"
 },
 "pistoldm": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pistoldm",
 "label": "Japan",
 "maker": "Namco",
-"missing": [
-"pd_voi-2.bin"
-],
-"show": false,
+"show": true,
 "title": "Pistol Daimyo no Bouken",
 "year": 1990
 },
 "pitfall2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pitfall2",
 "label": "315-5093",
 "maker": "Sega",
-"missing": [
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "Pitfall II",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "pitfallu.zip",
+"label": "not encrypted"
+}
+],
 "year": 1985
 },
 "pitfallu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pitfall2",
 "label": "not encrypted",
 "maker": "Sega",
-"missing": [
-"pr-5317.76"
-],
 "players": "2",
 "show": false,
 "title": "Pitfall II",
 "year": 1985
 },
 "pitfigh3": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pitfight",
 "label": "rev 3",
 "maker": "Atari Games",
-"missing": [
-"081-1040.bin",
-"081-1041.bin",
-"081-1042.bin"
-],
 "players": "3",
 "show": false,
 "title": "Pit Fighter",
 "year": 1990
 },
 "pitfight": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pitfight",
 "label": "rev 9",
 "maker": "Atari Games",
-"missing": [
-"081-1040.bin",
-"081-1041.bin",
-"081-1042.bin"
-],
-"show": false,
+"show": true,
 "title": "Pit Fighter",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "pitfigh3.zip",
+"label": "rev 3"
+}
+],
 "year": 1990
 },
 "pkladies": {
@@ -21940,29 +21089,11 @@
 "year": 1980
 },
 "polepos": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "polepos",
 "label": "World",
 "maker": "Namco",
-"missing": [
-"pp3_9.6h",
-"pp3_1.8m",
-"pp3_2.8l",
-"pp3_5.4m",
-"pp3_6.4l",
-"pp3_28.1f",
-"pp3_25.1n",
-"pp3_26.1m",
-"pp1_27.1l",
-"pp3-6.6m",
-"pp1-13.8e",
-"pp1-14.9e",
-"pp2_11.2e",
-"pp2_12.2f",
-"pp2_13.1e"
-],
-"show": false,
+"show": true,
 "title": "Pole Position",
 "year": 1982
 },
@@ -22131,26 +21262,26 @@
 "year": 1982
 },
 "popflama": {
-"core": "",
+"closest": "mame2003_plus",
+"core": null,
 "family": "popflame",
 "label": "not protected",
 "maker": "Jaleco",
+"missing": [
+"ic86.pop",
+"ic94.pop"
+],
 "players": "1",
-"show": true,
+"show": false,
 "title": "Pop Flamer",
 "year": 1982
 },
 "popflame": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "popflame",
 "label": "protected",
 "maker": "Jaleco",
-"missing": [
-"ic86.bin",
-"ic94.bin"
-],
-"show": false,
+"show": true,
 "title": "Pop Flamer",
 "year": 1982
 },
@@ -22288,16 +21419,19 @@
 "year": 1993
 },
 "pspikes": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "pspikes",
 "label": "World",
 "maker": "Video System Co.",
-"missing": [
-"pspikes2.bin"
-],
-"show": false,
+"show": true,
 "title": "Power Spikes",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "svolly91.zip",
+"label": "Japan"
+}
+],
 "year": 1991
 },
 "pspikes2": {
@@ -22310,18 +21444,11 @@
 "year": 1994
 },
 "psurge": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "psurge",
 "label": "",
 "maker": "Vision Electronics",
-"missing": [
-"timeplt.b4",
-"timeplt.b5",
-"timeplt.e9",
-"timeplt.e12"
-],
-"show": false,
+"show": true,
 "title": "Power Surge",
 "year": 1988
 },
@@ -22360,19 +21487,39 @@
 "year": 1987
 },
 "puckman": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "puckman",
 "label": "Japan, set 1",
 "maker": "Namco",
-"missing": [
-"namcopac.6e",
-"namcopac.6f",
-"namcopac.6h",
-"namcopac.6j"
-],
-"show": false,
+"show": true,
 "title": "Puck Man",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "hangly.zip",
+"label": "set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "hangly2.zip",
+"label": "set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "pacheart.zip",
+"label": "Hearts"
+},
+{
+"core": "mame2003_plus",
+"file": "pacmod.zip",
+"label": "Midway, harder"
+},
+{
+"core": "mame2003_plus",
+"file": "pacmanbl.zip",
+"label": "bootleg on Galaxian hardware, set 1"
+}
+],
 "year": 1980
 },
 "pulirula": {
@@ -22412,21 +21559,11 @@
 "year": 1981
 },
 "pulstar": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "pulstar",
 "label": "",
 "maker": "Aicom",
-"missing": [
-"089-c1.c1",
-"089-c2.c2",
-"089-c3.c3",
-"089-c4.c4",
-"089-c5.c5",
-"089-c6.c6",
-"089-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Pulstar",
 "year": 1995
 },
@@ -22481,29 +21618,26 @@
 "year": 1993
 },
 "punkshot": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "punkshot",
 "label": "US 4 Players",
 "maker": "Konami",
-"missing": [
-"907d07.k2",
-"907d08.k7"
-],
-"show": false,
+"show": true,
 "title": "Punk Shot",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "punksht2.zip",
+"label": "US 2 Players"
+}
+],
 "year": 1990
 },
 "punksht2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "punkshot",
 "label": "US 2 Players",
 "maker": "Konami",
-"missing": [
-"907d07.k2",
-"907d08.k7"
-],
 "players": "2",
 "show": false,
 "title": "Punk Shot",
@@ -22524,28 +21658,20 @@
 "year": 1990
 },
 "puzzldpr": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "puzzldpr",
 "label": "",
 "maker": "Visco",
-"missing": [
-"235-s1.s1"
-],
-"show": false,
+"show": true,
 "title": "Puzzle De Pon! R!",
 "year": 1997
 },
 "puzzledp": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "puzzledp",
 "label": "",
 "maker": "Visco",
-"missing": [
-"202-s1.s1"
-],
-"show": false,
+"show": true,
 "title": "Puzzle De Pon!",
 "year": 1995
 },
@@ -22901,15 +22027,11 @@
 "year": 1990
 },
 "quizkof": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "quizkof",
 "label": "SAM-080 ~ SAH-080",
 "maker": "Saurus (SNK license)",
-"missing": [
-"080-c2.c2"
-],
-"show": false,
+"show": true,
 "title": "Quiz King of Fighters",
 "year": 1995
 },
@@ -22978,17 +22100,11 @@
 "year": 1987
 },
 "radarscp": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "radarscp",
 "label": "TRS02, rev. D",
 "maker": "Nintendo",
-"missing": [
-"trs2c5fd",
-"trs2c5hd",
-"trs2c5kd"
-],
-"show": false,
+"show": true,
 "title": "Radar Scope",
 "year": 1980
 },
@@ -23002,22 +22118,11 @@
 "year": 1982
 },
 "ragnagrd": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "ragnagrd",
 "label": "",
 "maker": "Saurus",
-"missing": [
-"218-c1.c1",
-"218-c2.c2",
-"218-c3.c3",
-"218-c4.c4",
-"218-c5.c5",
-"218-c6.c6",
-"218-c7.c7",
-"218-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Ragnagard",
 "year": 1996
 },
@@ -23062,15 +22167,11 @@
 "year": 1990
 },
 "raimais": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "raimais",
 "label": "World, rev 1",
 "maker": "Taito",
-"missing": [
-"b36-09.bin"
-],
-"show": false,
+"show": true,
 "title": "Raimais",
 "year": 1988
 },
@@ -23282,57 +22383,29 @@
 "year": 1983
 },
 "rbff1": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "rbff1",
 "label": "NGM-095 ~ NGH-095",
 "maker": "SNK",
-"missing": [
-"069-c1.c1",
-"069-c2.c2",
-"069-c3.c3",
-"069-c4.c4",
-"095-c5.c5",
-"095-c6.c6",
-"069-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Real Bout Fatal Fury",
 "year": 1995
 },
 "rbff2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "rbff2",
 "label": "NGM-2400",
 "maker": "SNK",
-"missing": [
-"240-p1.p1",
-"240-v3.v3",
-"240-v4.v4"
-],
-"show": false,
+"show": true,
 "title": "Real Bout Fatal Fury 2 - The Newcomers",
 "year": 1998
 },
 "rbffspec": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "rbffspec",
 "label": "",
 "maker": "SNK",
-"missing": [
-"223-p2.sp2",
-"223-c1.c1",
-"223-c2.c2",
-"223-c3.c3",
-"223-c4.c4",
-"223-c5.c5",
-"223-c6.c6",
-"223-c7.c7",
-"223-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Real Bout Fatal Fury Special",
 "year": 1996
 },
@@ -23368,16 +22441,12 @@
 "year": 1982
 },
 "redalert": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "redalert",
 "label": "",
 "maker": "Irem + GDI",
-"missing": [
-"m-257sc.1a"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Red Alert",
 "year": 1981
 },
@@ -23416,27 +22485,26 @@
 "year": 1981
 },
 "regulus": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "regulus",
 "label": "315-5033, Rev A.",
 "maker": "Sega",
-"missing": [
-"pr-5317.106"
-],
-"show": false,
+"show": true,
 "title": "Regulus",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "regulusu.zip",
+"label": "not encrypted"
+}
+],
 "year": 1983
 },
 "regulusu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "regulus",
 "label": "not encrypted",
 "maker": "Sega",
-"missing": [
-"pr-5317.106"
-],
 "show": false,
 "title": "Regulus",
 "year": 1983
@@ -23467,16 +22535,19 @@
 "year": 1992
 },
 "renegade": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "renegade",
 "label": "US",
 "maker": "Technos Japan (Taito America license)",
-"missing": [
-"nz-5.ic97"
-],
-"show": false,
+"show": true,
 "title": "Renegade",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "kuniokub.zip",
+"label": "Japan bootleg"
+}
+],
 "year": 1986
 },
 "repulse": {
@@ -23542,15 +22613,8 @@
 "label": "bootleg set 1",
 "maker": "bootleg",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Return of the Invaders",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "retofin2.zip",
-"label": "bootleg set 2"
-}
-],
 "year": 1985
 },
 "retofin2": {
@@ -23564,16 +22628,24 @@
 "year": 1985
 },
 "retofinv": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "retofinv",
 "label": "",
 "maker": "Taito Corporation",
-"missing": [
-"a37__09.ic37"
-],
-"show": false,
+"show": true,
 "title": "Return of the Invaders",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "retofin1.zip",
+"label": "bootleg set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "retofin2.zip",
+"label": "bootleg set 2"
+}
+],
 "year": 1985
 },
 "rf2": {
@@ -23586,22 +22658,11 @@
 "year": 1985
 },
 "ridhero": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "ridhero",
 "label": "NGM-006 ~ NGH-006",
 "maker": "SNK",
-"missing": [
-"006-p1.p1",
-"006-s1.s1",
-"006-c1.c1",
-"006-c2.c2",
-"006-c3.c3",
-"006-c4.c4",
-"006-m1.m1",
-"hd6301v1p_k78.com"
-],
-"show": false,
+"show": true,
 "title": "Riding Hero",
 "year": 1990
 },
@@ -23696,22 +22757,11 @@
 "year": 1997
 },
 "roadblst": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "roadblst",
 "label": "upright, rev 4",
 "maker": "Atari Games",
-"missing": [
-"1157-11c.048",
-"1158-11a.048",
-"1159-13c.048",
-"1160-13a.048",
-"2141-7l.048",
-"2142-8l.048",
-"2143-7m.048",
-"2144-8m.048"
-],
-"show": false,
+"show": true,
 "title": "Road Blasters",
 "year": 1987
 },
@@ -23759,19 +22809,11 @@
 "year": 1981
 },
 "roboarmy": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "roboarmy",
 "label": "",
 "maker": "SNK",
-"missing": [
-"032-c1.c1",
-"032-c2.c2",
-"032-m1.m1",
-"032-v1.v1",
-"032-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Robo Army",
 "year": 1991
 },
@@ -23923,15 +22965,11 @@
 "year": 1983
 },
 "rodland": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "rodland",
 "label": "World, set 1",
 "maker": "Jaleco",
-"missing": [
-"rl_19.bin"
-],
-"show": false,
+"show": true,
 "title": "Rod-Land",
 "year": 1990
 },
@@ -23943,10 +22981,7 @@
 "maker": "Jaleco",
 "missing": [
 "rl_2.bin",
-"rl_1.bin",
-"rl_14.bin",
-"rl_19.bin",
-"rl_23.bin"
+"rl_1.bin"
 ],
 "show": false,
 "title": "Rod-Land",
@@ -24321,16 +23356,11 @@
 "year": 1977
 },
 "safarir": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "safarir",
 "label": "World",
 "maker": "SNK (Taito license)",
-"missing": [
-"rl-09.11",
-"rl-10.43"
-],
-"show": false,
+"show": true,
 "title": "Safari Rally",
 "year": 1979
 },
@@ -24356,16 +23386,10 @@
 "year": 1986
 },
 "samesame": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "fireshrk",
 "label": "Japan, 1P set",
 "maker": "Toaplan",
-"missing": [
-"hd647180.017",
-"tp017_13.bpr",
-"tp017_14.bpr"
-],
 "show": false,
 "title": "Same! Same! Same!",
 "year": 1989
@@ -24376,18 +23400,11 @@
 "why": "unknown set"
 },
 "samsho": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "samsho",
 "label": "NGM-045",
 "maker": "SNK",
-"missing": [
-"045-p1.p1",
-"045-pg2.sp2",
-"045-c51.c5",
-"045-c61.c6"
-],
-"show": false,
+"show": true,
 "title": "Samurai Shodown",
 "year": 1993
 },
@@ -24401,48 +23418,20 @@
 "year": 1994
 },
 "samsho3": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "samsho3",
 "label": "NGM-087",
 "maker": "SNK",
-"missing": [
-"087-epr.ep1",
-"087-epr.ep2",
-"087-epr.ep3",
-"087-epr.ep4",
-"087-p5.p5",
-"087-c1.c1",
-"087-c2.c2",
-"087-c3.c3",
-"087-c4.c4",
-"087-c5.c5",
-"087-c6.c6",
-"087-c7.c7",
-"087-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Samurai Shodown III",
 "year": 1995
 },
 "samsho4": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "samsho4",
 "label": "NGM-222 ~ NGH-222",
 "maker": "SNK",
-"missing": [
-"222-p2.sp2",
-"222-c1.c1",
-"222-c2.c2",
-"222-c3.c3",
-"222-c4.c4",
-"222-c5.c5",
-"222-c6.c6",
-"222-c7.c7",
-"222-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Samurai Shodown IV - Amakusa's Revenge",
 "year": 1996
 },
@@ -24509,56 +23498,44 @@
 "year": 1987
 },
 "savagere": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "savagere",
 "label": "",
 "maker": "SNK",
-"missing": [
-"059-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Savage Reign",
 "year": 1995
 },
 "savgbees": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "exedexes",
 "label": "",
 "maker": "Capcom (Memetron license)",
-"missing": [
-"06l_e-06.bin",
-"k06_e-08.bin",
-"l03_e-09.bin",
-"03e_e-01.bin"
-],
 "show": false,
 "title": "Savage Bees",
 "year": 1985
 },
 "sbagman": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "sbagman",
 "label": "version 5",
 "maker": "Valadon Automation",
-"missing": [
-"r6.bin"
-],
-"show": false,
+"show": true,
 "title": "Super Bagman",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "sbagmans.zip",
+"label": "Stern Electronics"
+}
+],
 "year": 1984
 },
 "sbagmans": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sbagman",
 "label": "Stern Electronics",
 "maker": "Valadon Automation (Stern Electronics license)",
-"missing": [
-"r6.bin"
-],
 "show": false,
 "title": "Super Bagman",
 "year": 1984
@@ -24573,17 +23550,11 @@
 "year": 1989
 },
 "sbasketb": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "sbasketb",
 "label": "version I, encrypted",
 "maker": "Konami",
-"missing": [
-"405g05.14j",
-"405i03.11j",
-"405i01.9j"
-],
-"show": false,
+"show": true,
 "title": "Super Basketball",
 "year": 1984
 },
@@ -24602,15 +23573,8 @@
 "label": "",
 "maker": "bootleg",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Super Bobble Bobble",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "boblbobl.zip",
-"label": "bootleg of Bubble Bobble"
-}
-],
 "year": 1986
 },
 "sbrkout": {
@@ -24629,16 +23593,19 @@
 "year": 1978
 },
 "schaser": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "schaser",
 "label": "set 1",
 "maker": "Taito",
-"missing": [
-"rt06.ic2"
-],
-"show": false,
+"show": true,
 "title": "Space Chaser",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "schasrcv.zip",
+"label": "CV version"
+}
+],
 "year": 1979
 },
 "schasrcv": {
@@ -24647,7 +23614,7 @@
 "label": "CV version",
 "maker": "Taito",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Space Chaser",
 "year": 1979
 },
@@ -24806,14 +23773,10 @@
 "year": 1983
 },
 "sctionza": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sectionz",
 "label": "set 2",
 "maker": "Capcom",
-"missing": [
-"mb7114e.15g"
-],
 "players": "2",
 "show": false,
 "title": "Section Z",
@@ -24846,15 +23809,11 @@
 "year": 1987
 },
 "sdodgeb": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "sdodgeb",
 "label": "",
 "maker": "Technos Japan",
-"missing": [
-"208-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Super Dodge Ball",
 "year": 1996
 },
@@ -24902,29 +23861,28 @@
 "year": 1978
 },
 "secretag": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "secretag",
 "label": "World, revision 3",
 "maker": "Data East Corporation",
-"missing": [
-"mb7114h.21k"
-],
-"show": false,
+"show": true,
 "title": "Secret Agent",
 "year": 1989
 },
 "sectionz": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sectionz",
 "label": "US",
 "maker": "Capcom",
-"missing": [
-"mb7114e.15g"
-],
-"show": false,
+"show": true,
 "title": "Section Z",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "sctionza.zip",
+"label": "set 2"
+}
+],
 "year": 1985
 },
 "sectrzon": {
@@ -24937,27 +23895,31 @@
 "year": 1984
 },
 "seganinj": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "seganinj",
 "label": "315-5102",
 "maker": "Sega",
-"missing": [
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "Sega Ninja",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "nprincsu.zip",
+"label": "64k Ver. not encrypted"
+},
+{
+"core": "mame2003_plus",
+"file": "seganinu.zip",
+"label": "not encrypted"
+}
+],
 "year": 1985
 },
 "seganinu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "seganinj",
 "label": "not encrypted",
 "maker": "Sega",
-"missing": [
-"pr-5317.76"
-],
 "players": "2",
 "show": false,
 "title": "Sega Ninja",
@@ -24999,21 +23961,11 @@
 "year": 1991
 },
 "sengoku2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "sengoku2",
 "label": "",
 "maker": "SNK",
-"missing": [
-"040-p1.p1",
-"040-c1.c1",
-"040-c2.c2",
-"040-c3.c3",
-"040-c4.c4",
-"040-m1.m1",
-"040-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "Sengoku 2",
 "year": 1993
 },
@@ -25340,18 +24292,24 @@
 "year": 1986
 },
 "shadowld": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "shadowld",
 "label": "YD3",
 "maker": "Namco",
-"missing": [
-"yd_voi-0.bin",
-"yd_voi-1.bin",
-"yd_voi-2.bin"
-],
-"show": false,
+"show": true,
 "title": "Shadowland",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "yokaidko.zip",
+"label": "Japan old version"
+},
+{
+"core": "mame2003_plus",
+"file": "youkaidk.zip",
+"label": "Japan new version"
+}
+],
 "year": 1987
 },
 "shadoww": {
@@ -25478,17 +24436,20 @@
 "why": "unknown set"
 },
 "sheriff": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sheriff",
 "label": "",
 "maker": "Nintendo",
-"missing": [
-"82s137.3l"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Sheriff",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "bandido.zip",
+"label": "bandido"
+}
+],
 "year": 1979
 },
 "shimpact": {
@@ -25582,24 +24543,11 @@
 "year": 1998
 },
 "shocktro": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "shocktro",
 "label": "set 1",
 "maker": "Saurus",
-"missing": [
-"238-pg1.p1",
-"238-p2.sp2",
-"238-c1.c1",
-"238-c2.c2",
-"238-c3.c3",
-"238-c4.c4",
-"238-c5.c5",
-"238-c6.c6",
-"238-c7.c7",
-"238-c8.c8"
-],
-"show": false,
+"show": true,
 "title": "Shock Troopers",
 "year": 1997
 },
@@ -25761,53 +24709,44 @@
 "year": 1979
 },
 "sidearjp": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sidearms",
 "label": "Japan",
 "maker": "Capcom",
-"missing": [
-"63s141.16h",
-"63s141.11h",
-"63s141.15h",
-"63s081.3j"
-],
 "players": "2",
 "show": false,
 "title": "Side Arms - Hyper Dyne",
 "year": 1986
 },
 "sidearmr": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sidearms",
 "label": "US",
 "maker": "Capcom (Romstar license)",
-"missing": [
-"63s141.16h",
-"63s141.11h",
-"63s141.15h",
-"63s081.3j"
-],
 "players": "2",
 "show": false,
 "title": "Side Arms - Hyper Dyne",
 "year": 1986
 },
 "sidearms": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "sidearms",
 "label": "World",
 "maker": "Capcom",
-"missing": [
-"63s141.16h",
-"63s141.11h",
-"63s141.15h",
-"63s081.3j"
-],
-"show": false,
+"show": true,
 "title": "Hyper Dyne Side Arms",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "sidearmr.zip",
+"label": "US"
+},
+{
+"core": "mame2003_plus",
+"file": "sidearjp.zip",
+"label": "Japan"
+}
+],
 "year": 1986
 },
 "sidepckt": {
@@ -26091,16 +25030,11 @@
 "year": 1989
 },
 "skyadvnt": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "skyadvnt",
 "label": "World",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"sa1.bin",
-"sa2.bin"
-],
-"show": false,
+"show": true,
 "title": "Sky Adventure",
 "year": 1989
 },
@@ -26396,72 +25330,67 @@
 "year": 1994
 },
 "snowbroa": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "snowbros",
 "label": "set 2",
 "maker": "Toaplan",
-"missing": [
-"sbros-1.41"
-],
 "players": "2",
 "show": false,
 "title": "Snow Bros. - Nick & Tom",
 "year": 1990
 },
 "snowbrob": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "snowbros",
 "label": "set 3",
 "maker": "Toaplan",
-"missing": [
-"sbros-1.41"
-],
 "players": "2",
 "show": false,
 "title": "Snow Bros. - Nick & Tom",
 "year": 1990
 },
 "snowbroj": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "snowbros",
 "label": "Japan",
 "maker": "Toaplan",
-"missing": [
-"sbros-1.41"
-],
 "players": "2",
 "show": false,
 "title": "Snow Bros. - Nick & Tom",
 "year": 1990
 },
 "snowbros": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "snowbros",
 "label": "set 1",
 "maker": "Toaplan",
-"missing": [
-"sbros-1.41"
-],
-"show": false,
+"show": true,
 "title": "Snow Bros. - Nick & Tom",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "snowbroa.zip",
+"label": "set 2"
+},
+{
+"core": "mame2003_plus",
+"file": "snowbrob.zip",
+"label": "set 3"
+},
+{
+"core": "mame2003_plus",
+"file": "snowbroj.zip",
+"label": "Japan"
+}
+],
 "year": 1990
 },
 "socbrawl": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "socbrawl",
 "label": "NGM-031",
 "maker": "SNK",
-"missing": [
-"031-pg1.p1",
-"031-s1.s1",
-"031-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Soccer Brawl",
 "year": 1991
 },
@@ -26476,15 +25405,11 @@
 "year": 1980
 },
 "solarfox": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "solarfox",
 "label": "upright",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Solar Fox",
 "year": 1981
 },
@@ -26557,31 +25482,20 @@
 "year": 1992
 },
 "sonicwi2": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "sonicwi2",
 "label": "",
 "maker": "Video System Co.",
-"missing": [
-"075-s1.s1",
-"075-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Aero Fighters 2",
 "year": 1994
 },
 "sonicwi3": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "sonicwi3",
 "label": "",
 "maker": "Video System Co.",
-"missing": [
-"097-c1.c1",
-"097-c2.c2",
-"097-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Aero Fighters 3",
 "year": 1995
 },
@@ -26693,15 +25607,11 @@
 "year": 1980
 },
 "spacedx": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "spacedx",
 "label": "US, v2.1",
 "maker": "Taito Corporation",
-"missing": [
-"si-dxusa.ic2"
-],
-"show": false,
+"show": true,
 "title": "Space Invaders DX",
 "year": 1994
 },
@@ -26750,19 +25660,12 @@
 "year": 1980
 },
 "spacefev": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "spacefev",
 "label": "New Ver",
 "maker": "Nintendo",
-"missing": [
-"h2-ro-.bin",
-"i1-ro-p.bin",
-"ss3.ic2",
-"f5-i-.bin"
-],
 "players": "2",
-"show": false,
+"show": true,
 "title": "Space Fever",
 "year": 1979
 },
@@ -26879,18 +25782,11 @@
 "year": 1981
 },
 "spacfury": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "spacfury",
 "label": "revision C",
 "maker": "Sega",
-"missing": [
-"808c.u7",
-"970c.u6",
-"971c.u5",
-"972c.u4"
-],
-"show": false,
+"show": true,
 "title": "Space Fury",
 "year": 1981
 },
@@ -27103,7 +25999,7 @@
 "family": "dorunrun",
 "label": "Japan",
 "maker": "Universal",
-"show": true,
+"show": false,
 "title": "Super Pierrot",
 "year": 1987
 },
@@ -27159,15 +26055,11 @@
 "year": 1990
 },
 "spinmast": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "spinmast",
 "label": "",
 "maker": "Data East Corporation",
-"missing": [
-"062-p2.sp2"
-],
-"show": false,
+"show": true,
 "title": "Spin Master",
 "year": 1993
 },
@@ -27292,16 +26184,11 @@
 "year": 1980
 },
 "spy": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "spy",
 "label": "World ver. N",
 "maker": "Konami",
-"missing": [
-"857n03.bin",
-"857n02.bin"
-],
-"show": false,
+"show": true,
 "title": "S.P.Y. - Special Project Y",
 "year": 1989
 },
@@ -27316,15 +26203,11 @@
 "year": 1987
 },
 "spyhunt": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "spyhunt",
 "label": "",
 "maker": "Bally Midway",
-"missing": [
-"BIOS zip"
-],
-"show": false,
+"show": true,
 "title": "Spy Hunter",
 "year": 1983
 },
@@ -27364,16 +26247,11 @@
 "year": 1987
 },
 "srdarwin": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "srdarwin",
 "label": "World",
 "maker": "Data East Corporation",
-"missing": [
-"dy01-e.b14",
-"dy12.f4"
-],
-"show": false,
+"show": true,
 "title": "SRD: Super Real Darwin",
 "year": 1987
 },
@@ -27461,19 +26339,11 @@
 "year": 1995
 },
 "ssideki4": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "ssideki4",
 "label": "",
 "maker": "SNK",
-"missing": [
-"215-c1.c1",
-"215-c2.c2",
-"215-c3.c3",
-"215-c4.c4",
-"215-v1.v1"
-],
-"show": false,
+"show": true,
 "title": "The Ultimate 11 - The SNK Football Championship",
 "year": 1996
 },
@@ -27804,42 +26674,37 @@
 "year": 1979
 },
 "starjack": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "starjack",
 "label": "Sega",
 "maker": "Sega",
-"missing": [
-"pr-5317.106"
-],
-"show": false,
+"show": true,
 "title": "Star Jacker",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "starjacs.zip",
+"label": "Stern"
+}
+],
 "year": 1983
 },
 "starjacs": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "starjack",
 "label": "Stern",
 "maker": "Stern",
-"missing": [
-"pr-5317.106"
-],
 "players": "2",
 "show": false,
 "title": "Star Jacker",
 "year": 1983
 },
 "startrek": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "startrek",
 "label": "",
 "maker": "Sega",
-"missing": [
-"s-c.u39"
-],
-"show": false,
+"show": true,
 "title": "Star Trek",
 "year": 1982
 },
@@ -27909,22 +26774,11 @@
 "year": 1986
 },
 "stinger": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "stinger",
 "label": "",
 "maker": "Seibu Denshi",
-"missing": [
-"1-5j.bin",
-"2-6j.bin",
-"3-8j.bin",
-"4-9j.bin",
-"5-10j.bin",
-"10-9h.bin",
-"11-11h.bin",
-"12-14h.bin"
-],
-"show": false,
+"show": true,
 "title": "Stinger",
 "year": 1983
 },
@@ -27943,7 +26797,7 @@
 "family": "cninja",
 "label": "bootleg of Caveman Ninja",
 "maker": "bootleg",
-"show": true,
+"show": false,
 "title": "Stoneage",
 "year": 1991
 },
@@ -27957,29 +26811,28 @@
 "year": 1986
 },
 "stratgys": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "stratgyx",
 "label": "Stern Electronics",
 "maker": "Konami (Stern Electronics license)",
-"missing": [
-"strategy.10k"
-],
 "show": false,
 "title": "Strategy X",
 "year": 1981
 },
 "stratgyx": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "stratgyx",
 "label": "",
 "maker": "Konami",
-"missing": [
-"strategy.10k"
-],
-"show": false,
+"show": true,
 "title": "Strategy X",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "stratgys.zip",
+"label": "Stern Electronics"
+}
+],
 "year": 1981
 },
 "stratvox": {
@@ -28047,17 +26900,11 @@
 "year": 1989
 },
 "strhoop": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "strhoop",
 "label": "DEM-004 ~ DEH-004",
 "maker": "Data East Corporation",
-"missing": [
-"079-s1.s1",
-"079-m1.m1",
-"079-v2.v2"
-],
-"show": false,
+"show": true,
 "title": "Street Hoop",
 "year": 1994
 },
@@ -28219,16 +27066,11 @@
 "year": 1978
 },
 "superman": {
-"closest": "fbneo",
-"core": null,
+"core": "",
 "family": "superman",
 "label": "World",
 "maker": "Taito Corporation",
-"missing": [
-"b61_11.m11",
-"BIOS zip"
-],
-"show": false,
+"show": true,
 "title": "Superman",
 "year": 1988
 },
@@ -28276,17 +27118,11 @@
 "year": 1987
 },
 "superspy": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "superspy",
 "label": "NGM-011 ~ NGH-011",
 "maker": "SNK",
-"missing": [
-"011-m1.m1",
-"011-v12.v12",
-"011-v21.v21"
-],
-"show": false,
+"show": true,
 "title": "The Super Spy",
 "year": 1990
 },
@@ -28375,7 +27211,7 @@
 "family": "pspikes",
 "label": "Japan",
 "maker": "Video System Co.",
-"show": true,
+"show": false,
 "title": "Super Volley '91",
 "year": 1991
 },
@@ -28389,42 +27225,35 @@
 "year": 1979
 },
 "swat": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "swat",
 "label": "315-5048",
 "maker": "Coreland / Sega",
-"missing": [
-"pr-5317.106"
-],
-"show": false,
+"show": true,
 "title": "SWAT",
 "year": 1984
 },
 "swimmer": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "swimmer",
 "label": "set 1",
 "maker": "Tehkan",
-"missing": [
-"24s10.13b",
-"24s10.13a"
-],
-"show": false,
+"show": true,
 "title": "Swimmer",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "swimmera.zip",
+"label": "set 2"
+}
+],
 "year": 1982
 },
 "swimmera": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "swimmer",
 "label": "set 2",
 "maker": "Tehkan",
-"missing": [
-"24s10.13b",
-"24s10.13a"
-],
 "show": false,
 "title": "Swimmer",
 "year": 1982
@@ -28684,15 +27513,11 @@
 "year": 1988
 },
 "teddybb": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "teddybb",
 "label": "315-5115, New Ver.",
 "maker": "Sega",
-"missing": [
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "TeddyBoy Blues",
 "year": 1985
 },
@@ -28715,15 +27540,11 @@
 "year": 1985
 },
 "tekipaki": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "tekipaki",
 "label": "",
 "maker": "Toaplan",
-"missing": [
-"hd647180.020"
-],
-"show": false,
+"show": true,
 "title": "Teki Paki",
 "year": 1991
 },
@@ -29004,15 +27825,11 @@
 "year": 1988
 },
 "thndrx2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "thndrx2",
 "label": "World",
 "maker": "Konami",
-"missing": [
-"073-b04.2d"
-],
-"show": false,
+"show": true,
 "title": "Thunder Cross II",
 "year": 1991
 },
@@ -29042,40 +27859,50 @@
 "year": 1988
 },
 "thundfox": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "thundfox",
 "label": "World, rev 1",
 "maker": "Taito Corporation Japan",
-"missing": [
-"c28-16-1.40"
-],
-"show": false,
+"show": true,
 "title": "Thunder Fox",
 "year": 1990
 },
 "tigerh": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "tigerh",
 "label": "US",
 "maker": "Toaplan / Taito America Corp.",
-"missing": [
-"a47_14.6a"
-],
-"show": false,
+"show": true,
 "title": "Tiger-Heli",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "tigerh2.zip",
+"label": "Japan set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "tigerhj.zip",
+"label": "Japan"
+},
+{
+"core": "mame2003_plus",
+"file": "tigerhb1.zip",
+"label": "bootleg set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "tigerhb2.zip",
+"label": "bootleg set 2"
+}
+],
 "year": 1985
 },
 "tigerh2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "tigerh",
 "label": "Japan set 1",
 "maker": "Taito Corp.",
-"missing": [
-"a47_14.6a"
-],
 "players": "2",
 "show": false,
 "title": "Tiger Heli",
@@ -29086,15 +27913,8 @@
 "family": "tigerh",
 "label": "bootleg set 1",
 "maker": "bootleg",
-"show": true,
+"show": false,
 "title": "Tiger-Heli",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "tigerhb2.zip",
-"label": "bootleg set 2"
-}
-],
 "year": 1985
 },
 "tigerhb2": {
@@ -29107,14 +27927,10 @@
 "year": 1985
 },
 "tigerhj": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "tigerh",
 "label": "Japan",
 "maker": "Toaplan / Taito",
-"missing": [
-"a47_14.6a"
-],
 "show": false,
 "title": "Tiger-Heli",
 "year": 1985
@@ -29136,15 +27952,11 @@
 "year": 1987
 },
 "timber": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "timber",
 "label": "",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Timber",
 "year": 1984
 },
@@ -29260,9 +28072,32 @@
 "family": "tmnt",
 "label": "UK 4 Players, version F",
 "maker": "Konami",
-"show": true,
+"show": false,
 "title": "Teenage Mutant Hero Turtles",
+"year": 1989
+},
+"tmht2p": {
+"core": "",
+"family": "tmnt",
+"label": "UK 2 Players, version U",
+"maker": "Konami",
+"show": false,
+"title": "Teenage Mutant Hero Turtles",
+"year": 1989
+},
+"tmnt": {
+"core": "",
+"family": "tmnt",
+"label": "World 4 Players, version X",
+"maker": "Konami",
+"show": true,
+"title": "Teenage Mutant Ninja Turtles",
 "versions": [
+{
+"core": "mame2003_plus",
+"file": "tmht.zip",
+"label": "UK 4 Players, version F"
+},
 {
 "core": "mame2003_plus",
 "file": "tmht2p.zip",
@@ -29279,31 +28114,6 @@
 "label": "Japan 2 Players, version 1"
 }
 ],
-"year": 1989
-},
-"tmht2p": {
-"core": "",
-"family": "tmnt",
-"label": "UK 2 Players, version U",
-"maker": "Konami",
-"show": false,
-"title": "Teenage Mutant Hero Turtles",
-"year": 1989
-},
-"tmnt": {
-"closest": "mame2003_plus",
-"core": null,
-"family": "tmnt",
-"label": "World 4 Players, version X",
-"maker": "Konami",
-"missing": [
-"963-x23",
-"963-x24",
-"963-x21",
-"963-x22"
-],
-"show": false,
-"title": "Teenage Mutant Ninja Turtles",
 "year": 1989
 },
 "tmnt2": {
@@ -29432,27 +28242,31 @@
 "year": 1985
 },
 "tnzs": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "tnzs",
 "label": "World, new version, P0-043A PCB",
 "maker": "Taito Corporation Japan",
-"missing": [
-"tnzs8742.u46"
-],
-"show": false,
+"show": true,
 "title": "The NewZealand Story",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "tnzs2.zip",
+"label": "World, old version, P0-041A PCB"
+},
+{
+"core": "mame2003_plus",
+"file": "tnzsb.zip",
+"label": "World, new version, P0-043A PCB"
+}
+],
 "year": 1988
 },
 "tnzs2": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "tnzs",
 "label": "World, old version, P0-041A PCB",
 "maker": "Taito Corporation Japan",
-"missing": [
-"tnzs8742.u46"
-],
 "players": "2",
 "show": false,
 "title": "The NewZealand Story",
@@ -29464,22 +28278,16 @@
 "label": "World, new version, P0-043A PCB",
 "maker": "Taito Corporation Japan",
 "players": "2",
-"show": true,
+"show": false,
 "title": "The NewZealand Story",
 "year": 1988
 },
 "todruaga": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "todruaga",
 "label": "New Ver.",
 "maker": "Namco",
-"missing": [
-"td2_3.1d",
-"td2_1.1b",
-"td1-7.5k"
-],
-"show": false,
+"show": true,
 "title": "The Tower of Druaga",
 "year": 1984
 },
@@ -29499,17 +28307,24 @@
 "year": 1985
 },
 "toki": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "toki",
 "label": "World, set 1",
 "maker": "TAD Corporation",
-"missing": [
-"l10_6.bin",
-"k10_4e.bin"
-],
-"show": false,
+"show": true,
 "title": "Toki",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "tokiu.zip",
+"label": "US, set 1"
+},
+{
+"core": "mame2003_plus",
+"file": "tokib.zip",
+"label": "Datsu bootleg"
+}
+],
 "year": 1989
 },
 "toki2": {
@@ -29532,16 +28347,19 @@
 "year": 1990
 },
 "tokio": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "tokio",
 "label": "newer",
 "maker": "Taito Corporation",
-"missing": [
-"a71__24.ic57"
-],
-"show": false,
+"show": true,
 "title": "Tokio",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "tokiob.zip",
+"label": "bootleg"
+}
+],
 "year": 1986
 },
 "tokiob": {
@@ -29549,20 +28367,16 @@
 "family": "tokio",
 "label": "bootleg",
 "maker": "bootleg",
-"show": true,
+"show": false,
 "title": "Tokio",
 "year": 1986
 },
 "tokisens": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "tokisens",
 "label": "MC-8123, 317-0040",
 "maker": "Sega",
-"missing": [
-"bprom.28"
-],
-"show": false,
+"show": true,
 "title": "Toki no Senshi - Chrono Soldier",
 "year": 1987
 },
@@ -29571,15 +28385,8 @@
 "family": "toki",
 "label": "US, set 1",
 "maker": "TAD Corporation (Fabtek license)",
-"show": true,
+"show": false,
 "title": "Toki",
-"versions": [
-{
-"core": "mame2003_plus",
-"file": "tokib.zip",
-"label": "Datsu bootleg"
-}
-],
 "year": 1989
 },
 "tomahaw5": {
@@ -29662,16 +28469,11 @@
 "year": 1986
 },
 "tophuntr": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "tophuntr",
 "label": "NGM-046",
 "maker": "SNK",
-"missing": [
-"046-p2.sp2",
-"046-s1.s1"
-],
-"show": false,
+"show": true,
 "title": "Top Hunter - Roddy & Cathy",
 "year": 1994
 },
@@ -29684,8 +28486,6 @@
 "missing": [
 "tr22.bin",
 "7052-11.j15",
-"136014.135",
-"136014.136",
 "7052-4.c14"
 ],
 "show": false,
@@ -29807,17 +28607,11 @@
 "year": 1984
 },
 "tpgolf": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "tpgolf",
 "label": "NGM-003 ~ NGH-003",
 "maker": "SNK",
-"missing": [
-"003-c3.c3",
-"003-c4.c4",
-"003-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Top Player's Golf",
 "year": 1990
 },
@@ -30351,16 +29145,11 @@
 "year": 1985
 },
 "turfmast": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "turfmast",
 "label": "",
 "maker": "Nazca",
-"missing": [
-"200-c1.c1",
-"200-c2.c2"
-],
-"show": false,
+"show": true,
 "title": "Neo Turf Masters",
 "year": 1996
 },
@@ -30479,16 +29268,11 @@
 "year": 1988
 },
 "twinspri": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "twinspri",
 "label": "",
 "maker": "ADK / SNK",
-"missing": [
-"224-c1.c1",
-"224-c2.c2"
-],
-"show": false,
+"show": true,
 "title": "Twinkle Star Sprites",
 "year": 1996
 },
@@ -30506,15 +29290,11 @@
 "year": 1990
 },
 "twotiger": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "fbneo",
 "family": "twotiger",
 "label": "dedicated",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Two Tigers",
 "year": 1984
 },
@@ -30549,15 +29329,11 @@
 "year": 1992
 },
 "ufosensi": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "ufosensi",
 "label": "MC-8123, 317-0064",
 "maker": "Sega",
-"missing": [
-"pr5317.28"
-],
-"show": false,
+"show": true,
 "title": "Ufo Senshi Yohko Chan",
 "year": 1988
 },
@@ -30734,17 +29510,11 @@
 "year": 1981
 },
 "vanvan": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "vanvan",
 "label": "",
 "maker": "Sanritsu",
-"missing": [
-"van-1.50",
-"van-4.53",
-"van-5.39"
-],
-"show": false,
+"show": true,
 "title": "Van-Van Car",
 "year": 1983
 },
@@ -30854,16 +29624,19 @@
 "why": "unknown set"
 },
 "vendetta": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "vendetta",
 "label": "World, 4 Players, ver. T",
 "maker": "Konami",
-"missing": [
-"081t01"
-],
-"show": false,
+"show": true,
 "title": "Vendetta",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "vendettj.zip",
+"label": "Japan 2 Players ver. P"
+}
+],
 "year": 1991
 },
 "vendettj": {
@@ -30872,7 +29645,7 @@
 "label": "Japan 2 Players ver. P",
 "maker": "Konami",
 "players": "2",
-"show": true,
+"show": false,
 "title": "Crime Fighters 2",
 "year": 1991
 },
@@ -30982,16 +29755,11 @@
 "year": 1986
 },
 "viewpoin": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "viewpoin",
 "label": "",
 "maker": "Sammy / Aicom",
-"missing": [
-"051-s1.s1",
-"051-m1.m1"
-],
-"show": false,
+"show": true,
 "title": "Viewpoint",
 "year": 1992
 },
@@ -31037,18 +29805,19 @@
 "year": 1988
 },
 "vimana": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "vimana",
 "label": "World, rev A",
 "maker": "Toaplan",
-"missing": [
-"tp019-7a.bin",
-"tp019-8a.bin",
-"hd647180.019"
-],
-"show": false,
+"show": true,
 "title": "Vimana",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "vimanan.zip",
+"label": "World"
+}
+],
 "year": 1991
 },
 "vimana2": {
@@ -31057,14 +29826,10 @@
 "why": "unknown set"
 },
 "vimanan": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "vimana",
 "label": "World",
 "maker": "Toaplan",
-"missing": [
-"hd647180.019"
-],
 "show": false,
 "title": "Vimana",
 "year": 1991
@@ -31219,33 +29984,20 @@
 "year": 1984
 },
 "wacko": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "wacko",
 "label": "",
 "maker": "Bally Midway",
-"missing": [
-"82s123.12d"
-],
-"show": false,
+"show": true,
 "title": "Wacko",
 "year": 1982
 },
 "wakuwak7": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "wakuwak7",
 "label": "",
 "maker": "Sunsoft",
-"missing": [
-"225-c1.c1",
-"225-c2.c2",
-"225-c3.c3",
-"225-c4.c4",
-"225-c5.c5",
-"225-c6.c6"
-],
-"show": false,
+"show": true,
 "title": "Waku Waku 7",
 "year": 1996
 },
@@ -31353,16 +30105,11 @@
 "year": 1979
 },
 "waterski": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "waterski",
 "label": "",
 "maker": "Taito Corporation",
-"missing": [
-"a03-08",
-"a03-10"
-],
-"show": false,
+"show": true,
 "title": "Water Ski",
 "year": 1983
 },
@@ -31408,14 +30155,10 @@
 "year": 1988
 },
 "wbdeluxe": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "wboy",
 "label": "",
 "maker": "hack (Vision Electronics)",
-"missing": [
-"pr-5317.76"
-],
 "show": false,
 "title": "Wonder Boy Deluxe",
 "year": 1986
@@ -31455,18 +30198,24 @@
 "why": "unknown set"
 },
 "wboy": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "wboy",
 "label": "set 1, 315-5177",
 "maker": "Escape (Sega license)",
-"missing": [
-"epr-7489.116",
-"epr-7490.109",
-"pr-5317.76"
-],
-"show": false,
+"show": true,
 "title": "Wonder Boy",
+"versions": [
+{
+"core": "mame2003_plus",
+"file": "wbdeluxe.zip",
+"label": "wbdeluxe"
+},
+{
+"core": "mame2003_plus",
+"file": "wboyu.zip",
+"label": "prototype?"
+}
+],
 "year": 1986
 },
 "wboy2": {
@@ -31481,8 +30230,7 @@
 "epr-7589.131",
 "epr-7590.132",
 "epr-7591.133",
-"epr-7592.134",
-"pr-5317.76"
+"epr-7592.134"
 ],
 "show": false,
 "title": "Wonder Boy",
@@ -31497,8 +30245,7 @@
 "missing": [
 "wb_1",
 "wb_2",
-"wb_3",
-"pr-5317.76"
+"wb_3"
 ],
 "show": false,
 "title": "Wonder Boy",
@@ -31518,8 +30265,7 @@
 "epr-7609.ic64",
 "epr-7608.ic66",
 "epr-7578.87",
-"epr-7577.86",
-"pr-5317.76"
+"epr-7577.86"
 ],
 "show": false,
 "title": "Wonder Boy",
@@ -31531,14 +30277,10 @@
 "why": "unknown set"
 },
 "wboyu": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "wboy",
 "label": "prototype?",
 "maker": "Escape (Sega license)",
-"missing": [
-"pr-5317.76"
-],
 "show": false,
 "title": "Wonder Boy",
 "year": 1986
@@ -31609,16 +30351,11 @@
 "year": 1986
 },
 "wh1": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "wh1",
 "label": "ALM-005",
 "maker": "Alpha Denshi Co.",
-"missing": [
-"053-epr.p1",
-"053-epr.p2"
-],
-"show": false,
+"show": true,
 "title": "World Heroes",
 "year": 1992
 },
@@ -31663,16 +30400,11 @@
 "year": 1991
 },
 "whp": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "whp",
 "label": "",
 "maker": "ADK / SNK",
-"missing": [
-"090-c1.c1",
-"090-c2.c2"
-],
-"show": false,
+"show": true,
 "title": "World Heroes Perfect",
 "year": 1995
 },
@@ -31766,17 +30498,11 @@
 "year": 1985
 },
 "wjammers": {
-"closest": "fbneo",
-"core": null,
+"core": "fbneo",
 "family": "wjammers",
 "label": "",
 "maker": "Data East Corporation",
-"missing": [
-"065-p1.p1",
-"065-s1.s1",
-"065-v4.v4"
-],
-"show": false,
+"show": true,
 "title": "Windjammers",
 "year": 1994
 },
@@ -31842,7 +30568,7 @@
 "family": "3wonders",
 "label": "Japan",
 "maker": "Capcom",
-"show": true,
+"show": false,
 "title": "Wonder 3",
 "year": 1991
 },
@@ -31883,15 +30609,11 @@
 "year": 1989
 },
 "wrofaero": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "wrofaero",
 "label": "",
 "maker": "Yang Cheng",
-"missing": [
-"u68.bin"
-],
-"show": false,
+"show": true,
 "title": "War of Aero - Project MEIOU",
 "year": 1993
 },
@@ -32194,14 +30916,10 @@
 "year": 1986
 },
 "yankeedo": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "mrdo",
 "label": "",
 "maker": "hack",
-"missing": [
-"j10--4.bin"
-],
 "show": false,
 "title": "Yankee DO!",
 "year": 1982
@@ -32252,16 +30970,10 @@
 "year": 1985
 },
 "yokaidko": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "shadowld",
 "label": "Japan old version",
 "maker": "Namco",
-"missing": [
-"yd_voi-0.bin",
-"yd_voi-1.bin",
-"yd_voi-2.bin"
-],
 "players": "2",
 "show": false,
 "title": "Yokai Douchuuki",
@@ -32277,16 +30989,10 @@
 "year": 1979
 },
 "youkaidk": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "shadowld",
 "label": "Japan new version",
 "maker": "Namco",
-"missing": [
-"yd_voi-0.bin",
-"yd_voi-1.bin",
-"yd_voi-2.bin"
-],
 "players": "2",
 "show": false,
 "title": "Yokai Douchuuki",
@@ -32443,17 +31149,11 @@
 "year": 1982
 },
 "zingzip": {
-"closest": "mame2003_plus",
-"core": null,
+"core": "",
 "family": "zingzip",
 "label": "World, China?",
 "maker": "Allumer / Tecmo",
-"missing": [
-"uy001008.66",
-"uy001010.68",
-"uy001011.70"
-],
-"show": false,
+"show": true,
 "title": "Zing Zing Zip",
 "year": 1992
 },
