@@ -1956,3 +1956,9 @@ body.lite .bar::after { animation: none; }
   border: 1px solid rgba(255,180,80,.45); box-shadow: 0 4px 18px rgba(0,0,0,.45); }
 #speed-badge.on { background: rgba(60,30,4,.88); }
 #speed-badge[hidden] { display: none; }
+
+/* RV-07 lists + Surprise options */
+.shelf-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.shelf-pick { display: grid; gap: 10px; margin: 12px 0; }
+.shelf-pick .btn { justify-content: flex-start; text-align: left; }
+.surprise-opts { display: grid; gap: 12px; margin: 14px 0 18px; max-width: 560px; }

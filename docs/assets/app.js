@@ -2010,24 +2010,65 @@ function toggleFav(g) {
   return i < 0;
 }
 const recentList = () => LS.get("recent", []);
-const playNextList = () => {
-  const data = signedIn() ? AUTH.user.settings?.playNext : LS.get("play-next", null);
+// RV-07: personal lists. Play next keeps its original storage keys; each list
+// is its own account setting so one save stays well under the 8 KB body cap.
+const SHELVES = [
+  { key: "next", setting: "playNext", ls: "play-next", title: "Play next" },
+  { key: "done", setting: "shelfDone", ls: "shelf-done", title: "Finished" },
+  { key: "coop", setting: "shelfCoop", ls: "shelf-coop", title: "Couch co-op" },
+];
+const shelfDef = (key) => SHELVES.find((x) => x.key === key) || SHELVES[0];
+const playNextList = (key = "next") => {
+  const def = shelfDef(key);
+  const data = signedIn() ? AUTH.user.settings?.[def.setting] : LS.get(def.ls, null);
   return data && typeof data === "object" ? {
-    title: String(data.title || "Play next").slice(0, 40),
+    title: String(data.title || def.title).slice(0, 40),
     games: Array.isArray(data.games) ? data.games.filter(g => g && typeof g.sys === "string" && typeof g.id === "string").slice(0, 24) : [],
-  } : { title: "Play next", games: [] };
+  } : { title: def.title, games: [] };
 };
-function savePlayNext(data) {
-  const clean = { title: String(data.title || "Play next").trim().slice(0, 40) || "Play next",
+function savePlayNext(data, key = "next") {
+  const def = shelfDef(key);
+  const clean = { title: String(data.title || def.title).trim().slice(0, 40) || def.title,
     games: (Array.isArray(data.games) ? data.games : []).slice(0, 24).map(g => ({
       sys: String(g.sys || "").slice(0, 30), id: String(g.id || "").slice(0, 120),
       name: String(g.name || "Unknown game").slice(0, 80),
     })).filter(g => g.sys && g.id) };
   if (signedIn()) {
-    AUTH.user.settings = { ...AUTH.user.settings, playNext: clean };
-    apiAuth("update", { settings: { playNext: clean } }).catch(() => toast("Couldn't sync Play next. Check your connection."));
-  } else LS.set("play-next", clean);
+    AUTH.user.settings = { ...AUTH.user.settings, [def.setting]: clean };
+    apiAuth("update", { settings: { [def.setting]: clean } }).catch(() => toast(`Couldn't sync ${clean.title}. Check your connection.`));
+  } else LS.set(def.ls, clean);
   window.dispatchEvent(new Event("ssw-play-next"));
+}
+// Toggle one game on one list; returns true when it is now on the list.
+function toggleShelf(key, g) {
+  const current = playNextList(key);
+  const i = current.games.findIndex((x) => x.sys === g.sys && x.id === String(g.id));
+  if (i >= 0) current.games.splice(i, 1);
+  else if (current.games.length >= 24) { toast(`${current.title} can hold up to 24 games`); return true; }
+  else current.games.push({ sys: g.sys, id: String(g.id), name: g.name });
+  savePlayNext(current, key);
+  toast(i >= 0 ? `Removed from ${current.title}` : `Added to ${current.title}`);
+  return i < 0;
+}
+function addToShelfDialog(g) {
+  const returnFocus = document.activeElement;
+  const dialog = streamDialog("Add to a list");
+  const box = el("div", { className: "shelf-pick" });
+  const draw = () => box.replaceChildren(...SHELVES.map((def) => {
+    const list = playNextList(def.key);
+    const on = list.games.some((x) => x.sys === g.sys && x.id === String(g.id));
+    return el("button", { className: "btn " + (on ? "btn-primary" : "btn-ghost"), type: "button", ariaPressed: String(on),
+      textContent: `${on ? "✓ " : "+ "}${list.title} (${list.games.length})`,
+      onclick: () => { toggleShelf(def.key, g); draw(); } });
+  }));
+  draw();
+  dialog.append(el("p", { className: "hint", textContent: catalogDisplayName(g) }), box,
+    el("p", { className: "hint", textContent: signedIn() ? "Your lists sync with your account." : "Lists are saved on this device. Sign in to sync them." }),
+    el("div", { className: "stream-actions" },
+      el("a", { className: "btn btn-ghost", href: "#/play-next", textContent: "Open my lists", onclick: () => dialog.close() }),
+      el("button", { className: "btn btn-ghost", type: "button", textContent: "Done", onclick: () => dialog.close() })));
+  dialog.addEventListener("close", () => returnFocus?.focus?.(), { once: true });
+  box.querySelector("button")?.focus();
 }
 const streamRecentList = () => LS.get("stream-recent", []);
 function pushStreamRecent(sys, file, name) {
@@ -4771,6 +4812,7 @@ async function routeGame(sysId, gid) {
   if (offer === "browser") actions.push({ label: "▶ Play", primary: true, href: launchHref(sysId, g.file, true, false) });
   else if (offer === "stream") actions.push({ label: "▶ Play via live stream", primary: true, href: launchHref(sysId, launchFile, false, true) });
   else if (offer === "unprepared") actions.push({ label: "Prepared streams", href: `#/stream/${encodeURIComponent(sysId)}` });
+  actions.push({ label: "+ Add to list", onClick: (e) => { e.preventDefault(); addToShelfDialog({ ...g, sys: sysId }); } });
   actions.push({ label: `All ${m.name}`, href: `#/s/${sysId}` });
   for (const other of streamDiscLinks(g, games)) {
     const disc = streamDiscNumber(other);
@@ -4837,6 +4879,7 @@ async function routePlay() {
     actions: [
       { label: "Pick a ROM file", primary: true, onClick: () => $("#rom-input")?.click() },
       { label: "🎲 Surprise me", href: "#/play/random" },
+      { label: "🎲 Surprise options", href: "#/surprise" },
       { label: "Netplay", href: "#/netplay" },
       ...(SELF_HOSTED ? [{ label: "Big Screen · Preview", href: "#/stream/bigscreen" }, { label: "PC games · Preview", href: "#/stream/pc" }] : []),
     ],
@@ -7385,11 +7428,12 @@ async function routeFavorites() {
   window.removeEventListener("ssw-favs", on); window.addEventListener("ssw-favs", on);
 }
 
-async function routePlayNext() {
+async function routePlayNext(key = "next") {
+  key = shelfDef(key).key;
   const token = ++state.render;
   spinner();
   await getSystems().catch(() => {});
-  let shelfData = playNextList();
+  let shelfData = playNextList(key);
   const resolved = await Promise.all(shelfData.games.map(async saved => {
     const games = await getSystem(saved.sys).catch(() => []);
     return games.find(g => String(g.id) === saved.id) || null;
@@ -7397,7 +7441,7 @@ async function routePlayNext() {
   const resolvedByKey = new Map(shelfData.games.map((g, i) => [`${g.sys}\0${g.id}`, resolved[i]]));
   if (token !== state.render) return;
   const draw = () => {
-    shelfData = playNextList();
+    shelfData = playNextList(key);
     const source = favList();
     const select = el("select", { ariaLabel: "Choose a favorite to add", className: "play-next-select" },
       el("option", { value: "", textContent: source.length ? "Choose a favorite to add…" : "Favorite a game first" }));
@@ -7407,14 +7451,14 @@ async function routePlayNext() {
     add.onclick = () => {
       const g = source[Number(select.value)];
       if (!g || !select.value) return;
-      const current = playNextList();
-      if (current.games.some(x => x.sys === g.sys && x.id === String(g.id))) { toast("Already on Play next"); return; }
-      if (current.games.length >= 24) { toast("Play next can hold up to 24 games"); return; }
+      const current = playNextList(key);
+      if (current.games.some(x => x.sys === g.sys && x.id === String(g.id))) { toast(`Already on ${current.title}`); return; }
+      if (current.games.length >= 24) { toast(`${current.title} can hold up to 24 games`); return; }
       current.games.push({ sys: g.sys, id: String(g.id), name: g.name });
-      savePlayNext(current); draw();
+      savePlayNext(current, key); draw();
     };
-    const title = el("input", { type: "text", value: shelfData.title, maxLength: 40, ariaLabel: "Play next list name", className: "play-next-title" });
-    title.onchange = () => { const current = playNextList(); current.title = title.value; savePlayNext(current); draw(); };
+    const title = el("input", { type: "text", value: shelfData.title, maxLength: 40, ariaLabel: "List name", className: "play-next-title" });
+    title.onchange = () => { const current = playNextList(key); current.title = title.value; savePlayNext(current, key); draw(); };
     const rows = el("div", { className: "play-next-list" });
     shelfData.games.forEach((saved, i) => {
       const game = resolvedByKey.get(`${saved.sys}\0${saved.id}`)
@@ -7428,11 +7472,11 @@ async function routePlayNext() {
       for (const [label, delta] of [["Move up", -1], ["Move down", 1]]) {
         const button = el("button", { className: "btn btn-ghost sm", type: "button", textContent: label });
         button.disabled = i + delta < 0 || i + delta >= shelfData.games.length;
-        button.onclick = () => { const current = playNextList(); [current.games[i], current.games[i + delta]] = [current.games[i + delta], current.games[i]]; savePlayNext(current); draw(); };
+        button.onclick = () => { const current = playNextList(key); [current.games[i], current.games[i + delta]] = [current.games[i + delta], current.games[i]]; savePlayNext(current, key); draw(); };
         actions.append(button);
       }
       const remove = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Remove" });
-      remove.onclick = () => { const current = playNextList(); current.games.splice(i, 1); savePlayNext(current); draw(); };
+      remove.onclick = () => { const current = playNextList(key); current.games.splice(i, 1); savePlayNext(current, key); draw(); };
       actions.append(remove); row.append(actions); rows.append(row);
     });
     const note = signedIn()
@@ -7440,10 +7484,14 @@ async function routePlayNext() {
       : "This list is saved on this device. Sign in to sync it across devices.";
     view.replaceChildren(el("div", { className: "wrap" },
       el("section", { className: "shelf play-next-page" },
+        el("nav", { className: "shelf-tabs", ariaLabel: "My lists" }, ...SHELVES.map((def) => el("a", {
+          className: "btn sm " + (def.key === key ? "btn-primary" : "btn-ghost"), href: def.key === "next" ? "#/play-next" : `#/play-next/${def.key}`,
+          ariaCurrent: def.key === key ? "page" : null, textContent: playNextList(def.key).title }))),
         el("div", { className: "shelf-head" }, el("h2", { textContent: shelfData.title }), el("span", { className: "count", textContent: String(shelfData.games.length) })),
         el("p", { className: "shelf-note hint", textContent: note }),
         el("label", { className: "play-next-label" }, "List name", title),
         el("div", { className: "play-next-add" }, select, add),
+        el("p", { className: "hint", textContent: "Any game page also has + Add to list." }),
         rows)));
   };
   draw();
@@ -8015,6 +8063,62 @@ async function surpriseMe(sysId, depth = 0) {
   location.hash = `#/play/${s.id}/${g.file.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+// RV-07: Surprise me with filters. "Not played yet" means not in this
+// device's recent browser/stream plays (signed-in recent syncs) and not on
+// Finished. A system without player counts can't satisfy "2+ players".
+const surpriseOpts = () => ({ multi: false, fresh: false, sys: "", ...LS.get("surprise", {}) });
+async function surpriseFiltered(opts) {
+  await getSystems().catch(() => {});
+  const played = new Set([...recentList(), ...streamRecentList()].map((r) => `${r.sys}\0${r.file}`));
+  const done = new Set(playNextList("done").games.map((g) => `${g.sys}\0${g.id}`));
+  let pool = opts.sys ? [meta(opts.sys)].filter(Boolean)
+    : state.sys.systems.filter((x) => x.playable && x.count && !RANDOM_SKIP.has(x.id));
+  pool = pool.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 12);
+  toast("🎲 Rolling…");
+  for (const sys of pool) {
+    const games = surpriseCandidates(await getSystem(sys.id).catch(() => [])).filter((g) =>
+      (!opts.multi || localMultiplayer(g.players)) &&
+      (!opts.fresh || (!played.has(`${sys.id}\0${g.file}`) && !done.has(`${sys.id}\0${g.id}`))));
+    if (!games.length) continue;
+    const g = games[Math.random() * games.length | 0];
+    location.hash = `#/play/${sys.id}/${g.file.split("/").map(encodeURIComponent).join("/")}`;
+    return true;
+  }
+  toast(opts.sys ? "No game there matches. Loosen a filter." : "Nothing matched in the consoles tried. Roll again or loosen a filter.");
+  return false;
+}
+async function routeSurprise() {
+  const token = ++state.render;
+  spinner();
+  await getSystems().catch(() => {});
+  if (token !== state.render) return;
+  const o = surpriseOpts();
+  const chk = (key, label) => {
+    const input = el("input", { type: "checkbox" });
+    input.checked = !!o[key];
+    input.onchange = () => { o[key] = input.checked; LS.set("surprise", o); };
+    return el("label", { className: "chk" }, input, " " + label);
+  };
+  const sysSel = el("select", { ariaLabel: "Console", className: "play-next-select" },
+    el("option", { value: "", textContent: "Any browser console" }),
+    ...state.sys.systems.filter((x) => x.playable && x.count).sort((a, b) => a.name.localeCompare(b.name))
+      .map((x) => el("option", { value: x.id, textContent: x.name })));
+  sysSel.value = o.sys || "";
+  sysSel.onchange = () => { o.sys = sysSel.value; LS.set("surprise", o); };
+  const roll = el("button", { className: "btn btn-primary", type: "button", textContent: "🎲 Roll" });
+  roll.onclick = async () => { roll.disabled = true; try { await surpriseFiltered(o); } finally { roll.disabled = false; } };
+  view.replaceChildren(el("div", { className: "wrap" },
+    el("section", { className: "shelf surprise-page" },
+      el("div", { className: "shelf-head" }, el("h2", { textContent: "Surprise me" })),
+      el("p", { className: "shelf-note hint", textContent: "Pick a random browser game. Your choices are remembered on this device." }),
+      el("div", { className: "surprise-opts" },
+        chk("multi", "2+ players (only games with a listed player count)"),
+        chk("fresh", "Not played yet (not in your recent plays or Finished)"),
+        el("label", { className: "play-next-label" }, "Console", sysSel)),
+      el("div", { className: "play-next-add" }, roll))));
+  roll.focus();
+}
+
 function searchEdit(a, b) {
   if (a === b) return 0;
   if (!a || !b || Math.abs(a.length - b.length) > 2) return 3;
@@ -8280,6 +8384,7 @@ async function router() {
   if (a === "resume" && b && parts.length > 2) { setNav("play"); return routePlayGame(b, parts.slice(2).join("/"), true); }
   if (a === "play" && b && parts.length > 2) { setNav("play"); return routePlayGame(b, parts.slice(2).join("/")); }
   if (a === "play" && b === "random") { setNav("play"); return surpriseMe(); }
+  if (a === "surprise") { setNav("play"); return routeSurprise(); }
   if (a === "play" && b) { setNav("play"); return routePlaySystem(b); }
   if (a === "play") { setNav("play"); return routePlay(); }
   if (a === "netplay") { setNav("play"); return routeNetplay(); }
@@ -8292,7 +8397,7 @@ async function router() {
   if (a === "tv") { setNav("media"); return routeTv(); }
   if (a === "library") { setNav("library"); return routeLibrary(b); }
   if (a === "favorites") { setNav(null); return routeFavorites(); }
-  if (a === "play-next") { setNav(null); return routePlayNext(); }
+  if (a === "play-next") { setNav(null); return routePlayNext(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "cache") { setNav(null); return routeCache(); }
   if (a === "profile") { setNav(null); return routeProfile(); }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.144 — RV-07: more lists and Surprise me with filters (2026-12-17)
+- Three personal lists: Play next, Finished and Couch co-op (tabs on
+  `#/play-next`, `#/play-next/done`, `#/play-next/coop`; each renamable,
+  24 games). Play next keeps its old storage; each list is its own account
+  setting (`playNext`, `shelfDone`, `shelfCoop`) so a save stays under the
+  server's 8 KB body cap. Signed-out lists stay on the device.
+- Every game page has "+ Add to list": a dialog toggles the game on each list.
+- New `#/surprise` (Play → "Surprise options"): 2+ players (games with a
+  listed player count only), Not played yet (not in recent browser/stream
+  plays or on Finished) and a console choice, remembered on the device.
+  The plain Surprise me is unchanged.
+- Verified headless at 390px: add/remove from the dialog, the Couch co-op
+  tab lists the game, three filtered rolls all had 2+ players.
+
 ## 3.143 — RV-17: PC games preview (Geometry Wars ×2) (2026-12-17)
 - New stream system `pc` (Play → "PC games · Preview", `#/stream/pc`):
   Geometry Wars: Retro Evolved and Geometry Wars 3: Dimensions Evolved run
