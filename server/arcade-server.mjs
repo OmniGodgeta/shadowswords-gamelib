@@ -690,6 +690,69 @@ const stateDir = (ns, sys, rel) => path.join(STATES, ns, sys, Buffer.from(rel).t
 const stateFile = (ns, sys, rel, slot) => path.join(stateDir(ns, sys, rel), (slot || "auto") + ".state");
 const shotFile = (ns, sys, rel, slot) => path.join(stateDir(ns, sys, rel), (slot || "auto") + ".jpg");
 const SHOT_MAX = 512 * 1024;
+// RV-05: backups of a game's own save (EmulatorJS battery/memory-card file),
+// kept apart from save states: STATES/<ns>/<sys>/<b64>/game-<ms>.srm, newest 5.
+const SRM_MAX = 16 * 1024 * 1024, SRM_KEEP = 5;
+const srmVersions = (ns, sys, rel) => {
+  let names = [];
+  try { names = fs.readdirSync(stateDir(ns, sys, rel)); } catch { return []; }
+  return names.map((f) => f.match(/^game-(\d+)\.srm$/)).filter(Boolean)
+    .map((m) => { const full = path.join(stateDir(ns, sys, rel), m[0]); return { v: Number(m[1]), size: fs.statSync(full).size, full }; })
+    .sort((a, b) => b.v - a.v);
+};
+function srmList(req, res) {
+  const ns = nsFor(req), out = [];
+  const base = path.join(STATES, ns);
+  let sysDirs = [];
+  try { sysDirs = fs.readdirSync(base); } catch { /* none yet */ }
+  for (const sys of sysDirs) {
+    let games = [];
+    try { games = fs.readdirSync(path.join(base, sys)); } catch { continue; }
+    for (const b64 of games) {
+      let rel;
+      try { rel = Buffer.from(b64, "base64url").toString("utf8"); } catch { continue; }
+      const versions = srmVersions(ns, sys, rel).map(({ v, size }) => ({ v, size }));
+      if (versions.length) out.push({ sys, file: rel, versions });
+    }
+  }
+  jsonRes(res, 200, out);
+}
+function srmGet(req, res, sys, rel, u0) {
+  const want = Number(u0.searchParams.get("v")) || 0;
+  const list = srmVersions(nsFor(req), sys, rel);
+  const hit = want ? list.find((x) => x.v === want) : list[0];
+  if (!hit) { res.writeHead(404, CORS).end("no backup"); return; }
+  res.writeHead(200, { ...CORS, "content-type": "application/octet-stream", "content-length": hit.size,
+    "cache-control": "no-store", "x-srm-version": String(hit.v) });
+  if (req.method === "HEAD") return res.end();
+  fs.createReadStream(hit.full).pipe(res);
+}
+function srmPut(req, res, sys, rel) {
+  const ns = nsFor(req);
+  const chunks = []; let n = 0;
+  req.on("data", (c) => {
+    n += c.length;
+    if (n > SRM_MAX) { req.destroy(); res.writeHead(413, CORS).end("too big"); return; }
+    chunks.push(c);
+  });
+  req.on("end", () => {
+    if (res.writableEnded) return;
+    const buf = Buffer.concat(chunks);
+    if (!buf.length) { jsonRes(res, 400, { error: "empty save" }); return; }
+    try {
+      const list = srmVersions(ns, sys, rel);
+      // Unchanged since the newest backup: nothing new to keep.
+      if (list[0] && list[0].size === buf.length && fs.readFileSync(list[0].full).equals(buf)) {
+        jsonRes(res, 200, { ok: true, v: list[0].v, same: true }); return;
+      }
+      fs.mkdirSync(stateDir(ns, sys, rel), { recursive: true });
+      const v = Math.max(Date.now(), (list[0]?.v || 0) + 1);
+      fs.writeFileSync(path.join(stateDir(ns, sys, rel), `game-${v}.srm`), buf);
+      for (const old of list.slice(SRM_KEEP - 1)) { try { fs.unlinkSync(old.full); } catch { /* */ } }
+      jsonRes(res, 200, { ok: true, v });
+    } catch { res.writeHead(500, CORS).end("write failed"); }
+  });
+}
 
 // migrations: legacy STATES/<sys>/ -> _shared/<sys>/ ; then <b64>.state file -> <b64>/auto.state
 (function migrateStates() {
@@ -3040,9 +3103,16 @@ const server = http.createServer(async (req, res) => {
     if (writeEP && !tokenOK(req) && !userByToken(req)) { res.writeHead(401, CORS).end("token required"); return; }
 
     if (P === "/states/list" && req.method === "GET") { statesList(req, res); return; }
+    if (P === "/states/srm-list" && req.method === "GET") { srmList(req, res); return; }
     const sm = P.match(/^\/states\/([^/]+)\/(.+)$/);
     if (sm) {
       const sys = decodeURIComponent(sm[1]), rel = decodeURIComponent(sm[2].replace(/\?.*$/, ""));
+      if (u0.searchParams.get("kind") === "srm") {
+        if (!stateSys(sys) || rel.split(/[/\\]/).includes("..")) { res.writeHead(400, CORS).end("bad"); return; }
+        if (req.method === "GET" || req.method === "HEAD") { srmGet(req, res, sys, rel, u0); return; }
+        if (req.method === "PUT") { srmPut(req, res, sys, rel); return; }
+        res.writeHead(405, CORS).end("no"); return;
+      }
       if (req.method === "GET" || req.method === "HEAD") { stateGet(req, res, sys, rel, u0); return; }
       if (req.method === "PUT") { statePut(req, res, sys, rel, u0); return; }
       if (req.method === "DELETE") { stateDelete(req, res, sys, rel, u0); return; }

@@ -1962,3 +1962,5 @@ body.lite .bar::after { animation: none; }
 .shelf-pick { display: grid; gap: 10px; margin: 12px 0; }
 .shelf-pick .btn { justify-content: flex-start; text-align: left; }
 .surprise-opts { display: grid; gap: 12px; margin: 14px 0 18px; max-width: 560px; }
+
+.srm-row { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

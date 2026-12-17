@@ -590,6 +590,11 @@ Player command and that slot was still on the file select after a new
 RetroArch launch. That is one Big Screen native write. It does not open the
 backup/restore UI: the quit was not RetroVerse Exit, and no family has a
 mid-game Save and Quit yet.
+**Browser save backup (3.145):** the game's own save (battery/memory card) is
+backed up automatically and on Exit, newest 5 per game, with Back up /
+Restore in the in-game Saves menu and a list on the Saves page. Verified on
+SNES; other cores use the same EmulatorJS save path but are untested.
+Streamed consoles' native saves are still open (see SAVE-STORAGE.md).
 **Dependencies:** RV-01 save-survival check and reliable identity/session handling.
 **Done when:** progress survives quit/relaunch, a backup can be restored, and one
 user's native saves cannot silently replace another's. Exit must remain prompt;

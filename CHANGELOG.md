@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.145 — RV-05: backup and restore of the game's own save (2026-12-17)
+- Browser games back up the save the game makes itself (battery RAM /
+  memory card, EmulatorJS `getSaveFilePath()`): on EJS's 30 s
+  `saveSaveFiles` event when the bytes changed (at most once a minute), and
+  on Exit from the file already written (Exit never calls into the core).
+  Netplay guests don't upload.
+- Saves menu in a game: "💾 Back up game save" and "⟲ Restore game save"
+  (pick a dated copy; the current save is backed up first, then the file is
+  written, `loadSaveFiles()` and the game restarts).
+- Saves page: new "Game save backups" list with time, copies and Download.
+- Server (live copy synced): `/states/srm-list` and `?kind=srm` on
+  `/states/<sys>/<file>` (GET newest or `&v=`, PUT). Stored next to save
+  states as `game-<ms>.srm`, newest 5 kept, identical upload not stored,
+  16 MB cap, same per-account namespaces as save states. `/states/list`
+  is unchanged, so save-state behaviour is untouched.
+- Verified headless with A Link to the Past (Snes9x): automatic backup at
+  30 s, a marked copy restored into the running core (read back after a
+  core flush), Exit uploaded a final copy; Saves page list + download.
+  Test files removed afterwards.
+
 ## 3.144 — RV-07: more lists and Surprise me with filters (2026-12-17)
 - Three personal lists: Play next, Finished and Couch co-op (tabs on
   `#/play-next`, `#/play-next/done`, `#/play-next/coop`; each renamable,

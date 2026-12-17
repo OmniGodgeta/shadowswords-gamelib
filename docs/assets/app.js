@@ -5696,6 +5696,80 @@ async function routePlayGame(sys, romParam, resume = false) {
     else { hasCloudSave = false; toast("Cloud saves deleted"); }
   };
 
+  // RV-05: backups of the game's own save (battery RAM / memory card). EJS
+  // writes it every 30 s and fires "saveSaveFiles" with the bytes; we upload
+  // when it changed, at most once a minute. The server keeps the newest 5.
+  // Exit only reads the file EJS already wrote; it never calls into the core.
+  const srmUrl = (v) => key + "?kind=srm" + (v ? "&v=" + v : "");
+  const srmHash = (u8) => { let h = 2166136261; for (let i = 0; i < u8.length; i++) h = Math.imul(h ^ u8[i], 16777619); return `${u8.length}:${h >>> 0}`; };
+  let srmLastHash = "", srmLastAt = 0, srmBusy = false, srmLastOkAt = 0;
+  const srmLabel = () => srmLastOkAt ? `Game save backed up ${new Date(srmLastOkAt).toLocaleTimeString()}` : "Game save not backed up yet this session";
+  const srmUpload = async (u8, { force = false, keepalive = false } = {}) => {
+    if (!key || !u8 || !u8.length || NP.role === "guest") return false;
+    const h = srmHash(u8);
+    if (!force && (h === srmLastHash || srmBusy || Date.now() - srmLastAt < 60000)) return false;
+    srmBusy = true; srmLastAt = Date.now();
+    try {
+      const r = await fetch(srmUrl(), { method: "PUT", keepalive: keepalive && u8.length < 60000,
+        headers: { "content-type": "application/octet-stream", ...tokenHdr(), ...authHdr() }, body: u8 });
+      if (!r.ok) return false;
+      srmLastHash = h; srmLastOkAt = Date.now();
+      LS.set("lastSrmBackup", { sys, file, at: srmLastOkAt });
+      return true;
+    } catch { return false; } finally { srmBusy = false; }
+  };
+  const srmRead = (flush) => {
+    const gm = window.EJS_emulator?.gameManager;
+    try { return gm ? gm.getSaveFile(flush) : null; } catch { return null; }
+  };
+  window.__sswSrmAuto = (u8) => { srmUpload(u8); };
+  window.__sswSrmFinal = () => { const u8 = srmRead(false); if (u8) srmUpload(u8, { force: true, keepalive: true }); };
+  const srmBackupNow = async () => {
+    const u8 = srmRead(true);
+    if (!u8 || !u8.length) { toast("This game hasn't written a save yet"); return; }
+    toast(await srmUpload(u8, { force: true }) ? `${srmLabel()} ☁` : "Game save backup failed. Check /#/status.");
+  };
+  const srmRestore = async () => {
+    let versions = [];
+    try {
+      const list = await fetch(STATE_BASE + "srm-list", { headers: authHdr() }).then((r) => r.json());
+      versions = (list.find((x) => x.sys === sys && x.file === file) || {}).versions || [];
+    } catch { toast("Couldn't list game save backups. Check /#/status."); return; }
+    const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } },
+      el("div", { className: "help-card" }, el("h3", { textContent: "Restore the game's own save" }),
+        el("p", { className: "hint", textContent: "This replaces the save the game itself made (not a save state) and restarts the game. Your current save is backed up first." }),
+        versions.length ? el("div", {}, ...versions.map((x, i) => el("button", { className: "btn btn-ghost", style: "display:block;width:100%;text-align:left;margin:6px 0",
+          textContent: `${new Date(x.v).toLocaleString()} · ${(x.size / 1024).toFixed(x.size < 10240 ? 1 : 0)} KB${i === 0 ? " · newest" : ""}`,
+          onclick: async () => {
+            o.remove();
+            const gm = window.EJS_emulator?.gameManager;
+            if (!gm) { toast("The game isn't running"); return; }
+            try {
+              const r = await fetch(srmUrl(x.v), { headers: { ...tokenHdr(), ...authHdr() }, cache: "no-store" });
+              if (!r.ok) throw new Error(String(r.status));
+              const data = new Uint8Array(await r.arrayBuffer());
+              const current = srmRead(true);
+              if (current && current.length) await srmUpload(current, { force: true });
+              const path = gm.getSaveFilePath();
+              let cp = "";
+              for (const part of path.split("/").slice(0, -1)) {
+                if (!part) continue;
+                cp += "/" + part;
+                if (!gm.FS.analyzePath(cp).exists) gm.FS.mkdir(cp);
+              }
+              if (gm.FS.analyzePath(path).exists) gm.FS.unlink(path);
+              gm.FS.writeFile(path, data);
+              gm.loadSaveFiles();
+              gm.restart?.();
+              srmLastHash = srmHash(data);
+              toast(`Game save from ${new Date(x.v).toLocaleString()} restored`);
+            } catch { toast("Couldn't restore that backup. Check /#/status."); }
+          } })))
+          : el("p", { className: "hint", textContent: "No backups for this game yet. They are made automatically while you play once the game saves." }),
+        el("button", { className: "btn btn-ghost", style: "margin-top:10px", textContent: "Cancel", onclick: () => o.remove() })));
+    uiRoot().append(o);
+  };
+
   // N64 getState() can block the browser while serializing its large core
   // memory. Never run it in lifecycle/background timers or while netplay is
   // active; N64 saves remain available only through an explicit user action.
@@ -5775,6 +5849,10 @@ async function routePlayGame(sys, romParam, resume = false) {
         emu.changeSettingOption("save-save-interval", next);
         LS.set("ejsSaveInterval", next);
       } else if (!already) LS.set("ejsSaveInterval", "kept");
+      if (emu && !emu.__sswSrmHook && typeof emu.on === "function") {
+        emu.__sswSrmHook = true;
+        emu.on("saveSaveFiles", (u8) => { try { window.__sswSrmAuto?.(u8); } catch { /* */ } });
+      }
     } catch { /* */ }
     ptStart = Date.now();
     ping(true);
@@ -5962,7 +6040,11 @@ async function routePlayGame(sys, romParam, resume = false) {
       saveAsBtn.title = "Save to a named slot";
       const deleteBtn = el("button", { className: "pbtn", id: "cloud-delete", textContent: "🗑 Delete cloud saves", title: "Delete all cloud saves for this game" });
       deleteBtn.onclick = deleteCloudSaves;
-      saveMenu.append(deleteBtn);
+      const srmBtn = el("button", { className: "pbtn", id: "srm-backup", textContent: "💾 Back up game save", title: srmLabel() });
+      srmBtn.onclick = async () => { saveMenu.hidden = true; await srmBackupNow(); srmBtn.title = srmLabel(); };
+      const srmRestoreBtn = el("button", { className: "pbtn", id: "srm-restore", textContent: "⟲ Restore game save", title: "Restore a backup of the game's own save" });
+      srmRestoreBtn.onclick = () => { saveMenu.hidden = true; srmRestore(); };
+      saveMenu.append(srmBtn, srmRestoreBtn, deleteBtn);
       saveMenuBtn.hidden = false;
       // never auto-load a save once netplay is (or will be) on — that puts the
       // host in-game while the guest is still on the title screen.
@@ -6040,6 +6122,8 @@ function exitPlayer() {
   forgetSession();
   const btn = document.querySelector(".player-bar .exit");
   if (btn) { btn.textContent = "Exiting…"; btn.disabled = true; }
+  try { window.__sswSrmFinal?.(); } catch { /* */ }
+  window.__sswSrmFinal = window.__sswSrmAuto = null;
   try { emuCleanup(); } catch { /* */ }
   // The unload notice only runs while a game is still marked running. Exit
   // clears that first, so send it here or the server keeps the netplay room.
@@ -7518,7 +7602,9 @@ async function routeSaves() {
   const token = ++state.render;
   spinner();
   await getSystems().catch(() => {});
-  const saves = await fetch(STATE_BASE + "list", { headers: authHdr() }).then((r) => r.json()).catch(() => null);
+  const [saves, srms] = await Promise.all([
+    fetch(STATE_BASE + "list", { headers: authHdr() }).then((r) => r.json()).catch(() => null),
+    fetch(STATE_BASE + "srm-list", { headers: authHdr() }).then((r) => r.ok ? r.json() : null).catch(() => null)]);
   if (token !== state.render) return;
   const frag = document.createDocumentFragment();
   frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 0" },
@@ -7537,6 +7623,20 @@ async function routeSaves() {
     saves.sort((a, b) => b.mtime - a.mtime).forEach((s) => grid.append(cloudSaveTile(s, saveResolve)));
   }
   frag.append(el("div", { className: "wrap" }, grid));
+  // RV-05: backups of the save the game itself makes.
+  const srmRows = (srms || []).map((x) => ({ ...x, at: x.versions[0]?.v || 0 })).sort((a, b) => b.at - a.at);
+  frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 0" },
+    el("div", { className: "shelf-head" }, el("h2", { textContent: "Game save backups" }),
+      el("span", { className: "count", textContent: srms ? `${srmRows.length}` : "—" })),
+    el("p", { className: "shelf-note hint", style: "padding:0 var(--pad)", textContent: "Copies of the save a browser game makes itself (battery or memory card), taken automatically while you play and on Exit. The newest 5 are kept per game. To restore one, open the game and choose Saves → Restore game save." }),
+    el("div", { className: "wrap srm-list" }, ...(srms === null
+      ? [el("div", { className: "empty-state", textContent: "Can't reach the backup server." })]
+      : !srmRows.length ? [el("div", { className: "empty-state", textContent: "No game save backups yet. Play a game that saves and they appear here." })]
+      : srmRows.map((x) => el("div", { className: "srm-row" },
+        el("a", { href: launchHref(x.sys, x.file, true, false), textContent: x.file.split("/").pop().replace(/\.[^.]+$/, "") }),
+        el("span", { className: "hint", textContent: ` · ${sysName(x.sys)} · ${new Date(x.at).toLocaleString()} · ${x.versions.length} cop${x.versions.length === 1 ? "y" : "ies"} · ` }),
+        el("a", { href: stateKey(x.sys, x.file) + "?kind=srm" + (AUTH.token ? "&a=" + encodeURIComponent(AUTH.token) : ""),
+          download: x.file.split("/").pop().replace(/\.[^.]+$/, "") + ".srm", textContent: "Download newest" })))))));
   view.replaceChildren(frag);
   if (typeof saveResolve !== "undefined") hydrateCovers(saveResolve);
 }
