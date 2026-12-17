@@ -967,7 +967,7 @@ the PS3, GameCube, and SNES tiles no longer show a collage or a leftover mat.
 ## Ideas to keep parked
 
 - Emulator-aware graphics presets beyond the existing per-console filters.
-- Multi-disc switching without losing the current session, where supported.
+- Multi-disc: done for browser PSX/3DO/Sega CD in 3.149 (shared memory card + Change disc). A live swap without reloading would need all discs loaded as one M3U.
 - Game manuals and control-reference cards using available, permitted material.
 - Personal screenshots / clips with storage limits and explicit sharing controls.
 - Replace static stream credentials embedded in redirect URLs with short-lived,

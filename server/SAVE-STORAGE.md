@@ -173,3 +173,32 @@ snapshot's files back without deleting newer ones. Round-trip checked on
 GameCube (identical snapshot back into the stopped container, hash
 unchanged). A site restore button still waits for the per-console in-game
 save/load check in the gate above.
+
+## Correction: browser saves were wiped on every Exit (fixed 3.149, 2026-12-17)
+
+The 2026-12-14 note above ("A browser in-game save is therefore durable…")
+was wrong for practice. EmulatorJS runs its `exit` handler on
+`beforeunload` (so on RetroVerse Exit, a reload, or leaving the page): it
+writes the save, then `FS.unmount("/data/saves")`. The IDBFS `autoPersist`
+sync queued by that write runs after the unmount, sees an empty folder and
+deletes every key in IndexedDB `/data/saves`, i.e. every browser game's own
+save in that browser. Reproduced on PSX (Spyro) and SNES (A Link to the
+Past): one `.srm` stored → RetroVerse Exit → none. 3.149 replaces the
+unmount of `/data/saves` with a no-op once the game starts; the queued sync
+then stores the final save. Verified after the fix: the save is still in
+IndexedDB after Exit and loads on relaunch (PSX and SNES).
+
+Anything played before 3.149 lost its browser in-game save at each Exit,
+unless the game was resumed from a cloud save-state. The 3.145 server
+backups (`?kind=srm`, Saves → Restore game save) exist only from 3.145 on.
+
+## Multi-disc games share one memory card (3.149)
+
+PSX / 3DO / Sega CD games whose discs the catalog links (9 PSX and 8 3DO
+games today) use one save name without the disc marker (e.g. `Metal Gear
+Solid.srm` instead of `… CD1.srm` / `… CD2.srm`), like one memory card in a
+real console. On first launch the newest older per-disc `.srm` is copied to
+the shared name (the old file is kept). The in-game ⋯ menu has "Change to
+disc N": it writes the save, waits for IndexedDB, and opens the other disc.
+Verified headless with Metal Gear Solid: a disc-1 save was adopted, then
+disc 2 loaded the same card.

@@ -4630,6 +4630,38 @@ function streamDiscLinks(game, games) {
   return related;
 }
 
+// RV-05 / parked idea: multi-disc games share one save. Consoles whose
+// browser core keeps a memory card / backup RAM per game name.
+const DISC_SHARE_SYS = new Set(["psx", "3do", "segacd"]);
+function discSaveName(name) {
+  return String(name || "")
+    .replace(/[\s_-]*[(\[]?\b(?:DVD|DISCS?|DISKS?|CD)\s*\d+(?:\s*of\s*\d+)?[)\]]?/ig, " ")
+    .replace(/(?<=[A-Za-z0-9])(?:Disk|Disc|CD)\d+$/i, "")
+    .replace(/\s+/g, " ").trim();
+}
+// EmulatorJS keeps saves in IndexedDB "/data/saves" (Emscripten IDBFS, store
+// FILE_DATA, keyed by path such as /data/saves/<Core>/<name>.srm). If the
+// shared save does not exist yet, copy the newest per-disc save to it.
+async function adoptDiscSave(shared, names) {
+  if (!indexedDB.databases || !(await indexedDB.databases()).some((d) => d.name === "/data/saves")) return false;
+  const db = await new Promise((resolve, reject) => { const r = indexedDB.open("/data/saves"); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+  try {
+    if (!db.objectStoreNames.contains("FILE_DATA")) return false;
+    const store = () => db.transaction("FILE_DATA", "readwrite").objectStore("FILE_DATA");
+    const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+    const keys = (await req(store().getAllKeys())).map(String);
+    const base = (k) => k.split("/").pop();
+    if (keys.some((k) => base(k) === `${shared}.srm`)) return false;
+    const old = [];
+    for (const n of new Set(names)) for (const k of keys.filter((k) => base(k) === `${n}.srm`)) old.push([k, await req(store().get(k))]);
+    if (!old.length) return false;
+    old.sort((a, b) => new Date(b[1]?.timestamp || 0) - new Date(a[1]?.timestamp || 0));
+    const [key, value] = old[0];
+    await req(store().put({ ...value, timestamp: new Date() }, key.slice(0, key.lastIndexOf("/") + 1) + `${shared}.srm`));
+    return true;
+  } finally { db.close(); }
+}
+
 function continuePlayingNote() {
   return "Opens the game in your browser. A cloud save-state loads when one exists, except on Nintendo 64. The game's own save is separate and is written about every 30 seconds.";
 }
@@ -5625,6 +5657,44 @@ async function routePlayGame(sys, romParam, resume = false) {
   // without the extension FBNeo and MAME reported "romset not found".
   const arcadeCore = ["arcade", "mame", "fbneo", "mame2003", "mame2003_plus", "fbalpha2012_cps1", "fbalpha2012_cps2"].includes(core);
   window.EJS_gameName = arcadeCore && sys !== "upload" ? file.split("/").pop() : romName;
+  // Discs of one game share one memory card, as on the console (the save file
+  // is named after EJS_gameName). An older per-disc save is copied over first.
+  const discs = sys !== "upload" && DISC_SHARE_SYS.has(sys) ? streamDiscLinks(gm || { file, name: romName }, state.cache[sys] || []) : [];
+  if (discs.length) {
+    const shared = discSaveName(romName);
+    if (shared && shared !== romName) {
+      try { await adoptDiscSave(shared, [romName, ...discs.map((d) => d.file.split("/").pop().replace(/\.[^.]+$/, ""))]); } catch { /* keep going */ }
+      window.EJS_gameName = shared;
+    }
+  }
+  if (discs.length) {
+    const mine = streamDiscNumber(gm || { file, name: romName });
+    for (const d of [...discs].sort((x, y) => streamDiscNumber(x) - streamDiscNumber(y))) {
+      const n = streamDiscNumber(d);
+      moreMenu.prepend(el("button", { className: "pbtn", textContent: `💿 Change to disc ${n || "1"}`,
+        title: "Opens the other disc. The discs share one memory card, so save in the game first.",
+        onclick: () => {
+          moreMenu.hidden = true;
+          if (!confirm(`Switch to disc ${n || "1"}${mine ? ` (now on disc ${mine})` : ""}?\n\nSave in the game first: all discs use the same memory card, so the other disc loads that save.`)) return;
+          const href = `#/play/${sys}/${d.file.split("/").map(encodeURIComponent).join("/")}`;
+          // Write the in-game save now (the core otherwise writes it every
+          // 30 s), wait for IndexedDB, back it up, then open the other disc.
+          // A new game needs a fresh page: the router reloads when an emulator is up.
+          const go = () => { location.hash = href; };
+          try {
+            const gmr = window.EJS_emulator?.gameManager;
+            gmr?.saveSaveFiles?.();
+            window.__sswSrmFinal?.();
+            window.__sswSrmFinal = window.__sswSrmAuto = null;
+            toast("Saving the memory card…");
+            let done = false;
+            const finish = () => { if (!done) { done = true; go(); } };
+            gmr?.FS?.syncfs ? gmr.FS.syncfs(false, finish) : finish();
+            setTimeout(finish, 3000);
+          } catch { go(); }
+        } }));
+    }
+  }
   const ejsBase = emuData();
   window.EJS_pathtodata = ejsBase;
   window.EJS_startOnLoaded = true;
@@ -5934,6 +6004,19 @@ async function routePlayGame(sys, romParam, resume = false) {
         emu.changeSettingOption("save-save-interval", next);
         LS.set("ejsSaveInterval", next);
       } else if (!already) LS.set("ejsSaveInterval", "kept");
+      // EmulatorJS's exit (also run on beforeunload, so on RetroVerse Exit
+      // and any reload) writes the save, then unmounts /data/saves. The
+      // IDBFS autoPersist sync queued by that write runs after the unmount,
+      // sees an empty folder and deletes every stored save of every browser
+      // game (2026-12-17, reproduced on PSX: one save → Exit → none). The
+      // page is going away anyway, so keep the mount: the queued sync then
+      // stores the final save instead.
+      const efs = emu?.gameManager?.FS;
+      if (efs && !efs.__sswKeepSaves && typeof efs.unmount === "function") {
+        const unmount = efs.unmount.bind(efs);
+        efs.unmount = (where) => (String(where) === "/data/saves" ? undefined : unmount(where));
+        efs.__sswKeepSaves = true;
+      }
       if (emu && !emu.__sswSrmHook && typeof emu.on === "function") {
         emu.__sswSrmHook = true;
         emu.on("saveSaveFiles", (u8) => { try { window.__sswSrmAuto?.(u8); } catch { /* */ } });

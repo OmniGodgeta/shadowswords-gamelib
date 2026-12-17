@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.149 — Browser saves no longer wiped on Exit; multi-disc games share a save (2026-12-17)
+- **Data-loss fix:** every RetroVerse Exit, reload or page change while a
+  browser game ran deleted *all* browser games' in-game saves (IndexedDB
+  `/data/saves`). Cause: EmulatorJS's exit unmounts `/data/saves` before
+  its own queued IDBFS sync runs, so the sync sees an empty folder and
+  deletes everything. The site now keeps that mount (the page is unloading
+  anyway); the final save is stored. Reproduced and verified fixed on PSX
+  and SNES. Details: `server/SAVE-STORAGE.md`.
+- Multi-disc PSX/3DO/Sega CD games (9 PSX + 8 3DO linked today) share one
+  memory card across discs; an older per-disc save is adopted on first
+  launch. In-game ⋯ menu: "Change to disc N" (writes the save first).
+  Verified with Metal Gear Solid disc 1 → disc 2.
+- Test saves created on the server during checks were removed.
+
 ## 3.148 — RV-07: your lists and "Because you played" on Home (2026-12-17)
 - Home shows your Play next and Couch co-op lists as shelves when they have
   games (unavailable entries are left out; See all opens the list).
