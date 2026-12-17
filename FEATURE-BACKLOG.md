@@ -350,6 +350,28 @@ Exit, and check VRAM first (a full 12 GB 5070 deadlocks the driver; see the
 **Done when:** a PC game tile launches and streams in the app like Big
 Screen, with Exit closing the game, for the games that pass a check.
 
+**Feasibility checked 2026-12-17 (approach a, on the Big Screen container):**
+- The Selkies display is Xvfb (`:20`, OpenGL = llvmpipe, CPU only), but
+  NVIDIA **Vulkan** renders on the 5070 and presents to it: vkcube ~350 fps.
+  So Proton games (DXVK/VKD3D) run on the GPU in the stream; native Linux
+  OpenGL games (Factorio, KSP) would be CPU-rendered: leave them out or
+  find a Vulkan path.
+- Geometry Wars: Retro Evolved (Steam 8400, DX9) launched with
+  `launch-proton-game.sh` on `:20`: title screen rendered, 199 MiB VRAM.
+  Needs: X socket from `bigscreen/tmp/.X11-unix`, `WAYLAND_DISPLAY` unset
+  (else vkcube/Wine draw on the owner's desktop), Steam already running on
+  the HOST desktop (started inside the sandbox it fails: "Problem starting
+  up Steam").
+- Audio: Wine uses ALSA → PipeWire, which ignores `PULSE_SERVER`; it reached
+  the stream only with `PIPEWIRE_RUNTIME_DIR`/`PIPEWIRE_REMOTE` pointed at
+  `bigscreen/tmp/runtime-ubuntu/pipewire-0` (as session.py does).
+- Stop: `wineserver -k` with that game's prefix (the launcher's exit leaves
+  the game running).
+- **Not yet checked:** controller input from the stream (Big Screen preloads
+  `selkies_input_interposer.so`; Wine/winebus may need SDL or hidraw), a
+  1280×720 mode for the game window, VRAM guard before launch, and the
+  arcade-server launch/Exit route + Play tiles.
+
 ## Requested 2026-12-16 — RV-18: browser consoles have no sound
 
 **Reported by the owner:** no sound on CPS1, N64, NES, Game Boy, SNES and
