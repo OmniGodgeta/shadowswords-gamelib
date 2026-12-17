@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.142 — RV-10: play speed ladder on the triggers (2026-12-16)
+- In browser games, R2 (or the "Faster" key) is one step faster per press:
+  ×2, ×4, ×10, ×20, ×50; L2 (or "Slower") one step slower: 1/2, 1/4, 1/10,
+  1/20, 1/50. The opposite trigger walks back to ×1. Holding doesn't keep
+  climbing and releasing doesn't reset. A badge shows the step.
+- Slow motion = RetroArch slow-motion ratio (measured exact: 30/15/6/3/1 fps).
+  RetroArch's fixed fast-forward ratios stop at ~×2 in the browser, so ×4+
+  runs "unlimited" fast-forward switched on/off per frame to hold the target
+  (`speedGovern`). Measured headless (NES, fceumm): ×4 244 fps, ×10 587,
+  ×20 1134; ×50 reached ~×35 and the badge says so. Gotcha: a new ff ratio
+  applies ~100 ms after `setFastForwardRatio`; toggling on sooner keeps the
+  old ratio.
+- Games still receive L2/R2 (not swallowed); rebind the speed buttons in
+  Input settings for games that use them. Speed stays ×1 while a netplay
+  link is open, and resets when a game starts. Streamed consoles unchanged.
+
 ## 3.141 — RV-18 fixed: saved EmulatorJS mute silenced every game (2026-12-16)
 - Root cause (from the 3.139 device audio check in the owner's reports):
   `EJS_emulator.muted === true` on the S24 app. EmulatorJS stores its speaker

@@ -363,6 +363,10 @@ the physical phone via WebView remote debugging (AudioContext state).
 **Done when:** sound plays on the owner's phone in the app for each listed
 system.
 
+**Fixed (3.141):** the cause was EmulatorJS's own saved mute (`ejs-settings`
+in the app's WebView storage, applied to every game). The owner unmuted and
+confirmed sound on every console; game start now clears a saved mute.
+
 ## Soon — RV-03: stream controls that suit the connection
 
 **Outcome:** users can choose a usable stream and recover from interruptions.
@@ -820,6 +824,11 @@ restored without losing saves or modifying the original game files.
 
 **Outcome:** during a browser game, L2 slows time and R2 speeds it up, one
 step per press.
+
+**Implemented (3.142):** ladder works headless with keys (5 presses each way,
+opposite trigger returns to ×1, hold/release don't change it). ×50 is
+CPU-bound (~×35 on the PC headless; the badge shows the real speed). Games
+still get L2/R2. Still to see: a real controller's triggers on the phone.
 **Area:** in-game controls in `docs/assets/app.js`. Not started. Do this after
 the active RV-01–RV-09 checks.
 

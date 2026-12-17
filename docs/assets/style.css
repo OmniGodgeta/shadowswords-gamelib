@@ -1948,3 +1948,11 @@ body.lite .bar::after { animation: none; }
 /* grids: tiles fill their column (the 172px width is for scrolling shelves) */
 .tile-grid > .tile { width: auto; min-width: 0; }
 @media (max-width: 560px) { .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; } }
+
+/* RV-10: play speed badge */
+#speed-badge { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9000;
+  padding: 6px 14px; border-radius: 999px; background: rgba(10,8,6,.82); color: #ffd28a;
+  font: 700 15px/1.2 system-ui, sans-serif; letter-spacing: .02em; pointer-events: none;
+  border: 1px solid rgba(255,180,80,.45); box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+#speed-badge.on { background: rgba(60,30,4,.88); }
+#speed-badge[hidden] { display: none; }

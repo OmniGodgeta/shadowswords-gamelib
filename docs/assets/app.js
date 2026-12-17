@@ -5324,6 +5324,7 @@ function reportGame(sys, file, name) {
 const tokenHdr = () => { const t = LS.get("token", ""); return t ? { "x-ssw-token": t } : {}; };
 
 async function routePlayGame(sys, romParam, resume = false) {
+  speedReset();
   for (const v of PREVIEW_VIDS) { try { if (v.__unlock) document.removeEventListener("pointerdown", v.__unlock); v.pause(); } catch { /* */ } }
   if (sys !== "upload" && STREAM_SYSTEMS.some((s) => s.id === sys)) {
     const from = location.hash;
@@ -6357,8 +6358,8 @@ function controlsPanel(core, sys) {
         }))),
       el("div", { className: "pad-grp" },
         el("h4", { textContent: "Playback (RetroVerse)" }),
-        playbackRow("fast", "Fast-forward", PAD_BINDS.ff, PAD_BINDS.ffKey),
-        playbackRow("slow", "Slow motion", PAD_BINDS.slow, PAD_BINDS.slowKey),
+        playbackRow("fast", "Faster (one step per press, up to ×50)", PAD_BINDS.ff, PAD_BINDS.ffKey),
+        playbackRow("slow", "Slower (one step per press, down to 1/50)", PAD_BINDS.slow, PAD_BINDS.slowKey),
         playbackRow("ptt", "Push-to-talk", PAD_BINDS.ptt, PAD_BINDS.pttKey)),
       el("div", { className: "pad-acts" },
         sys ? el("button", { className: "btn btn-ghost sm", textContent: "Pad layout…",
@@ -8585,34 +8586,90 @@ function playbackKeyDown(e) {
   const t = e.target;
   if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
   const k = playbackKey(e);
-  if (PAD_BINDS.ffKey && k === PAD_BINDS.ffKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) setPlaybackPadMode("fast", true); }
-  else if (PAD_BINDS.slowKey && k === PAD_BINDS.slowKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) setPlaybackPadMode("slow", true); }
+  if (PAD_BINDS.ffKey && k === PAD_BINDS.ffKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) speedStep(1); }
+  else if (PAD_BINDS.slowKey && k === PAD_BINDS.slowKey) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) speedStep(-1); }
   else if (PAD_BINDS.pttKey && k === PAD_BINDS.pttKey && PAD_BINDS.pttEnabled) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) voiceSetMuted(false); }
 }
 function playbackKeyUp(e) {
   if (!window.__emuUp) return;
   const k = playbackKey(e);
-  if (PAD_BINDS.ffKey && k === PAD_BINDS.ffKey) setPlaybackPadMode("fast", false);
-  else if (PAD_BINDS.slowKey && k === PAD_BINDS.slowKey) setPlaybackPadMode("slow", false);
-  else if (PAD_BINDS.pttKey && k === PAD_BINDS.pttKey && PAD_BINDS.pttEnabled) voiceSetMuted(true);
+  if (PAD_BINDS.pttKey && k === PAD_BINDS.pttKey && PAD_BINDS.pttEnabled) voiceSetMuted(true);
 }
 addEventListener("keydown", playbackKeyDown, true);
 addEventListener("keyup", playbackKeyUp, true);
-function setPlaybackPadMode(mode, on) {
+/* RV-10: play speed ladder. R2 (or the fast key) = one step faster, L2 (or
+   the slow key) = one step slower; the opposite trigger walks back to x1.
+   Steps: 1/50 1/20 1/10 1/4 1/2 x1 x2 x4 x10 x20 x50. Holding doesn't climb,
+   releasing doesn't reset. Slow motion uses RetroArch's slow-motion ratio
+   (exact). RetroArch's fixed fast-forward ratios stop at about x2 in the
+   browser, so x4+ runs "unlimited" fast-forward switched on/off every frame
+   to hold the target, and the badge shows the speed really reached when the
+   device can't keep up. The game still receives L2/R2 too (rebind the speed
+   buttons in Input settings if a game needs them). Browser cores only; speed
+   stays x1 while a netplay link is open. */
+const SPEED_STEPS = [1 / 50, 1 / 20, 1 / 10, 1 / 4, 1 / 2, 1, 2, 4, 10, 20, 50];
+const SPEED = { i: 5, gov: 0, badge: null, badgeT: 0 };
+const speedLabel = (x) => x >= 1 ? `×${x}` : `1/${Math.round(1 / x)}`;
+function speedBadge(text, sticky) {
+  let b = SPEED.badge;
+  if (!b || !b.isConnected) { b = SPEED.badge = el("div", { id: "speed-badge", role: "status" }); uiRoot().append(b); }
+  b.textContent = text; b.hidden = false; b.classList.toggle("on", !!sticky);
+  clearTimeout(SPEED.badgeT);
+  if (!sticky) SPEED.badgeT = setTimeout(() => { b.hidden = true; }, 1800);
+}
+function speedStop(gm) {
+  cancelAnimationFrame(SPEED.gov); SPEED.gov = 0;
+  try { gm?.toggleFastForward?.(0); gm?.toggleSlowMotion?.(0); } catch { /* */ }
+}
+function speedReset() {
+  if (SPEED.i === 5 && !SPEED.gov) return;
+  SPEED.i = 5; speedStop(window.EJS_emulator?.gameManager);
+  if (SPEED.badge) SPEED.badge.hidden = true;
+}
+function speedStep(dir) {
   const gm = window.EJS_emulator?.gameManager;
-  if (!gm) return;
+  if (!gm || !window.__emuUp) return;
+  if (NP.dc?.readyState === "open") { speedReset(); speedBadge("Speed stays ×1 during netplay"); return; }
+  const next = Math.max(0, Math.min(SPEED_STEPS.length - 1, SPEED.i + dir));
+  if (next === SPEED.i) { speedBadge(speedLabel(SPEED_STEPS[next]) + (dir > 0 ? " (fastest)" : " (slowest)"), next !== 5); return; }
+  SPEED.i = next;
+  const x = SPEED_STEPS[next];
+  speedStop(gm);
   try {
-    if (mode === "fast" && typeof gm.toggleFastForward === "function") {
-      gm.toggleFastForward(on ? 1 : 0);
-      return;
+    if (x < 1) { gm.setSlowMotionRatio(1 / x); gm.toggleSlowMotion(1); }
+    else if (x > 1) {
+      // a new ratio only applies ~100 ms later; switching on sooner kept the old one
+      gm.setFastForwardRatio(x === 2 ? 2 : 0);
+      const at = next;
+      setTimeout(() => {
+        if (SPEED.i !== at || !window.__emuUp) return;
+        if (x === 2) gm.toggleFastForward(1); else speedGovern(gm, x);
+      }, 120);
     }
-    if (mode === "slow") {
-      if (typeof gm.toggleSlowMotion === "function") { gm.toggleSlowMotion(on ? 1 : 0); return; }
-      if (typeof gm.setSpeed === "function") { gm.setSpeed(on ? 0.5 : 1); return; }
-      // RetroArch cores expose slow motion as the next virtual control.
-      if (typeof gm.simulateInput === "function") gm.simulateInput(0, 29, on ? 1 : 0);
+  } catch (e) { npLog?.(`speed ${x}: ${e?.message || e}`); }
+  speedBadge(speedLabel(x), x !== 1);
+}
+function speedGovern(gm, x) {
+  const frame = () => { try { return gm.functions.getFrameNum(); } catch { return 0; } };
+  // ratio 0 (unlimited) was set by speedStep; pace it here
+  let t0 = performance.now(), f0 = frame(), on = false, lastShown = 0;
+  const base = 60;                                   // nominal core frame rate
+  const tick = () => {
+    if (!window.__emuUp || SPEED_STEPS[SPEED.i] !== x) return;
+    SPEED.gov = requestAnimationFrame(tick);
+    const now = performance.now(), dt = (now - t0) / 1000, done = frame() - f0;
+    const want = done < dt * base * x;
+    if (want !== on) { on = want; try { gm.toggleFastForward(on ? 1 : 0); } catch { /* */ } }
+    if (dt >= 1.5) {                                 // rolling window + honest badge
+      const real = done / dt / base;
+      if (now - lastShown > 1400) {
+        lastShown = now;
+        speedBadge(real < x * 0.8 ? `${speedLabel(x)} · this device reaches ×${Math.max(1, Math.round(real))}` : speedLabel(x), true);
+      }
+      t0 = now; f0 = frame();
     }
-  } catch (e) { npLog?.(`playback control ${mode}: ${e?.message || e}`); }
+  };
+  tick();
 }
 function pollGameplayPad() {
   requestAnimationFrame(pollGameplayPad);
@@ -8622,8 +8679,9 @@ function pollGameplayPad() {
   const trigger = (b) => typeof b?.value === "number" ? b.value > 0.65 : !!b?.pressed;
   const fast = trigger(gp.buttons[PAD_BINDS.ff]);
   const slow = trigger(gp.buttons[PAD_BINDS.slow]);
-  if (fast !== _playbackPad.fast) { _playbackPad.fast = fast; setPlaybackPadMode("fast", fast); }
-  if (slow !== _playbackPad.slow) { _playbackPad.slow = slow; setPlaybackPadMode("slow", slow); }
+  // RV-10: one press = one step on the speed ladder (rising edge only)
+  if (fast !== _playbackPad.fast) { _playbackPad.fast = fast; if (fast) speedStep(1); }
+  if (slow !== _playbackPad.slow) { _playbackPad.slow = slow; if (slow) speedStep(-1); }
   // Controller push-to-talk: hold the assigned button to unmute, release to mute.
   if (PAD_BINDS.ptt >= 0 && PAD_BINDS.pttEnabled) {
     const ptt = trigger(gp.buttons[PAD_BINDS.ptt]);
