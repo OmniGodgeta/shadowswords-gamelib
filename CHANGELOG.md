@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.150 — Play history (2026-12-17)
+- RV-05: new `#/history` page (Profile → Play history): browser play time
+  for the last 7 days, 30 days and all time, a per-game list sorted by time
+  (sessions, last played, a bar), Streamed games by last opened, Remove per
+  game, Clear all, and a "Record play history on this device" switch
+  (`keepHistory` setting). Off stops play time, Continue playing and
+  Recently streamed from updating. Everything stays in this browser's
+  storage (`playtime` unchanged, new `playmeta` and `playlog` daily totals,
+  ~13 months); Export/Import carries them. Streamed time is not measured.
+- Verified headless at 390 px: seeded stats and rows, Remove, switch, Clear
+  all; a real SNES session recorded 30 s and 1 session, and nothing with the
+  switch off. The test's own shared Super Mario World state was removed.
+
 ## 3.149 — Browser saves no longer wiped on Exit; multi-disc games share a save (2026-12-17)
 - **Data-loss fix:** every RetroVerse Exit, reload or page change while a
   browser game ran deleted *all* browser games' in-game saves (IndexedDB

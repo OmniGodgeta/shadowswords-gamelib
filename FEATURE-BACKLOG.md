@@ -598,6 +598,9 @@ SNES; other cores use the same EmulatorJS save path but are untested.
 console's saves after each game, Back up now on stream pages, host-side
 restore (SAVE-STORAGE.md). Left: a site restore button per console once
 that console passes an in-game save → quit → load check.
+**Play history (3.150):** `#/history` shows browser play time per game,
+7/30-day and all-time totals, streamed games by last opened, Remove, Clear
+all and an off switch. Device-local only. Streamed play time not measured.
 **Dependencies:** RV-01 save-survival check and reliable identity/session handling.
 **Done when:** progress survives quit/relaunch, a backup can be restored, and one
 user's native saves cannot silently replace another's. Exit must remain prompt;

@@ -2072,6 +2072,7 @@ function addToShelfDialog(g) {
 }
 const streamRecentList = () => LS.get("stream-recent", []);
 function pushStreamRecent(sys, file, name) {
+  if (prefs().keepHistory === false) return;
   const l = streamRecentList().filter(r => !(r.sys === sys && r.file === file));
   l.unshift({sys, file, name, t:Date.now()});
   LS.set("stream-recent", l.slice(0, 24));
@@ -2095,10 +2096,45 @@ function streamedHistoryShelf() {
 }
 
 function pushRecent(sys, file, name, img) {
+  if (prefs().keepHistory === false) return;
   const l = recentList().filter((r) => !(r.sys === sys && r.file === file));
   l.unshift({ sys, file, name, img: img || null, t: Date.now() });
   LS.set("recent", l.slice(0, 24));
 }
+
+// RV-05: play history. "playtime" (key -> seconds) keeps its original shape
+// for export/import; "playmeta" adds name + last played, "playlog" daily
+// totals (local date -> seconds, ~13 months). All stay on this device.
+const localDay = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function recordPlaytime(key, secs, name) {
+  if (prefs().keepHistory === false) return;
+  const pt = LS.get("playtime", {}); pt[key] = (pt[key] || 0) + secs; LS.set("playtime", pt);
+  const pm = LS.get("playmeta", {});
+  pm[key] = { name: String(name || pm[key]?.name || "").slice(0, 120), last: Date.now(), n: pm[key]?.n || 0 };
+  LS.set("playmeta", pm);
+  const log = LS.get("playlog", {}); const day = localDay();
+  log[day] = (log[day] || 0) + secs;
+  const keys = Object.keys(log).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete log[k];
+  LS.set("playlog", log);
+}
+function countPlaySession(key, name) {
+  if (!key || prefs().keepHistory === false) return;
+  const pm = LS.get("playmeta", {});
+  pm[key] = { name: String(name || pm[key]?.name || "").slice(0, 120), last: Date.now(), n: (pm[key]?.n || 0) + 1 };
+  LS.set("playmeta", pm);
+}
+function clearPlayHistory(key) {
+  if (!key) {
+    for (const k of ["playtime", "playmeta", "playlog", "recent", "stream-recent"]) LS.set(k, k.endsWith("recent") ? [] : {});
+    return;
+  }
+  const [sys, ...rest] = key.split("/"); const file = rest.join("/");
+  for (const k of ["playtime", "playmeta"]) { const o = LS.get(k, {}); delete o[key]; LS.set(k, o); }
+  LS.set("recent", recentList().filter((r) => !(r.sys === sys && r.file === file)));
+}
+const fmtPlay = (secs) => secs >= 3600 ? `${(secs / 3600).toFixed(secs >= 36000 ? 0 : 1)} h`
+  : secs >= 60 ? `${Math.round(secs / 60)} min` : secs > 0 ? "under a minute" : "0 min";
 
 /* ---- accounts + preferences -------------------------------------- */
 const PREF_DEFAULTS = {
@@ -2111,6 +2147,7 @@ const PREF_DEFAULTS = {
   npMode: "auto", npOpen: true, npWatch: true, npTurnUrl: "", npTurnUser: "", npTurnPass: "",
   padLayout: "auto",
   raEnabled: false, raUser: "", raKey: "",
+  keepHistory: true,
 };
 const AUTH = { token: LS.get("auth", null), user: null };
 const authHdr = () => AUTH.token ? { "x-ssw-auth": AUTH.token } : {};
@@ -5644,7 +5681,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   $("#player-title").textContent = romName;
   const g = { _sys: sys, id: null, name: romName, file, img: null };
   const gm = sys !== "upload" && (state.cache[sys] || []).find((x) => x.file === file);
-  if (sys !== "upload") pushRecent(sys, file, romName, gm && gm.img);
+  if (sys !== "upload") { pushRecent(sys, file, romName, gm && gm.img); countPlaySession(`${sys}/${file}`, romName); }
 
   window.EJS_player = "#game";
   // Metadata uses short system aliases, while EmulatorJS expects the
@@ -5952,9 +5989,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     if (!ptKey || !ptStart) return;
     const secs = Math.round((Date.now() - ptStart) / 1000);
     ptStart = Date.now();
-    if (secs > 0 && secs < 7200) {
-      const pt = LS.get("playtime", {}); pt[ptKey] = (pt[ptKey] || 0) + secs; LS.set("playtime", pt);
-    }
+    if (secs > 0 && secs < 7200) recordPlaytime(ptKey, secs, romName);
   };
 
   let bootTimer = 0;
@@ -7822,6 +7857,80 @@ function cloudSaveTile(s, resolve) {
       el("div", { className: "s", textContent: `${sysName(s.sys)} · ${(s.slots || []).length} slot${(s.slots || []).length === 1 ? "" : "s"} · ${new Date(s.mtime).toLocaleDateString()}` })));
 }
 
+async function routeHistory() {
+  const token = ++state.render;
+  spinner();
+  await getSystems().catch(() => {});
+  if (token !== state.render) return;
+  document.title = "Play history — RetroVerse";
+  const on = prefs().keepHistory !== false;
+  const pt = LS.get("playtime", {}), pm = LS.get("playmeta", {}), log = LS.get("playlog", {});
+  const recent = recentList();
+  const nameOf = (key) => pm[key]?.name || recent.find((r) => `${r.sys}/${r.file}` === key)?.name
+    || key.split("/").pop().replace(/\.[a-z0-9]{1,5}$/i, "");
+  const imgOf = (key) => recent.find((r) => `${r.sys}/${r.file}` === key)?.img || null;
+  const sumDays = (n) => { let t = 0; for (let i = 0; i < n; i++) t += log[localDay(Date.now() - i * 864e5)] || 0; return t; };
+  const total = Object.values(pt).reduce((n, v) => n + (+v || 0), 0);
+  const stat = (n, l) => el("div", { className: "stat" },
+    el("div", { className: "stat-n", textContent: n }), el("div", { className: "stat-l", textContent: l }));
+  const frag = document.createDocumentFragment();
+  frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 0" },
+    el("div", { className: "shelf-head" }, el("h2", { textContent: "Play history" })),
+    el("p", { className: "shelf-note hint", style: "padding:0 var(--pad)",
+      textContent: "Time is counted while a browser game runs. It is kept on this device only and is never sent to the server or anyone else. Streamed games show when you last opened them; their time isn't measured." })));
+  const wrap = el("div", { className: "wrap" });
+  wrap.append(el("div", { className: "stat-row" },
+    stat(fmtPlay(sumDays(7)), "last 7 days"), stat(fmtPlay(sumDays(30)), "last 30 days"),
+    stat(fmtPlay(total), "all time"), stat(String(Object.keys(pt).length), "games timed")));
+  const toggle = el("input", { type: "checkbox", checked: on, id: "hist-on" });
+  toggle.onchange = () => { setPref("keepHistory", toggle.checked); toast(toggle.checked ? "Play history is on" : "Play history is off: nothing new is recorded"); routeHistory(); };
+  wrap.append(el("label", { className: "hist-toggle", htmlFor: "hist-on" }, toggle,
+    el("span", { textContent: "Record play history on this device" }),
+    el("span", { className: "hint", textContent: on ? "" : " Off: time, Continue playing and Recently streamed stop updating." })));
+  const rows = Object.keys(pt).filter((k) => pt[k] > 0)
+    .sort((a, b) => (pt[b] - pt[a]) || ((pm[b]?.last || 0) - (pm[a]?.last || 0)));
+  wrap.append(el("h3", { style: "margin:18px 0 8px", textContent: "Browser games" }));
+  if (!rows.length) wrap.append(el("p", { className: "hint", textContent: on ? "Nothing yet. Play a game in the browser and its time appears here." : "Nothing recorded." }));
+  const list = el("ol", { className: "hist-list" }), resolve = [];
+  for (const key of rows.slice(0, 200)) {
+    const sys = key.split("/")[0], file = key.slice(sys.length + 1), m = pm[key] || {};
+    const href = `#/play/${encodeURIComponent(sys)}/${file.split("/").map(encodeURIComponent).join("/")}`;
+    const details = [sysName(sys), fmtPlay(pt[key])];
+    if (m.n) details.push(`${m.n} session${m.n === 1 ? "" : "s"}`);
+    if (m.last) details.push(`last ${new Date(m.last).toLocaleDateString()}`);
+    const rm = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Remove", ariaLabel: `Remove ${nameOf(key)} from play history` });
+    rm.onclick = () => { clearPlayHistory(key); toast("Removed from play history"); routeHistory(); };
+    list.append(el("li", { className: "hist-row" },
+      el("a", { className: "hist-art", href, ariaLabel: `Play ${nameOf(key)}` }, coverArt({ img: imgOf(key), name: nameOf(key), sys, file, resolve })),
+      el("div", { className: "hist-txt" },
+        el("a", { className: "hist-name", href, textContent: nameOf(key) }),
+        el("div", { className: "hint", textContent: details.join(" · ") }),
+        el("div", { className: "hist-bar", style: `--w:${Math.max(2, Math.round(100 * pt[key] / pt[rows[0]]))}%` })),
+      rm));
+  }
+  wrap.append(list);
+  const streamed = streamRecentList();
+  if (SELF_HOSTED && streamed.length) {
+    wrap.append(el("h3", { style: "margin:22px 0 8px", textContent: "Streamed games" }));
+    const sl = el("ol", { className: "hist-list" });
+    for (const r of streamed) sl.append(el("li", { className: "hist-row" },
+      el("div", { className: "hist-txt" },
+        el("a", { className: "hist-name", href: streamGameHref(r.sys, r.file), textContent: r.name }),
+        el("div", { className: "hint", textContent: `${STREAM_SYSTEMS.find((c) => c.id === r.sys)?.name || r.sys} · ${Number.isFinite(r.t) ? `last opened ${new Date(r.t).toLocaleDateString()}` : "date unknown"}` }))));
+    wrap.append(sl);
+  }
+  const clearAll = el("button", { className: "btn btn-ghost", type: "button", textContent: "Clear all play history" });
+  clearAll.onclick = () => {
+    if (!confirm("Clear all play history on this device?\n\nThis removes play time, Continue playing and Recently streamed. Saves, favorites and lists are not touched.")) return;
+    clearPlayHistory(); toast("Play history cleared"); routeHistory();
+  };
+  wrap.append(el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;padding:18px 0 40px" }, clearAll,
+    el("a", { className: "btn btn-ghost", href: "#/profile", textContent: "Back to profile" })));
+  frag.append(wrap);
+  view.replaceChildren(frag);
+  hydrateCovers(resolve);
+}
+
 async function routeSaves() {
   const token = ++state.render;
   spinner();
@@ -8324,7 +8433,11 @@ async function routeProfile() {
         el("a", { href: "#/saves" },
           el("span", { className: "hub-k", textContent: "☁" }),
           el("span", {}, el("span", { className: "hub-t", textContent: "Cloud saves" }),
-            el("span", { className: "hub-s", textContent: saves ? `${saves.length} game${saves.length === 1 ? "" : "s"} with saves` : "Check your connection" }))))));
+            el("span", { className: "hub-s", textContent: saves ? `${saves.length} game${saves.length === 1 ? "" : "s"} with saves` : "Check your connection" }))),
+        el("a", { href: "#/history" },
+          el("span", { className: "hub-k", textContent: "⏱" }),
+          el("span", {}, el("span", { className: "hub-t", textContent: "Play history" }),
+            el("span", { className: "hub-s", textContent: prefs().keepHistory === false ? "Not recording" : "Time per game, on this device" }))))));
   if (recent.length) frag.append(shelf({ title: "Continue playing", count: recent.length,
     note: continuePlayingNote(),
     tiles: recent.map((r) => favTile({ sys: r.sys, id: null, name: r.name, img: r.img, file: r.file })) }));
@@ -8342,6 +8455,8 @@ async function routeProfile() {
       if (Array.isArray(d.favs)) LS.set("favs", d.favs);
       if (Array.isArray(d.recent)) LS.set("recent", d.recent);
       if (d.playtime) LS.set("playtime", d.playtime);
+      if (d.playmeta && typeof d.playmeta === "object") LS.set("playmeta", d.playmeta);
+      if (d.playlog && typeof d.playlog === "object") LS.set("playlog", d.playlog);
       if (d.netplay) LS.set("netplay", d.netplay);
       if (d.settings && typeof d.settings === "object") LS.set("settings", d.settings);
       if (d.padPresets && typeof d.padPresets === "object") LS.set("padPresets", d.padPresets);
@@ -8352,7 +8467,7 @@ async function routeProfile() {
     el("a", { className: "btn btn-ghost", href: "#/cache", textContent: "Manage offline cache" }),
     el("button", { className: "btn btn-ghost", textContent: "Export data", onclick: () => {
       const blob = new Blob([JSON.stringify({ favs: favList(), recent: recentList(),
-        playtime: LS.get("playtime", {}), settings: LS.get("settings", {}),
+        playtime: LS.get("playtime", {}), playmeta: LS.get("playmeta", {}), playlog: LS.get("playlog", {}), settings: LS.get("settings", {}),
         padPresets: LS.get("padPresets", null), netplay: LS.get("netplay", null),
         exported: new Date().toISOString() }, null, 2)], { type: "application/json" });
       const a = el("a", { href: URL.createObjectURL(blob), download: "retroverse-profile.json" });
@@ -8724,6 +8839,7 @@ async function router() {
   if (a === "play-next") { setNav(null); return routePlayNext(b); }
   if (a === "list") { setNav(null); return routeSharedList(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
+  if (a === "history") { setNav(null); return routeHistory(); }
   if (a === "cache") { setNav(null); return routeCache(); }
   if (a === "profile") { setNav(null); return routeProfile(); }
   if (a === "status") { setNav(null); return routeStatus(); }
