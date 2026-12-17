@@ -2463,6 +2463,24 @@ async function playInviteAck(req, res) {
 }
 
 // ---- public profile -------------------------------------------------
+// RV-07: a personal list the owner chose to share read-only. The owner's
+// settings.listShares maps a list key to a random id; removing it revokes.
+const SHARE_LISTS = { next: "playNext", done: "shelfDone", coop: "shelfCoop" };
+function sharedList(req, res, id) {
+  if (!/^[A-Za-z0-9_-]{16,40}$/.test(id)) return jsonRes(res, 404, { error: "no such list" });
+  for (const u of Object.values(accts().users || {})) {
+    const shares = u.settings?.listShares;
+    if (!shares || typeof shares !== "object") continue;
+    const key = Object.keys(SHARE_LISTS).find((k) => shares[k] === id);
+    if (!key) continue;
+    const list = u.settings[SHARE_LISTS[key]] || {};
+    const games = (Array.isArray(list.games) ? list.games : []).slice(0, 24)
+      .filter((g) => g && typeof g.sys === "string" && typeof g.id === "string")
+      .map((g) => ({ sys: g.sys.slice(0, 30), id: g.id.slice(0, 120), name: String(g.name || "").slice(0, 80) }));
+    return jsonRes(res, 200, { title: String(list.title || "").slice(0, 40), key, owner: u.display || u.name, games });
+  }
+  jsonRes(res, 404, { error: "no such list" });
+}
 function publicProfile(req, res, name) {
   const u = accts().users[String(name || "").toLowerCase()];
   if (!u || !(u.settings && u.settings.publicProfile)) return jsonRes(res, 404, { error: "no public profile" });
@@ -2740,6 +2758,8 @@ const server = http.createServer(async (req, res) => {
     if (P === "/auth/update" && req.method === "POST") { if (rateLimited(req, res, 20, 60000)) return; authUpdate(req, res); return; }
     const pp = P.match(/^\/u\/([^/]+)$/);
     if (pp && req.method === "GET") { publicProfile(req, res, decodeURIComponent(pp[1])); return; }
+    const lm = P.match(/^\/lists\/([^/]+)$/);
+    if (lm && req.method === "GET") { if (rateLimited(req, res, 60, 60000, "lists")) return; sharedList(req, res, decodeURIComponent(lm[1])); return; }
     if (P === "/banner" && req.method === "GET") { getBanner(req, res); return; }
     const am = P.match(/^\/admin\/([a-z]+)$/);
     if (am) { if (rateLimited(req, res, 60, 60000)) return; admin(req, res, am[1], u0); return; }

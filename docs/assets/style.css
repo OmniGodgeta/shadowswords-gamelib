@@ -1964,3 +1964,4 @@ body.lite .bar::after { animation: none; }
 .surprise-opts { display: grid; gap: 12px; margin: 14px 0 18px; max-width: 560px; }
 
 .srm-row { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.list-share { display: grid; gap: 10px; margin-top: 18px; max-width: 560px; }

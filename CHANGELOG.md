@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.146 — RV-07: read-only share links for lists (2026-12-17)
+- A signed-in list page has "Share a read-only link": it stores a random
+  128-bit id in the account's `settings.listShares[<list>]` and shows
+  `#/list/<id>` with Copy link and Stop sharing (removes the id; the old
+  link then says "List not available"). The link always shows the list's
+  current contents, owner's display name, read-only.
+- Server (live copy synced): `GET /lists/<id>` (rate-limited) returns only
+  a Play next / Finished / Couch co-op list that the id is attached to;
+  an id attached to any other setting is refused.
+- Also checked: the 3.145 game-save backup on N64 (Mupen64Plus-Next),
+  PlayStation (PCSX-ReARMed) and GBA (mGBA): automatic backup at 30 s,
+  manual backup without stalling the core, normal Exit. Test files removed.
+- Verified: headless share → viewer → stop → dead link with a simulated
+  account (no test account added to accounts.json); `sharedList` checked
+  against fake accounts.
+
 ## 3.145 — RV-05: backup and restore of the game's own save (2026-12-17)
 - Browser games back up the save the game makes itself (battery RAM /
   memory card, EmulatorJS `getSaveFilePath()`): on EJS's 30 s

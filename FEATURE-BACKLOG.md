@@ -706,8 +706,9 @@ Targeted data-contract tests pass. Reopening on a second signed-in device still
 needs a live two-device check.
 **Second slice (3.144):** Finished and Couch co-op lists, "+ Add to list" on
 every game page, and `#/surprise` with 2+ players / not played yet / console
-filters. Left: shareable read-only list links (needs a privacy design),
-history-based suggestions, curated game-night shelves.
+filters. **Share links done (3.146):** opt-in per list, revocable, live,
+read-only, owner display name only. Left: history-based suggestions,
+curated game-night shelves.
 **Dependencies:** stable catalog identifiers from RV-04. Suggestions can wait
 until sufficient history exists; they must not fabricate recommendations.
 **Done when:** playlists persist, unavailable games are labelled, and sharing

@@ -7563,6 +7563,32 @@ async function routePlayNext(key = "next") {
       remove.onclick = () => { const current = playNextList(key); current.games.splice(i, 1); savePlayNext(current, key); draw(); };
       actions.append(remove); row.append(actions); rows.append(row);
     });
+    const shareId = signedIn() ? AUTH.user.settings?.listShares?.[key] : null;
+    const setShare = (id) => {
+      const shares = { ...(AUTH.user.settings?.listShares || {}) };
+      if (id) shares[key] = id; else delete shares[key];
+      AUTH.user.settings = { ...AUTH.user.settings, listShares: shares };
+      return apiAuth("update", { settings: { listShares: shares } });
+    };
+    const shareUrl = shareId ? `${location.origin}${location.pathname}#/list/${shareId}` : "";
+    const shareBox = !signedIn()
+      ? el("p", { className: "hint", textContent: "Sign in to share a read-only link to this list." })
+      : shareId
+        ? el("div", { className: "list-share" },
+          el("p", { className: "hint", textContent: "Shared: anyone with this link (on the tailnet) can see this list, read-only. It shows changes you make." }),
+          el("input", { type: "text", readOnly: true, value: shareUrl, ariaLabel: "Share link", className: "play-next-title", onfocus: (e) => e.target.select() }),
+          el("div", { className: "play-next-add" },
+            el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Copy link",
+              onclick: () => navigator.clipboard?.writeText(shareUrl).then(() => toast("Link copied"), () => toast("Select the link and copy it")) }),
+            el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Stop sharing",
+              onclick: () => { setShare(null).then(() => toast("Link turned off. The old link no longer works."), () => toast("Couldn't turn the link off. Check your connection.")); draw(); } })))
+        : el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Share a read-only link",
+          onclick: () => {
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            const id = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+            setShare(id).then(() => toast("Share link ready"), () => toast("Couldn't create the link. Check your connection."));
+            draw();
+          } });
     const note = signedIn()
       ? "This private list syncs with your signed-in RetroVerse account."
       : "This list is saved on this device. Sign in to sync it across devices.";
@@ -7576,13 +7602,43 @@ async function routePlayNext(key = "next") {
         el("label", { className: "play-next-label" }, "List name", title),
         el("div", { className: "play-next-add" }, select, add),
         el("p", { className: "hint", textContent: "Any game page also has + Add to list." }),
-        rows)));
+        rows, shareBox)));
   };
   draw();
   const on = () => { if (location.hash.startsWith("#/play-next")) draw(); };
   window.removeEventListener("ssw-play-next", on); window.addEventListener("ssw-play-next", on);
   window.removeEventListener("ssw-favs", on); window.addEventListener("ssw-favs", on);
   window.removeEventListener("ssw-auth", on); window.addEventListener("ssw-auth", on);
+}
+
+async function routeSharedList(id) {
+  const token = ++state.render;
+  spinner();
+  const data = await fetch(`${API}/lists/${encodeURIComponent(id || "")}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  if (token !== state.render) return;
+  if (!data) {
+    view.replaceChildren(el("section", { className: "pane center" },
+      el("h1", { textContent: "List not available" }),
+      el("p", { textContent: "This link was turned off by its owner, or it is mistyped." }),
+      el("a", { className: "btn btn-primary", href: "#/", textContent: "Home" })));
+    return;
+  }
+  await getSystems().catch(() => {});
+  const games = await Promise.all(data.games.map(async (saved) => {
+    const list = await getSystem(saved.sys).catch(() => []);
+    return [saved, list.find((g) => String(g.id) === saved.id) || null];
+  }));
+  if (token !== state.render) return;
+  document.title = `${data.title} — RetroVerse`;
+  const grid = el("div", { className: "tile-grid" });
+  for (const [saved, game] of games) grid.append(game ? favTile({ ...saved, ...game, sys: saved.sys })
+    : el("div", { className: "play-next-missing", role: "status" }, coverArt({ name: saved.name, sys: saved.sys }),
+      el("span", { textContent: `${saved.name} · Unavailable in the current catalog` })));
+  view.replaceChildren(el("div", { className: "wrap" },
+    el("section", { className: "shelf play-next-page" },
+      el("div", { className: "shelf-head" }, el("h2", { textContent: data.title }), el("span", { className: "count", textContent: String(data.games.length) })),
+      el("p", { className: "shelf-note hint", textContent: `Shared by ${data.owner} · read-only` }),
+      data.games.length ? grid : el("div", { className: "empty-state", textContent: "This list is empty right now." }))));
 }
 
 function cloudSaveTile(s, resolve) {
@@ -8498,6 +8554,7 @@ async function router() {
   if (a === "library") { setNav("library"); return routeLibrary(b); }
   if (a === "favorites") { setNav(null); return routeFavorites(); }
   if (a === "play-next") { setNav(null); return routePlayNext(b); }
+  if (a === "list") { setNav(null); return routeSharedList(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "cache") { setNav(null); return routeCache(); }
   if (a === "profile") { setNav(null); return routeProfile(); }
