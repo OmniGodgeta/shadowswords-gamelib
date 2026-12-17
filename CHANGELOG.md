@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.152 — Controller no longer closes app streams (2026-12-17)
+- In the Android app a stream plays in a frame over the site. The site's
+  menu controller handler kept running underneath it: B went Back (closing
+  the stream), the D-pad moved focus out of the frame (so the game got no
+  input), and A could press the ✕. `pollPad` now leaves the pad alone while
+  `#stream-frame` is open, and puts focus back on the frame if the page
+  still sees a press. Found in the owner's phone retest with app 1.6.21
+  (the app's fallback-key block was not the cause).
+
 ## 3.151 — Streamed play time, speed steps, PC stream bar (2026-12-17)
 - Play history counts streamed games: the server records each stream job's
   start and the last 10-second tick with a viewer on the stream

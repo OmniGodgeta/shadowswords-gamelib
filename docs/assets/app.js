@@ -9278,6 +9278,16 @@ function pollPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   const gp = [...pads].find(Boolean);
   if (!gp) return;
+  // A stream plays in a frame over this page: the pad belongs to the game.
+  // Menu keys here would go Back (closing the stream) or move focus out of
+  // the frame (so the game stops getting input). If this page still sees a
+  // press, the frame lost focus: hand it back.
+  const streamFrame = document.querySelector("#stream-frame iframe");
+  if (streamFrame) {
+    for (const k in _padPrev) _padPrev[k] = 0;
+    if (document.activeElement !== streamFrame && gp.buttons.some(x => x?.pressed)) { try { streamFrame.focus(); } catch { /* */ } }
+    return;
+  }
   const now = performance.now();
   const edge = (id, active, fn, rate = 200) => {
     if (active) { if (now - (_padPrev[id] || 0) > rate) { _padPrev[id] = now; fn(); } }
