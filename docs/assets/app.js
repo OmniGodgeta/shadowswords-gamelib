@@ -2106,32 +2106,59 @@ function pushRecent(sys, file, name, img) {
 // for export/import; "playmeta" adds name + last played, "playlog" daily
 // totals (local date -> seconds, ~13 months). All stay on this device.
 const localDay = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-function recordPlaytime(key, secs, name) {
+function recordPlaytime(key, secs, name, at) {
   if (prefs().keepHistory === false) return;
   const pt = LS.get("playtime", {}); pt[key] = (pt[key] || 0) + secs; LS.set("playtime", pt);
   const pm = LS.get("playmeta", {});
-  pm[key] = { name: String(name || pm[key]?.name || "").slice(0, 120), last: Date.now(), n: pm[key]?.n || 0 };
+  pm[key] = { name: String(name || pm[key]?.name || "").slice(0, 120), last: Math.max(at || Date.now(), pm[key]?.last || 0), n: pm[key]?.n || 0 };
   LS.set("playmeta", pm);
-  const log = LS.get("playlog", {}); const day = localDay();
+  const log = LS.get("playlog", {}); const day = localDay(at || Date.now());
   log[day] = (log[day] || 0) + secs;
   const keys = Object.keys(log).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete log[k];
   LS.set("playlog", log);
 }
-function countPlaySession(key, name) {
+function countPlaySession(key, name, at) {
   if (!key || prefs().keepHistory === false) return;
   const pm = LS.get("playmeta", {});
-  pm[key] = { name: String(name || pm[key]?.name || "").slice(0, 120), last: Date.now(), n: (pm[key]?.n || 0) + 1 };
+  pm[key] = { name: String(name || pm[key]?.name || "").slice(0, 120), last: Math.max(at || Date.now(), pm[key]?.last || 0), n: (pm[key]?.n || 0) + 1 };
   LS.set("playmeta", pm);
+}
+// Streamed games: the stream is another site, so the server times each job
+// (watched time only) and this device asks about the jobs it launched.
+const streamPlayKey = (sys, file) => `${sys}/${file || "session"}`;
+function noteStreamPlay(job, sys, file, name) {
+  if (!job || prefs().keepHistory === false) return;
+  const l = LS.get("stream-plays-pending", []).filter((x) => x.id !== job);
+  l.push({ id: job, sys, file: file || "", name: String(name || "").slice(0, 120), t: Date.now() });
+  LS.set("stream-plays-pending", l.slice(-40));
+}
+async function syncStreamPlaytime() {
+  const pending = LS.get("stream-plays-pending", []);
+  if (!SELF_HOSTED || !pending.length) return false;
+  let plays;
+  try { plays = (await streamRequest(`/stream/played?ids=${pending.map((x) => x.id).join(",")}`)).plays || {}; }
+  catch { return false; }
+  const keep = [], now = Date.now(); let changed = false;
+  for (const x of LS.get("stream-plays-pending", [])) {
+    const p = plays[x.id];
+    if (p && p.done) {
+      const key = streamPlayKey(x.sys, x.file);
+      if (p.secs > 0) { recordPlaytime(key, p.secs, x.name, p.start); countPlaySession(key, x.name, p.start); changed = true; }
+    } else if (p ? now - x.t < 14 * 864e5 : now - x.t < 864e5) keep.push(x);
+  }
+  LS.set("stream-plays-pending", keep);
+  return changed;
 }
 function clearPlayHistory(key) {
   if (!key) {
-    for (const k of ["playtime", "playmeta", "playlog", "recent", "stream-recent"]) LS.set(k, k.endsWith("recent") ? [] : {});
+    for (const k of ["playtime", "playmeta", "playlog", "recent", "stream-recent", "stream-plays-pending"]) LS.set(k, /recent|pending/.test(k) ? [] : {});
     return;
   }
   const [sys, ...rest] = key.split("/"); const file = rest.join("/");
   for (const k of ["playtime", "playmeta"]) { const o = LS.get(k, {}); delete o[key]; LS.set(k, o); }
   LS.set("recent", recentList().filter((r) => !(r.sys === sys && r.file === file)));
+  LS.set("stream-recent", streamRecentList().filter((r) => streamPlayKey(r.sys, r.file) !== key));
 }
 const fmtPlay = (secs) => secs >= 3600 ? `${(secs / 3600).toFixed(secs >= 36000 ? 0 : 1)} h`
   : secs >= 60 ? `${Math.round(secs / 60)} min` : secs > 0 ? "under a minute" : "0 min";
@@ -3454,6 +3481,7 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
     const result = await session.request;
     if (!result.job) throw new Error("The launch service did not confirm a session. Refresh the page and try again.");
     session.job = result.job;
+    noteStreamPlay(session.job, sys, file, gameName);
     session.openUrl = result.open || "";
     session.streamToken = result.streamToken || "";
     if (session.streamToken) LS.set(`stream-own-${sys}`, { job: session.job, token: session.streamToken });
@@ -6691,7 +6719,7 @@ function controlsPanel(core, sys) {
         }))),
       el("div", { className: "pad-grp" },
         el("h4", { textContent: "Playback (RetroVerse)" }),
-        playbackRow("fast", "Faster (one step per press, up to ×50)", PAD_BINDS.ff, PAD_BINDS.ffKey),
+        playbackRow("fast", "Faster (one step per press, up to ×10)", PAD_BINDS.ff, PAD_BINDS.ffKey),
         playbackRow("slow", "Slower (one step per press, down to 1/50)", PAD_BINDS.slow, PAD_BINDS.slowKey),
         playbackRow("ptt", "Push-to-talk", PAD_BINDS.ptt, PAD_BINDS.pttKey)),
       el("div", { className: "pad-acts" },
@@ -7863,6 +7891,8 @@ async function routeHistory() {
   await getSystems().catch(() => {});
   if (token !== state.render) return;
   document.title = "Play history — RetroVerse";
+  await syncStreamPlaytime();
+  if (token !== state.render) return;
   const on = prefs().keepHistory !== false;
   const pt = LS.get("playtime", {}), pm = LS.get("playmeta", {}), log = LS.get("playlog", {});
   const recent = recentList();
@@ -7877,7 +7907,7 @@ async function routeHistory() {
   frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 0" },
     el("div", { className: "shelf-head" }, el("h2", { textContent: "Play history" })),
     el("p", { className: "shelf-note hint", style: "padding:0 var(--pad)",
-      textContent: "Time is counted while a browser game runs. It is kept on this device only and is never sent to the server or anyone else. Streamed games show when you last opened them; their time isn't measured." })));
+      textContent: "Browser games count time while the game runs. Streamed games count time while the stream is open on a screen, and appear after the game ends. The history is kept on this device; the server only keeps each stream's times for 14 days so this device can collect them." })));
   const wrap = el("div", { className: "wrap" });
   wrap.append(el("div", { className: "stat-row" },
     stat(fmtPlay(sumDays(7)), "last 7 days"), stat(fmtPlay(sumDays(30)), "last 30 days"),
@@ -7889,13 +7919,16 @@ async function routeHistory() {
     el("span", { className: "hint", textContent: on ? "" : " Off: time, Continue playing and Recently streamed stop updating." })));
   const rows = Object.keys(pt).filter((k) => pt[k] > 0)
     .sort((a, b) => (pt[b] - pt[a]) || ((pm[b]?.last || 0) - (pm[a]?.last || 0)));
-  wrap.append(el("h3", { style: "margin:18px 0 8px", textContent: "Browser games" }));
-  if (!rows.length) wrap.append(el("p", { className: "hint", textContent: on ? "Nothing yet. Play a game in the browser and its time appears here." : "Nothing recorded." }));
+  const streamIds = new Set(STREAM_SYSTEMS.map((c) => c.id));
+  wrap.append(el("h3", { style: "margin:18px 0 8px", textContent: "Games" }));
+  if (!rows.length) wrap.append(el("p", { className: "hint", textContent: on ? "Nothing yet. Play a game and its time appears here." : "Nothing recorded." }));
   const list = el("ol", { className: "hist-list" }), resolve = [];
   for (const key of rows.slice(0, 200)) {
     const sys = key.split("/")[0], file = key.slice(sys.length + 1), m = pm[key] || {};
-    const href = `#/play/${encodeURIComponent(sys)}/${file.split("/").map(encodeURIComponent).join("/")}`;
-    const details = [sysName(sys), fmtPlay(pt[key])];
+    const streamed = streamIds.has(sys);
+    const href = sys === "bigscreen" ? "#/stream/bigscreen" : streamed ? streamGameHref(sys, file)
+      : `#/play/${encodeURIComponent(sys)}/${file.split("/").map(encodeURIComponent).join("/")}`;
+    const details = [streamed ? `${STREAM_SYSTEMS.find((c) => c.id === sys)?.name || sys} · streamed` : sysName(sys), fmtPlay(pt[key])];
     if (m.n) details.push(`${m.n} session${m.n === 1 ? "" : "s"}`);
     if (m.last) details.push(`last ${new Date(m.last).toLocaleDateString()}`);
     const rm = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Remove", ariaLabel: `Remove ${nameOf(key)} from play history` });
@@ -7909,9 +7942,9 @@ async function routeHistory() {
       rm));
   }
   wrap.append(list);
-  const streamed = streamRecentList();
+  const streamed = streamRecentList().filter((r) => !pt[streamPlayKey(r.sys, r.file)]);
   if (SELF_HOSTED && streamed.length) {
-    wrap.append(el("h3", { style: "margin:22px 0 8px", textContent: "Streamed games" }));
+    wrap.append(el("h3", { style: "margin:22px 0 8px", textContent: "Streamed, no time yet" }));
     const sl = el("ol", { className: "hist-list" });
     for (const r of streamed) sl.append(el("li", { className: "hist-row" },
       el("div", { className: "hist-txt" },
@@ -8402,6 +8435,7 @@ async function routeProfile() {
   document.title = "Your profile — RetroVerse";
   const favs = favList(), recent = recentList();
   const saves = await savesP;
+  await syncStreamPlaytime().catch(() => false);
   const played = LS.get("playtime", {});          // sys/file -> seconds
   const totalSec = Object.values(played).reduce((n, s) => n + s, 0);
   const systemsTouched = new Set([...recent.map((r) => r.sys), ...Object.keys(played).map((k) => k.split("/")[0])]).size;
@@ -8419,7 +8453,7 @@ async function routeProfile() {
     el("div", { className: "wrap" },
       el("h3", { style: "margin:22px 0 10px", textContent: "Activity" }),
       el("div", { className: "stat-row" },
-        stat(hrs >= 1 ? hrs.toFixed(1) + " h" : Math.round(totalSec / 60) + " m", "played in browser"),
+        stat(hrs >= 1 ? hrs.toFixed(1) + " h" : Math.round(totalSec / 60) + " m", "played"),
         stat(recent.length, "games launched"),
         stat(favs.length, "favorites"),
         stat(systemsTouched, "systems"),
@@ -9148,7 +9182,7 @@ addEventListener("keydown", playbackKeyDown, true);
 addEventListener("keyup", playbackKeyUp, true);
 /* RV-10: play speed ladder. R2 (or the fast key) = one step faster, L2 (or
    the slow key) = one step slower; the opposite trigger walks back to x1.
-   Steps: 1/50 1/20 1/10 1/4 1/2 x1 x2 x4 x10 x20 x50. Holding doesn't climb,
+   Steps: 1/50 1/20 1/10 1/4 1/2 x1 x2 x4 x10. Holding doesn't climb,
    releasing doesn't reset. Slow motion uses RetroArch's slow-motion ratio
    (exact). RetroArch's fixed fast-forward ratios stop at about x2 in the
    browser, so x4+ runs "unlimited" fast-forward switched on/off every frame
@@ -9156,7 +9190,8 @@ addEventListener("keyup", playbackKeyUp, true);
    device can't keep up. The game still receives L2/R2 too (rebind the speed
    buttons in Input settings if a game needs them). Browser cores only; speed
    stays x1 while a netplay link is open. */
-const SPEED_STEPS = [1 / 50, 1 / 20, 1 / 10, 1 / 4, 1 / 2, 1, 2, 4, 10, 20, 50];
+// x20 and x50 removed 2026-12-17: they lagged on the phone.
+const SPEED_STEPS = [1 / 50, 1 / 20, 1 / 10, 1 / 4, 1 / 2, 1, 2, 4, 10];
 const SPEED = { i: 5, gov: 0, badge: null, badgeT: 0 };
 const speedLabel = (x) => x >= 1 ? `×${x}` : `1/${Math.round(1 / x)}`;
 function speedBadge(text, sticky) {

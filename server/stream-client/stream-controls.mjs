@@ -5,7 +5,7 @@ export const PRESETS = Object.freeze({
   balanced: { name: 'Balanced', fps: 60, kbps: 8000, description: '60 fps · 8 Mbps video target. A starting point for home Wi-Fi.' },
   sharper: { name: 'Sharper picture', fps: 60, kbps: 16000, description: '60 fps · 16 Mbps video target. More detail, more data.' },
 });
-export const SYSTEMS = new Set(['bigscreen', 'ps2', 'gc', 'wii', 'xbox', 'wiiu', 'n3ds', 'switch', 'dreamcast', 'naomi', 'naomi2', 'naomigd', 'atomiswave', 'xbox360', 'ps3']);
+export const SYSTEMS = new Set(['bigscreen', 'pc', 'ps2', 'gc', 'wii', 'xbox', 'wiiu', 'n3ds', 'switch', 'dreamcast', 'naomi', 'naomi2', 'naomigd', 'atomiswave', 'xbox360', 'ps3']);
 export function streamContext(href) {
   const url = new URL(href);
   const job = url.searchParams.get('rvjob');

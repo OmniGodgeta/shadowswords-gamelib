@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.151 — Streamed play time, speed steps, PC stream bar (2026-12-17)
+- Play history counts streamed games: the server records each stream job's
+  start and the last 10-second tick with a viewer on the stream
+  (`streamPlays`, `~/.local/share/ssw-arcade/stream-plays.json`, 14 days),
+  and `GET /stream/played?ids=` answers only for job ids the caller holds.
+  The site keeps the jobs it launched (`stream-plays-pending`) and adds
+  finished ones to Play history on the history and profile pages. Idle time
+  with nobody watching is not counted. Verified: real Big Screen session,
+  54 s counted, listed once. Profile's total now reads "played".
+- Speed ladder stops at ×10 (×20/×50 lagged on the phone).
+- Stream overlay: `pc` added to its systems, so PC game streams get the
+  RetroVerse bar (Exit, Stream panel, Touch controls). Installed in
+  selkies-esde; Exit verified on Geometry Wars: Retro Evolved.
+- Server deployed (`~/arcade-server.mjs`).
+
 ## 3.150 — Play history (2026-12-17)
 - RV-05: new `#/history` page (Profile → Play history): browser play time
   for the last 7 days, 30 days and all time, a per-game list sorted by time

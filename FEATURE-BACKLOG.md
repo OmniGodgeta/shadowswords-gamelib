@@ -394,6 +394,41 @@ system.
 in the app's WebView storage, applied to every game). The owner unmuted and
 confirmed sound on every console; game start now clears a saved mute.
 
+## Requested 2026-12-17 — RV-19: animated logo and an intro with sound (not urgent)
+
+**Outcome:** the RetroVerse logo on the site's Home page animates like the
+app's opening, and the app's intro gets a short sound when the logo appears,
+with a fresh animation style tried for it.
+**Area:** `docs/assets/` (Home header) and the Flutter app's splash/intro.
+
+- Home: animate the logo once per visit, in the spirit of the app's opening.
+  Respect `prefers-reduced-motion` and Lite mode; never delay the page.
+- App intro: try one or two new animation styles with a short logo sound.
+  Keep it brief, respect the phone's silent mode/media volume, and offer a
+  setting to turn the intro sound off. Original audio only.
+- App changes ship in an APK, so they need the owner's OK to release.
+
+**Done when:** the owner picks an intro style on the phone and the Home logo
+animates without slowing first paint.
+
+## Phone test 2026-12-17 (owner, S24 Ultra)
+
+- Browser games: R2/L2 speed badges and steps work; ×20/×50 lagged, so they
+  are removed (3.151). In-game save survives Exit; Play history shows it.
+- Stream presets switch fine. Wi-Fi off → mobile data: no visible drop.
+- **Controller on streams (all, incl. PC): one press = "controller
+  detected", the next closes the stream.** Cause: Android's fallback keys
+  for unconsumed pad buttons (B/Y → Back, A/X/Start → select). Fixed in app
+  1.6.21 (drops pad fallback keys while a game/stream is open); release
+  pending the owner's OK, then retest.
+- PC games: too laggy, same button problem. The PC streams had no RetroVerse
+  bar (overlay allowlist lacked `pc`, fixed 3.151). Host side measured
+  smooth: 60 stream fps, NVENC, GPU 12%. The phone was on a Tailscale DERP
+  relay (NYC) when checked, which fits the 60–200+ ms netplay delay too.
+  Next: retest on home Wi-Fi with a direct path (`tailscale status` shows
+  "direct"); allowing UDP 41641 in ufw helps direct connections.
+- Phone ↔ PC netplay works (MK64 linked); lists sync across two devices.
+
 ## Soon — RV-03: stream controls that suit the connection
 
 **Outcome:** users can choose a usable stream and recover from interruptions.
@@ -600,7 +635,9 @@ restore (SAVE-STORAGE.md). Left: a site restore button per console once
 that console passes an in-game save → quit → load check.
 **Play history (3.150):** `#/history` shows browser play time per game,
 7/30-day and all-time totals, streamed games by last opened, Remove, Clear
-all and an off switch. Device-local only. Streamed play time not measured.
+all and an off switch. Device-local only. **3.151:** streamed games count
+watched time (server times each job: running → last tick with a viewer;
+`GET /stream/played?ids=`, 14 days); verified with a real Big Screen run.
 **Dependencies:** RV-01 save-survival check and reliable identity/session handling.
 **Done when:** progress survives quit/relaunch, a backup can be restored, and one
 user's native saves cannot silently replace another's. Exit must remain prompt;
@@ -870,6 +907,8 @@ restored without losing saves or modifying the original game files.
 **Outcome:** during a browser game, L2 slows time and R2 speeds it up, one
 step per press.
 
+**Trimmed (3.151):** ×20 and ×50 removed after the phone test (lag); fast
+side stops at ×10, slow side unchanged.
 **Implemented (3.142):** ladder works headless with keys (5 presses each way,
 opposite trigger returns to ×1, hold/release don't change it). ×50 is
 CPU-bound (~×35 on the PC headless; the badge shows the real speed). Games

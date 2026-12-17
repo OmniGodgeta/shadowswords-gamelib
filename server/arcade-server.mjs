@@ -1893,6 +1893,40 @@ function startHostSession(cfg, game) {
 }
 const streamDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
 function jobState(job, phase, message) { job.phase = phase; job.message = message; job.updated = Date.now(); }
+// RV-05: watched time per stream job, for the launcher's Play history.
+// start = emulator running, seen = last idle-watcher tick with a viewer on
+// the stream port (10 s resolution), done = the job ended. Time nobody was
+// watching (e.g. the idle wait before a stop) is not counted. Only the job
+// id, which only its launcher holds, can read an entry.
+const STREAM_PLAYS_FILE = path.join(DATA, "stream-plays.json");
+const STREAM_PLAYS_DAYS = 14;
+const streamPlays = new Map();
+try {
+  const raw = JSON.parse(fs.readFileSync(STREAM_PLAYS_FILE, "utf8"));
+  const cut = Date.now() - STREAM_PLAYS_DAYS * 864e5;
+  for (const [id, v] of Object.entries(raw || {})) if (v && v.start > cut) streamPlays.set(id, v);
+} catch { /* first run */ }
+let streamPlaysTimer = 0;
+function saveStreamPlays() {
+  if (streamPlaysTimer) return;
+  streamPlaysTimer = setTimeout(() => {
+    streamPlaysTimer = 0;
+    const cut = Date.now() - STREAM_PLAYS_DAYS * 864e5;
+    for (const [id, v] of streamPlays) if (v.start < cut || streamPlays.size > 2000) streamPlays.delete(id);
+    fs.promises.writeFile(STREAM_PLAYS_FILE + ".tmp", JSON.stringify(Object.fromEntries(streamPlays)))
+      .then(() => fs.promises.rename(STREAM_PLAYS_FILE + ".tmp", STREAM_PLAYS_FILE))
+      .catch((e) => console.warn("stream plays not saved:", e.message));
+  }, 30000);
+  streamPlaysTimer.unref?.();
+}
+function streamPlayStart(job) {
+  if (!job || streamPlays.has(job.id)) return;
+  streamPlays.set(job.id, { sys: job.sys, start: Date.now(), seen: 0, done: 0 }); saveStreamPlays();
+}
+function streamPlaySeen(job, t) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.seen = t; saveStreamPlays(); } }
+function streamPlayDone(job) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.done = Date.now(); saveStreamPlays(); } }
+const streamPlaySecs = (p) => Math.min(43200, Math.max(0, Math.round(((p.seen || p.start) - p.start) / 1000)));
+
 function publicJob(job) { return { id: job.id, sys: job.sys, name: job.name, phase: job.phase, message: job.message, updated: job.updated, stopped: job.stopped === true, stopping: streamSlot(STREAM_SYSTEMS[job.sys].container).stopping }; }
 function monitorStreamJob(job, cfg) {
   const logs = { dreamcast: "/tmp/flycast-launch.log", naomi: "/tmp/flycast-launch.log", naomi2: "/tmp/flycast-launch.log", naomigd: "/tmp/flycast-launch.log", atomiswave: "/tmp/flycast-launch.log", xbox360: "/tmp/xenia-launch.log", ps3: "/home/ubuntu/.cache/rpcs3/RPCS3.log" };
@@ -1913,12 +1947,14 @@ function monitorStreamJob(job, cfg) {
     if (failure || (job.missedProbes >= 2 && Date.now() - job.spawned > 8000)) {
       console.warn(`stream launch failed: ${job.sys} ${job.id} ${failure ? "log: " + failure : "process gone"}`);
       jobState(job, "failed", failure || "The emulator exited before the game could start. Try again or check this game's compatibility.");
+      streamPlayDone(job);
       delete streamNowPlaying[cfg.container];
       requestStreamStop(job.sys, "failed launch", job.id);
       // Preserve the useful failure message while the stop completes.
       job.failed = true;
       return;
     }
+    if (present) streamPlayStart(job);
     if (present) jobState(job, "running", "Emulator running. Check the stream for the game screen; first boots may compile shaders.");
     if (Date.now() - job.spawned < 120000) setTimeout(check, 2000).unref?.();
   };
@@ -2018,6 +2054,7 @@ async function launchStreamGame(req, res, sys, body) {
   if (previous && previous.phase === "running") {
     previous.cancelled = true;
     jobState(previous, "replaced", "Another game was started on this console. This session has ended.");
+    streamPlayDone(previous);
     if (previous.secure) STREAM_ACCESS.revoke(previous.id);
   }
   streamJobs.set(id, job); latestStreamJob.set(cfg.container, job);
@@ -2146,6 +2183,7 @@ function stopStreamEmulator(cfg, why) {
         }
         delete streamNowPlaying[cfg.container];
         backupStreamSaves(cfg.container, "after a game stopped");
+        streamPlayDone(job);
         if (job) {
           job.stopped = true;
           if (!job.failed && job.phase !== "failed") jobState(job, "stopped", "Emulator stopped.");
@@ -2168,6 +2206,7 @@ function watchIdleStreams() {
     let viewers = 0;
     try { viewers = establishedToPort(cfg.hostPort); } catch { continue; }
     if (viewers > 0 && !s.quiesced) {
+      streamPlaySeen(latestStreamJob.get(cfg.container), t);
       s.sawViewer = true;
       s.idleSince = 0;
       s.holdUntil = 0;
@@ -2179,6 +2218,7 @@ function watchIdleStreams() {
       if (err || !String(stdout || "").trim()) {
         s.idleSince = 0;
         if (streamNowPlaying[cfg.container]) {
+          streamPlayDone(latestStreamJob.get(cfg.container));
           delete streamNowPlaying[cfg.container];
           backupStreamSaves(cfg.container, "after a game stopped");
         }
@@ -3219,6 +3259,16 @@ const server = http.createServer(async (req, res) => {
       }
       const url = issueStreamTicket(job.sys, job.id, access.member.token);
       jsonRes(res, 200, { url }); return;
+    }
+    if (P === "/stream/played" && req.method === "GET") {
+      const ids = String(u0.searchParams.get("ids") || "").split(",").filter((x) => /^[0-9a-f]{24}$/.test(x)).slice(0, 40);
+      const plays = {};
+      for (const id of ids) {
+        const p = streamPlays.get(id); if (!p) continue;
+        const orphan = !p.done && latestStreamJob.get(STREAM_SYSTEMS[p.sys]?.container)?.id !== id;
+        plays[id] = { secs: streamPlaySecs(p), start: p.start, done: !!p.done || orphan };
+      }
+      jsonRes(res, 200, { plays }); return;
     }
     if (P === "/stream/job" && req.method === "GET") {
       const job = streamJobs.get(u0.searchParams.get("id"));
