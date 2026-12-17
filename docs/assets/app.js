@@ -2979,6 +2979,34 @@ function streamControllerSetup(sys) {
   frame = requestAnimationFrame(tick);
   dialog.addEventListener("close", () => { cancelAnimationFrame(frame); returnFocus?.focus?.(); }, { once: true });
 }
+// RV-05: snapshots of this console's own saves, taken on the PC after a game
+// stops (server/stream-saves.py). Restore is a host-side step for now.
+function streamSavesPanel(sys) {
+  const status = el("p", { className: "hint", role: "status", textContent: "Checking save backups…" });
+  const btn = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Back up now" });
+  const box = el("section", { className: "pane stream-saves" }, el("h2", { textContent: "Save backups" }),
+    el("p", { textContent: "The saves this console makes (memory cards, game saves) are copied on this PC each time a game stops, if they changed. Recent copies are kept, and older ones are removed." }),
+    status, btn);
+  const load = async () => {
+    const d = await fetch(`${API}/stream/saves?sys=${encodeURIComponent(sys)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    if (!d) { status.textContent = "Save backups are unavailable right now."; btn.hidden = true; return; }
+    const last = d.snapshots[0];
+    status.textContent = last
+      ? `Last backup ${new Date(last.at).toLocaleString()} · ${last.files} file${last.files === 1 ? "" : "s"} · ${d.snapshots.length} cop${d.snapshots.length === 1 ? "y" : "ies"} kept.`
+      : "No backup yet. One is made when a game stops.";
+  };
+  btn.onclick = async () => {
+    btn.disabled = true; status.textContent = "Backing up…";
+    const r = await fetch(`${API}/stream/saves/backup?sys=${encodeURIComponent(sys)}`, { method: "POST", headers: { ...tokenHdr(), ...authHdr() } }).catch(() => null);
+    const d = r ? await r.json().catch(() => null) : null;
+    if (!r || !r.ok) toast(d?.error || "Backup failed. Check /#/status.");
+    else toast(d.status === "unchanged" ? "Saves unchanged since the last backup" : d.status === "empty" ? "This console has no saves yet" : "Saves backed up");
+    btn.disabled = false; load();
+  };
+  load();
+  return box;
+}
+
 async function routeStream(sys) {
   const token = ++state.render;
   const cfg = STREAM_SYSTEMS.find((s) => s.id === sys);
@@ -3014,7 +3042,8 @@ async function routeStream(sys) {
         el("li", { textContent: "Stream lets you change picture quality or reconnect to the same session." }),
         el("li", { textContent: "Use Exit in the stream to end the entire Big Screen session. Only one person controls this shared screen at a time." })),
       el("p", { className: "hint", textContent: "Consoles: NES, SNES, N64, Famicom Disk System, Game Boy, Game Boy Color, GBA, DS, Master System, Mega Drive, Sega CD, 32X, Game Gear, SG-1000, PlayStation, PSP, PC Engine, PC Engine CD, SuperGrafx and Neo Geo." }),
-      data.nowPlaying && !own ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null));
+      data.nowPlaying && !own ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null),
+      streamSavesPanel(sys));
     return;
   }
   if (token !== state.render) return;
@@ -3065,6 +3094,7 @@ async function routeStream(sys) {
         "Picking a game below takes over this session — or use Watch / Join as Player 2 above to join instead.") : null,
       Object.values(data.excluded || {}).some(Boolean) ? el("p", { className: "hint", textContent: `${Object.values(data.excluded).reduce((a,b) => a + b, 0)} entries hidden: ${data.excluded.packages || 0} installers or add-ons, ${data.excluded.images || 0} disc images needing preparation, ${data.excluded.duplicates || 0} duplicate ${data.excluded.duplicates === 1 ? "copy" : "copies"}, ${data.excluded.unreadable || 0} incomplete or unreadable dumps, ${data.excluded.sidecars || 0} metadata sidecars. Game files have not been deleted.` }) : null,
       search, compatibility, list)));
+  if (sys !== "pc") frag.append(el("div", { className: "wrap" }, streamSavesPanel(sys)));
   view.replaceChildren(frag);
   draw("");
 }

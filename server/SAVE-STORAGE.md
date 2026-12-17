@@ -139,3 +139,37 @@ does not show an in-game save surviving a quit and a relaunch.
 
 No backup/restore button or save-status claim should appear in the site before
 the corresponding console passes steps 1–3.
+
+## Save snapshots (3.147, 2026-12-17)
+
+`server/stream-saves.py` (installed to `~/.local/share/ssw-arcade/stream-saves.py`)
+copies each console's save paths into
+`~/.local/share/ssw-arcade/stream-saves/<sys>/<YYYYmmdd-HHMMSS>/`
+(`saves.tar.gz` + `manifest.json` with size and SHA-256 per file). It lives
+under `ssw-arcade` because arcade-server's unit is `ProtectHome=read-only`
+with only that folder writable.
+
+- arcade-server runs it after a stream game stops (confirmed stop or the idle
+  watcher seeing the emulator gone); unchanged saves are not stored again.
+  Newest 10 kept, Xbox HDD image 3. A stream page shows the last backup and
+  has Back up now (refused while a game runs).
+- Container consoles are read with `docker cp`, which works on a stopped
+  container. Never copied: 3DS `sysdata`, Wii U keys, Dreamcast/Naomi BIOS
+  and arcade zips, Xenia caches (only `content/` and `cache1/savegame*.bin`).
+- First snapshot 2026-12-17 held: Super Smash Bros. Melee card file (GC),
+  two Wii U titles' saves, Mario Kart 7 (3DS), Dreamcast VMUs and Naomi
+  EEPROM/NVMEM, Xenia `savegame0/1.bin`, the four LittleBigPlanet files,
+  PCSX2 memory cards, 137 Switch save files, 269 Big Screen RetroArch saves,
+  the xemu HDD (1.1 GB, 762 MB compressed).
+- The `-legacy` containers (replaced 2026-12-15) hold fewer save files than
+  the current ones; nothing was found only in a legacy container.
+
+**Restore is host-side only for now:**
+`python3 -I ~/.local/share/ssw-arcade/stream-saves.py restore <sys> <id>` shows
+what would be written; add `--yes` to do it. It refuses while the console's
+container (or desktop PCSX2 / lichii) is running, snapshots the current
+saves first, checks every file's SHA-256 before writing, and puts the
+snapshot's files back without deleting newer ones. Round-trip checked on
+GameCube (identical snapshot back into the stopped container, hash
+unchanged). A site restore button still waits for the per-console in-game
+save/load check in the gate above.

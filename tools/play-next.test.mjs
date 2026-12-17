@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../docs/assets/app.js', import.meta.url), 'utf8');
-const start = source.indexOf('const playNextList =');
+const start = source.indexOf('// RV-07: personal lists');
 const end = source.indexOf('const streamRecentList =', start);
 const code = source.slice(start, end);
 
@@ -54,8 +54,8 @@ test('signed-out Play next data is device-local and invalid records are discarde
 });
 
 test('Play next page adds, renames, reorders, removes and labels unavailable entries', async () => {
-  const routeStart = source.indexOf('async function routePlayNext()');
-  const routeEnd = source.indexOf('function cloudSaveTile(', routeStart);
+  const routeStart = source.indexOf('async function routePlayNext(');
+  const routeEnd = source.indexOf('async function routeSharedList(', routeStart);
   const routeCode = source.slice(routeStart, routeEnd);
   const nodes = [];
   const node = (tag, props = {}, ...children) => {
@@ -75,6 +75,9 @@ test('Play next page adds, renames, reorders, removes and labels unavailable ent
     getSystem: async () => [{ id: 'one', name: 'One', file: 'one.sfc' }],
     playNextList: () => structuredClone(stored), savePlayNext: value => { stored = structuredClone(value); },
     favList: () => favorites, signedIn: () => true,
+    SHELVES: [{ key: 'next', title: 'Play next' }, { key: 'done', title: 'Finished' }, { key: 'coop', title: 'Couch co-op' }],
+    shelfDef: key => ({ next: { key: 'next' }, done: { key: 'done' }, coop: { key: 'coop' } })[key] || { key: 'next' },
+    AUTH: { user: { settings: {} } }, apiAuth: () => Promise.resolve(),
     sysName: () => 'SNES', favTile: game => node('a', { className: 'tile', textContent: game.name }),
     coverArt: () => node('div', { className: 'tile-art' }),
     el: node, toast() {}, location: { hash: '#/play-next' },
@@ -96,4 +99,16 @@ test('Play next page adds, renames, reorders, removes and labels unavailable ent
   assert.deepEqual(stored.games.map(g => g.id), ['one', 'missing', 'two']);
   nodes.find(n => n.tag === 'button' && n.textContent === 'Remove').onclick();
   assert.equal(stored.games.length, 2);
+});
+
+test('Finished and Couch co-op are separate account settings, and toggleShelf adds then removes', () => {
+  const user = { settings: {} };
+  const { context, updates } = fixture(user);
+  assert.equal(context.toggleShelf('done', { sys: 'nes', id: 5, name: 'Zelda' }), true);
+  assert.equal(user.settings.shelfDone.games[0].id, '5');
+  assert.equal(user.settings.playNext, undefined);
+  assert.deepEqual(Object.keys(updates[0][1].settings), ['shelfDone']);
+  assert.equal(context.toggleShelf('done', { sys: 'nes', id: '5', name: 'Zelda' }), false);
+  assert.equal(user.settings.shelfDone.games.length, 0);
+  assert.equal(vm.runInContext("playNextList('coop').title", context), 'Couch co-op');
 });

@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.147 — RV-05: snapshots of streamed consoles' saves (2026-12-17)
+- New `server/stream-saves.py`: snapshots of each streamed console's own
+  saves (PS2 cards, Dolphin, Cemu, Panda3DS, Flycast, Xenia, RPCS3, xemu
+  HDD, Switch, Big Screen) in `~/.local/share/ssw-arcade/stream-saves/`,
+  with per-file SHA-256. Key material and BIOS are filtered out. Details and
+  the host-side restore command: `server/SAVE-STORAGE.md`.
+- Server (live copy synced): a snapshot after every stream game stops
+  (skipped when unchanged); `GET /stream/saves?sys=`,
+  `POST /stream/saves/backup?sys=` (refused while a game runs).
+- Stream pages: "Save backups" panel with the last backup time and Back up
+  now (not on PC games).
+- Why: six consoles kept saves only in container writable layers (lost if
+  a container is recreated); they now have copies on the host.
+- Fixed `tools/play-next.test.mjs` for the 3.144 lists (it no longer found
+  the code) and added a Finished/Couch co-op test: 5/5 pass.
+- Verified: first snapshot of all 10, unchanged re-run skipped, GameCube
+  restore round trip, Big Screen idle stop → automatic snapshot 3 s later,
+  panel at 390 px.
+
 ## 3.146 — RV-07: read-only share links for lists (2026-12-17)
 - A signed-in list page has "Share a read-only link": it stores a random
   128-bit id in the account's `settings.listShares[<list>]` and shows

@@ -594,7 +594,10 @@ mid-game Save and Quit yet.
 backed up automatically and on Exit, newest 5 per game, with Back up /
 Restore in the in-game Saves menu and a list on the Saves page. Verified on
 SNES; other cores use the same EmulatorJS save path but are untested.
-Streamed consoles' native saves are still open (see SAVE-STORAGE.md).
+**Streamed saves (3.147):** automatic host snapshots of every streamed
+console's saves after each game, Back up now on stream pages, host-side
+restore (SAVE-STORAGE.md). Left: a site restore button per console once
+that console passes an in-game save → quit → load check.
 **Dependencies:** RV-01 save-survival check and reliable identity/session handling.
 **Done when:** progress survives quit/relaunch, a backup can be restored, and one
 user's native saves cannot silently replace another's. Exit must remain prompt;

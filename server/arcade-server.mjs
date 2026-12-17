@@ -1845,6 +1845,21 @@ function serveStreamList(req, res, sys) {
 }
 const streamJobs = new Map();
 const latestStreamJob = new Map();
+// RV-05: snapshots of streamed consoles' native saves (server/stream-saves.py,
+// installed to DATA). Taken after a game stops; unchanged saves are skipped.
+const STREAM_SAVES_TOOL = path.join(DATA, "stream-saves.py");
+const streamSavesBusy = new Set();
+const streamSavesTool = (args, timeout = 600000) => new Promise((resolve) => execFile("python3", ["-I", STREAM_SAVES_TOOL, ...args],
+  { timeout, maxBuffer: 4 << 20 }, (error, stdout) => { let data = null; try { data = JSON.parse(stdout); } catch { /* */ } resolve({ error, data }); }));
+function backupStreamSaves(container, reason) {
+  if (streamSavesBusy.has(container) || !fs.existsSync(STREAM_SAVES_TOOL)) return Promise.resolve({ busy: true });
+  streamSavesBusy.add(container);
+  return streamSavesTool(["backup", container, reason]).then((r) => {
+    const out = (r.data || []).map((x) => `${x.sys}:${x.status}`).join(" ");
+    console.log(`stream saves: ${container} ${out || "error " + (r.error?.message || "").slice(0, 120)}`);
+    return r;
+  }).finally(() => streamSavesBusy.delete(container));
+}
 const dockerCall = args => new Promise(resolve => execFile("docker", args, { timeout: 10000, maxBuffer: 128 * 1024 }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
 const bigScreenUnit = "retroverse-bigscreen-session";
 const userServiceCall = args => new Promise(resolve => execFile("systemctl", ["--user", ...args], {
@@ -2130,6 +2145,7 @@ function stopStreamEmulator(cfg, why) {
           return;
         }
         delete streamNowPlaying[cfg.container];
+        backupStreamSaves(cfg.container, "after a game stopped");
         if (job) {
           job.stopped = true;
           if (!job.failed && job.phase !== "failed") jobState(job, "stopped", "Emulator stopped.");
@@ -2162,7 +2178,10 @@ function watchIdleStreams() {
       if (s.stopping) return;
       if (err || !String(stdout || "").trim()) {
         s.idleSince = 0;
-        if (streamNowPlaying[cfg.container]) delete streamNowPlaying[cfg.container];
+        if (streamNowPlaying[cfg.container]) {
+          delete streamNowPlaying[cfg.container];
+          backupStreamSaves(cfg.container, "after a game stopped");
+        }
         return;
       }
       try {
@@ -3211,6 +3230,22 @@ const server = http.createServer(async (req, res) => {
         if (!slot.sawViewer && !slot.quiesced && !slot.stopping) slot.holdUntil = Math.max(slot.holdUntil || 0, until);
       }
       jsonRes(res, 200, publicJob(job)); return;
+    }
+    if (P === "/stream/saves" && req.method === "GET") {
+      const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];
+      if (!cfg || cfg.container === "selkies-esde" && u0.searchParams.get("sys") === "pc") { jsonRes(res, 404, { error: "No save backups for this console." }); return; }
+      const r = await streamSavesTool(["list", cfg.container], 30000);
+      const list = r.data ? Object.values(r.data)[0] || [] : null;
+      jsonRes(res, list ? 200 : 500, list ? { snapshots: list, busy: streamSavesBusy.has(cfg.container) } : { error: "Backup list unavailable." }); return;
+    }
+    if (P === "/stream/saves/backup" && req.method === "POST") {
+      if (rateLimited(req, res, 6, 60000, "saves")) return;
+      const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];
+      if (!cfg || u0.searchParams.get("sys") === "pc") { jsonRes(res, 404, { error: "No save backups for this console." }); return; }
+      if (streamNowPlaying[cfg.container]) { jsonRes(res, 409, { error: "A game is running. Saves are backed up automatically when it stops." }); return; }
+      const r = await backupStreamSaves(cfg.container, "manual");
+      const x = (r.data || [])[0];
+      jsonRes(res, x ? 200 : r.busy ? 409 : 500, x || { error: r.busy ? "A backup is already running." : "Backup failed." }); return;
     }
     if (P === "/stream/status" && req.method === "GET") {
       const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];
