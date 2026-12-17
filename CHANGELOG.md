@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.143 — RV-17: PC games preview (Geometry Wars ×2) (2026-12-17)
+- New stream system `pc` (Play → "PC games · Preview", `#/stream/pc`):
+  Geometry Wars: Retro Evolved and Geometry Wars 3: Dimensions Evolved run
+  through Proton on Big Screen's Selkies display. See
+  `server/selkies-pc/README.md` (session unit, env, why Steam must run on
+  the host desktop, audio/input routing).
+- Server (live copy synced): host sessions are per system (`unit`,
+  `script`); `pc` lists `DATA/pc/games.json` (only games whose exe exists);
+  starting either host session stops the other.
+- Fixed while testing: one `systemctl stop` naming an unloaded unit failed
+  as a whole and left the PC game running; the idle watcher probed only Big
+  Screen's unit on the shared container. Both now check every host unit.
+- Verified: launch from the site, 1280×720 picture on the GPU, audio in the
+  stream, stream gamepad moves the menu, game-to-game replace, idle stop,
+  Big Screen launch/idle stop unchanged.
+
 ## Arcade import — 272 replacement sets (2026-12-17, no site version change)
 - Hermes collected replacement sets with `tools/arcade-find-prompt.md`
   (checked with the new `tools/arcade-verify.py`, which runs arcade-meta's

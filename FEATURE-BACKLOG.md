@@ -372,6 +372,11 @@ Screen, with Exit closing the game, for the games that pass a check.
   1280×720 mode for the game window, VRAM guard before launch, and the
   arcade-server launch/Exit route + Play tiles.
 
+**First slice implemented (3.143):** `#/stream/pc` with both Geometry Wars
+games; launch, picture, audio, stream gamepad input, replace and idle stop
+verified headless (`server/selkies-pc/README.md`). Next: physical phone +
+controller, GW3 multi-seat, then heavier games (VRAM check each).
+
 ## Requested 2026-12-16 — RV-18: browser consoles have no sound
 
 **Reported by the owner:** no sound on CPS1, N64, NES, Game Boy, SNES and

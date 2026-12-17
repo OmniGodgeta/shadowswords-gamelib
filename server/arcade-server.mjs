@@ -1498,6 +1498,16 @@ const STREAM_SYSTEMS = {
     container: "selkies-esde", hostPort: 8102, hostSession: true,
     url: "https://retroverse.tail51f9d6.ts.net:8736/",
     hostRoot: DATA, containerRoot: "/tmp", killPattern: "retroverse-bigscreen-session",
+    unit: "retroverse-bigscreen-session", script: path.join(DATA, "bigscreen/session.py"),
+  },
+  // RV-17: PC games (Steam via Proton) on the same Selkies display as Big
+  // Screen; one of the two runs at a time. Games: DATA/pc/games.json
+  // (server/selkies-pc/setup.py installs it).
+  pc: {
+    container: "selkies-esde", hostPort: 8102, hostSession: true, catalog: true,
+    url: "https://retroverse.tail51f9d6.ts.net:8736/",
+    hostRoot: DATA, containerRoot: "/tmp", killPattern: "retroverse-pc-session",
+    unit: "retroverse-pc-session", script: path.join(DATA, "pc/session.py"),
   },
   ps2: {
     container: "selkies-ps2",
@@ -1722,6 +1732,13 @@ const streamCatalogCache = new Map();
 function catalogFor(sys) {
   const cfg = STREAM_SYSTEMS[sys];
   if (!cfg) return { games: [], excluded: {} };
+  if (cfg.hostSession && cfg.catalog) {
+    try {
+      const games = JSON.parse(fs.readFileSync(path.join(DATA, "pc/games.json"), "utf8")).games || [];
+      return { games: games.filter((g) => { try { return fs.statSync(path.join(g.dir, g.exe)).isFile(); } catch { return false; } })
+        .map(({ file, name, year, desc, players }) => ({ file, name, year, desc, players, img: `media/pc/${file}.jpg` })), excluded: {} };
+    } catch { return { games: [], excluded: {} }; }
+  }
   if (cfg.hostSession) return { games: [{ file: "es-de", name: "Open ES-DE", desc: "Big Screen prototype" }], excluded: {} };
   const cached = streamCatalogCache.get(sys);
   if (cached && Date.now() - cached.at < 30000) return cached.data;
@@ -1739,7 +1756,7 @@ async function discoveryCatalogs() {
   if (!streamDiscoveryBuild) streamDiscoveryBuild = (async () => {
     const catalogs = {};
     for (const [sys, cfg] of Object.entries(STREAM_SYSTEMS)) {
-      if (cfg.hostSession) continue;
+      if (cfg.hostSession && !cfg.catalog) continue;
       catalogs[sys] = listStreamGames(sys);
       // Cold drive scans must not block unrelated API requests for the
       // entire cross-console search. Reuse this index for five minutes.
@@ -1772,17 +1789,27 @@ const userServiceCall = args => new Promise(resolve => execFile("systemctl", ["-
 }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
 async function streamProbe(cfg) {
   if (!cfg.hostSession) return dockerCall(["exec", cfg.container, "pgrep", "-fa", cfg.killPattern]);
-  const result = await userServiceCall(["is-active", bigScreenUnit]);
+  // Any host session on this container counts: the idle watcher probes
+  // with the container's first system (Big Screen) and must still see a PC game.
+  const units = hostUnits(cfg);
+  const result = await userServiceCall(["is-active", ...units]);
+  const states = result.stdout.trim().split(/\s+/);
+  const active = units.filter((_, i) => states[i] === "active");
   // systemctl uses exit 3/4 for an inactive/missing transient unit.
-  if (result.error && [3, 4].includes(result.error.code)) return { error: { code: 1 }, stdout: "" };
-  return { error: result.error, stdout: result.stdout.trim() === "active" ? `1 ${cfg.killPattern}` : "" };
+  if (!active.length) return result.error && ![3, 4].includes(result.error.code) ? { error: result.error, stdout: "" } : { error: { code: 1 }, stdout: "" };
+  return { error: null, stdout: active.map((u) => `1 ${u}`).join("\n") };
 }
+// Host sessions share one display: stopping either stops every host unit on
+// that container, so a PC game and Big Screen never run together.
+const hostUnits = (cfg) => [...new Set(Object.values(STREAM_SYSTEMS).filter((c) => c.hostSession && c.container === cfg.container).map((c) => c.unit))];
+// One `systemctl stop` per unit: a single call naming a unit that isn't
+// loaded failed as a whole and left the other session running (2026-12-17).
 const streamTerminate = (cfg, force = false) => cfg.hostSession
-  ? userServiceCall(["stop", bigScreenUnit])
+  ? Promise.all(hostUnits(cfg).map((u) => userServiceCall(["stop", u]))).then((r) => r.find((x) => !x.error) || r[0])
   : dockerCall(["exec", cfg.container, "pkill", force ? "-KILL" : "-TERM", "-f", cfg.killPattern]);
-function startBigScreen() {
-  return new Promise(resolve => execFile("systemd-run", ["--user", `--unit=${bigScreenUnit}`, "--collect",
-    "--property=KillMode=control-group", "--property=TimeoutStopSec=5s", "/usr/bin/python3", path.join(DATA, "bigscreen/session.py")], {
+function startHostSession(cfg, game) {
+  return new Promise(resolve => execFile("systemd-run", ["--user", `--unit=${cfg.unit}`, "--collect",
+    "--property=KillMode=control-group", "--property=TimeoutStopSec=8s", "/usr/bin/python3", cfg.script, ...(cfg.catalog ? [game.file] : [])], {
     timeout: 15000, env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` },
   }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
 }
@@ -1945,7 +1972,7 @@ async function launchStreamGame(req, res, sys, body) {
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     jobState(job, "starting", "Starting the emulator…");
     const shellPath = containerPath.replace(/'/g, `'\\''`);
-    const started = cfg.hostSession ? await startBigScreen() : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
+    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
     if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
     job.spawned = Date.now();
@@ -3051,7 +3078,7 @@ const server = http.createServer(async (req, res) => {
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
     if (P === "/stream/game" && req.method === "GET") {
       const sys = u0.searchParams.get("sys"), cfg = STREAM_SYSTEMS[sys];
-      const game = cfg && !cfg.hostSession && listStreamGames(sys).find(g => g.file === u0.searchParams.get("file"));
+      const game = cfg && (!cfg.hostSession || cfg.catalog) && listStreamGames(sys).find(g => g.file === u0.searchParams.get("file"));
       if (!game) { jsonRes(res, 404, { error: "This game is not in the prepared streaming catalog. It may have moved or become unavailable." }); return; }
       jsonRes(res, 200, {game, nowPlaying: streamNowPlaying[cfg.container] || null}); return;
     }

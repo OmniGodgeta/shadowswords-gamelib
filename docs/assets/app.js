@@ -2858,6 +2858,7 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 // this site's netplay layer) for video/input.
 const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "bigscreen", name: "Big Screen", icon: "▣" },
+  { id: "pc", name: "PC games", icon: "🖥" },
   { id: "ps2", name: "PlayStation 2", icon: "🎮" },
   { id: "gc", name: "GameCube", icon: "🎮" },
   { id: "wii", name: "Wii", icon: "🎮" },
@@ -3009,7 +3010,9 @@ async function routeStream(sys) {
   shareActions.push({ label: "Controller setup", onClick: e => { e.preventDefault(); streamControllerSetup(sys); } });
   frag.append(hero({
     kicker: "Streamed", title: cfg.name,
-    desc: `${data.games.length.toLocaleString()} games, read straight off shadow's own drive — nothing to download. ` +
+    desc: sys === "pc"
+      ? `${data.games.length} PC game${data.games.length === 1 ? "" : "s"} from shadow's Steam library, streamed live (preview). One game at a time, shared with Big Screen. Use Stream for picture presets and reconnect, and Exit to quit.`
+      : `${data.games.length.toLocaleString()} games, read straight off shadow's own drive — nothing to download. ` +
       "The real emulator runs there and streams to you live; only one game runs at a time. Use Stream for picture presets and reconnect, and Exit to quit. Closing your host stream stops it on shadow.",
     art: sysArt(meta(sys)),
     actions: shareActions,
@@ -3273,7 +3276,7 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   dialog.addEventListener("cancel", e => { if (!session.opened) { e.preventDefault(); stop(); } });
   dialog.addEventListener("close", () => { session.closed = true; }, { once: true });
   actions.append(open, quit, el("button", { className: "btn", type: "button", textContent: "Controller setup", onclick: () => streamControllerSetup(sys) }), retry, done);
-  dialog.append(phase, bar, message, el("p", { className: "hint", textContent: sys === "bigscreen" ? "Choose Open game stream when ready. Use Touch controls on a phone, Library to return from a game, and Exit to end the session." : "When preparation finishes, choose Open game stream. First-time PS3 launches may take several minutes to prepare graphics. Keep this page open until you enter the stream." }), actions);
+  dialog.append(phase, bar, message, el("p", { className: "hint", textContent: sys === "bigscreen" ? "Choose Open game stream when ready. Use Touch controls on a phone, Library to return from a game, and Exit to end the session." : sys === "pc" ? "Choose Open game stream when ready. A Steam game can take up to a minute to appear the first time. Use a controller or Touch controls, and Exit in the stream to close the game." : "When preparation finishes, choose Open game stream. First-time PS3 launches may take several minutes to prepare graphics. Keep this page open until you enter the stream." }), actions);
   const fail = e => {
     if (session.cancelled) return;
     try { win?.close(); } catch { /* already closed */ }
@@ -4835,7 +4838,7 @@ async function routePlay() {
       { label: "Pick a ROM file", primary: true, onClick: () => $("#rom-input")?.click() },
       { label: "🎲 Surprise me", href: "#/play/random" },
       { label: "Netplay", href: "#/netplay" },
-      ...(SELF_HOSTED ? [{ label: "Big Screen · Preview", href: "#/stream/bigscreen" }] : []),
+      ...(SELF_HOSTED ? [{ label: "Big Screen · Preview", href: "#/stream/bigscreen" }, { label: "PC games · Preview", href: "#/stream/pc" }] : []),
     ],
   }));
   // Same "Continue playing" shelf as Home, so you can resume without leaving Play.
