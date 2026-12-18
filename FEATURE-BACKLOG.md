@@ -22,6 +22,12 @@ small first slices below instead of starting several large features at once.
   invites, Watch and Player 2 links already exist. New work below extends them.
 - Achievement listings and existing RetroAchievements progress are implemented;
   the current browser emulator cannot submit new unlocks.
+- **Double-check 2026-12-18 (3.154):** the listing had silently broken (RA's
+  hash lookup now refuses unregistered clients, and whole-file MD5s missed
+  headered/zipped/byte-swapped ROMs). Fixed: RA-style hashing on the server
+  + per-console hash lists from the web API. New **My achievements** page
+  (`#/achievements`). Still open: a check with a real account (owner's own
+  key on the phone), and in-game unlocks (see RV-04 below).
 - The app has native party-call handoff code. Reliability needs testing across
   lifecycle transitions; this is no longer a request to build handoff from zero.
 - Controller detection is local to the browser. Physical-controller input,

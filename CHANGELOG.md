@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.154 — RetroAchievements double-check: matching fixed, My achievements page (2026-12-18)
+- **Found broken:** the ROM → game lookup (`dorequest.php?r=gameid`) now
+  answers `403 unsupported_client` to anything but registered emulators, so
+  the in-game achievement list never matched a game. Matching now uses
+  `API_GetGameList?i=<console>&h=1&f=1` with the user's own key; the
+  hash → game id map is cached per console for a week (refetched once for an
+  unknown hash after a day).
+- **Found wrong for many ROMs:** `/rom/md5` hashed the whole file. New
+  `/rom/md5?ra=1` (server, live) hashes the RetroAchievements way: iNES/FDS,
+  SNES copier, PC Engine, Lynx and 7800 headers stripped, N64 byte order
+  normalised, zipped ROMs hashed from the largest file inside; disc systems
+  answer 422 (not supported). Checked against known hashes: SMB
+  `8e3630186e35…` (header stripped), SMW `cdd3c8c37322…`, SM64
+  `20b854b23920…`, Sonic 1 from its zip `1bc674be034e…`.
+- **New: My achievements** (`#/achievements`, profile hub link 🏆): the
+  owner's RetroAchievements section inside RetroVerse (their site sends
+  `X-Frame-Options: SAMEORIGIN`, so it cannot be framed): avatar, hardcore
+  and softcore points, rank, mastered/beaten count, 20 most recent unlocks,
+  and progress for up to 200 games, with links out to retroachievements.org.
+  Read on the device with the user's key. Verified headless with mocked API
+  responses at 390 px (no overflow); real-account check pending.
+
 ## Console streams fill the whole phone screen (2026-12-18, no site bump)
 - Owner's choice: stretch to fill. The overlay pins console streams to 720
   lines in the screen's own shape (phone 2238x1080 -> 1496x720) and scales

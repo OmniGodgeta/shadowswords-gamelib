@@ -211,6 +211,59 @@ function romFile(sys, rel) {
   if (full !== realBase && !full.startsWith(realBase + path.sep)) return null;
   return full;
 }
+// RetroAchievements identifies a cartridge game by an MD5 of the ROM data
+// with copier/emulator headers removed and N64 byte order normalised; a
+// zipped ROM is hashed from the file inside. Disc systems use a different
+// scheme and are not supported here.
+const RA_HASH_SYSTEMS = new Set(["nes", "fds", "snes", "satellaview", "sufami", "n64", "gb", "gbc", "gba",
+  "genesis", "megadrive", "mastersystem", "gamegear", "sg-1000", "sega32x", "pcengine", "supergrafx",
+  "atari2600", "atari7800", "atarilynx", "virtualboy", "ngp", "ngpc", "wonderswan", "wonderswancolor",
+  "colecovision", "intellivision", "vectrex", "pokemini", "supervision", "megaduck", "channelf", "odyssey2", "msx", "msx1", "msx2", "nds"]);
+function unzipFirstRom(buf) {
+  // Central directory: pick the largest file entry (the ROM, not a readme).
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return null;
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16), best = null;
+  for (let n = 0; n < count && off + 46 <= buf.length; n++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) return null;
+    const method = buf.readUInt16LE(off + 10), csize = buf.readUInt32LE(off + 20), usize = buf.readUInt32LE(off + 24);
+    const nlen = buf.readUInt16LE(off + 28), xlen = buf.readUInt16LE(off + 30), clen = buf.readUInt16LE(off + 32);
+    const local = buf.readUInt32LE(off + 42);
+    const name = buf.toString("latin1", off + 46, off + 46 + nlen);
+    if (!name.endsWith("/") && (!best || usize > best.usize)) best = { method, csize, usize, local, name };
+    off += 46 + nlen + xlen + clen;
+  }
+  if (!best || best.usize > 128 * 1024 * 1024) return null;
+  const lo = best.local;
+  if (buf.readUInt32LE(lo) !== 0x04034b50) return null;
+  const start = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28);
+  const data = buf.subarray(start, start + best.csize);
+  if (best.method === 0) return data;
+  if (best.method === 8) return zlib.inflateRawSync(data);
+  return null;
+}
+function raRomData(sys, buf) {
+  if (sys === "nes" && buf.length > 16 && buf.toString("latin1", 0, 4) === "NES\x1a") return buf.subarray(16);
+  if (sys === "fds" && buf.length > 16 && buf.toString("latin1", 0, 4) === "FDS\x1a") return buf.subarray(16);
+  if (["snes", "satellaview", "sufami"].includes(sys) && buf.length % 8192 === 512) return buf.subarray(512);
+  if (["pcengine", "supergrafx"].includes(sys) && buf.length % 131072 === 512) return buf.subarray(512);
+  if (sys === "atarilynx" && buf.length > 64 && buf.toString("latin1", 0, 5) === "LYNX\0") return buf.subarray(64);
+  if (sys === "atari7800" && buf.length > 128 && buf.toString("latin1", 1, 10) === "ATARI7800") return buf.subarray(128);
+  if (sys === "n64" && buf.length >= 4) {
+    const out = Buffer.from(buf);
+    if (buf[0] === 0x37) { for (let i = 0; i + 1 < out.length; i += 2) { out[i] = buf[i + 1]; out[i + 1] = buf[i]; } return out; }
+    if (buf[0] === 0x40) { for (let i = 0; i + 3 < out.length; i += 4) { out[i] = buf[i + 3]; out[i + 1] = buf[i + 2]; out[i + 2] = buf[i + 1]; out[i + 3] = buf[i]; } return out; }
+  }
+  return buf;
+}
+function raHash(sys, full) {
+  let buf = fs.readFileSync(full);
+  if (/\.zip$/i.test(full)) { buf = unzipFirstRom(buf); if (!buf) return null; }
+  else if (/\.(7z|rar)$/i.test(full)) return null;
+  return crypto.createHash("md5").update(raRomData(sys, buf)).digest("hex");
+}
 function romMd5(req, res, u) {
   const sys = u.searchParams.get("sys") || "";
   const rel = u.searchParams.get("file") || "";
@@ -219,6 +272,18 @@ function romMd5(req, res, u) {
   let st;
   try { st = fs.statSync(full); } catch { jsonRes(res, 404, { error: "not found" }); return; }
   if (!st.isFile() || st.size > 512 * 1024 * 1024) { jsonRes(res, 413, { error: "too large to hash" }); return; }
+  if (u.searchParams.get("ra") === "1") {
+    if (!RA_HASH_SYSTEMS.has(sys)) { jsonRes(res, 422, { error: "RetroAchievements hashing for this system is not supported" }); return; }
+    if (st.size > 160 * 1024 * 1024) { jsonRes(res, 413, { error: "too large to hash" }); return; }
+    const rkey = `ra:${full}:${st.mtimeMs}:${st.size}`;
+    let md5 = ROM_MD5.get(rkey);
+    if (!md5) {
+      try { md5 = raHash(sys, full); } catch { md5 = null; }
+      if (!md5) { jsonRes(res, 422, { error: "could not read this ROM for RetroAchievements" }); return; }
+      ROM_MD5.set(rkey, md5);
+    }
+    jsonRes(res, 200, { md5, ra: true }); return;
+  }
   const key = `${full}:${st.mtimeMs}:${st.size}`;
   const hit = ROM_MD5.get(key);
   if (hit) { jsonRes(res, 200, { md5: hit }); return; }

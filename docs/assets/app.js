@@ -8162,22 +8162,145 @@ async function raTest(btn, status) {
   }
 }
 let raGame = null;
+// RetroVerse system -> RetroAchievements console id (cartridge systems the
+// server can hash the RetroAchievements way: headers stripped, N64 byte order
+// normalised, zipped ROMs hashed from the file inside).
+const RA_CONSOLES = { genesis: 1, megadrive: 1, n64: 2, snes: 3, satellaview: 3, sufami: 3, gb: 4, gba: 5, gbc: 6,
+  nes: 7, fds: 7, pcengine: 8, supergrafx: 8, sega32x: 10, mastersystem: 11, atarilynx: 13, ngp: 14, ngpc: 14,
+  gamegear: 15, nds: 18, pokemini: 24, atari2600: 25, virtualboy: 28, msx: 29, msx1: 29, msx2: 29, "sg-1000": 33,
+  colecovision: 44, intellivision: 45, vectrex: 46, atari7800: 51, wonderswan: 53, wonderswancolor: 53,
+  odyssey2: 23, channelf: 57, supervision: 63, megaduck: 69 };
+const RA_MEDIA = "https://media.retroachievements.org";
+const raUrl = (endpoint, params) => {
+  const p = prefs();
+  const q = new URLSearchParams({ ...params, y: p.raKey || "" });
+  if (p.raUser && !("u" in params) && endpoint !== "API_GetGameList") q.set("u", p.raUser);
+  return `https://retroachievements.org/API/${endpoint}.php?${q}`;
+};
+async function raFetch(endpoint, params = {}) {
+  const r = await fetch(raUrl(endpoint, params), { cache: "no-store" });
+  if (r.status === 401 || r.status === 403) throw new Error("RetroAchievements rejected the username or web API key.");
+  if (!r.ok) throw new Error(`RetroAchievements returned HTTP ${r.status}.`);
+  return r.json();
+}
+// The old hash lookup (dorequest.php?r=gameid) now answers 403 to anything
+// that is not a registered emulator, so match against the console's game
+// list instead (API_GetGameList with hashes, games with achievements only).
+// The hash -> game id map is cached per console for a week; a hash not in
+// the cache refetches once if the cache is a day old (new sets appear).
+const raHashMaps = {};
+async function raGameIdForHash(consoleId, md5) {
+  const key = `ra-hashes-${consoleId}`;
+  let c = raHashMaps[consoleId] || LS.get(key, null);
+  const age = c ? Date.now() - (c.t || 0) : Infinity;
+  if (c && age < 7 * 864e5 && (c.m[md5] || age < 864e5)) { raHashMaps[consoleId] = c; return c.m[md5] || 0; }
+  const list = await raFetch("API_GetGameList", { i: consoleId, h: 1, f: 1 });
+  const m = {};
+  for (const g of Array.isArray(list) ? list : []) for (const h of g.Hashes || []) m[String(h).toLowerCase()] = g.ID;
+  c = { t: Date.now(), m };
+  raHashMaps[consoleId] = c;
+  try { LS.set(key, c); } catch { /* too big for this device's storage: memory only */ }
+  return m[md5] || 0;
+}
 async function raPrepare(sys, file) {
   raGame = null;
   const p = prefs();
   if (!p.raEnabled || !p.raUser || !p.raKey || !file || sys === "upload") return;
+  const consoleId = RA_CONSOLES[sys];
+  if (!consoleId) return;
   try {
-    const md = await fetch(`${API}/rom/md5?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(file)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
+    const md = await fetch(`${API}/rom/md5?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(file)}&ra=1`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
     if (!md?.md5) return;
-    const idRes = await fetch(`https://retroachievements.org/dorequest.php?r=gameid&m=${md.md5}`, { cache: "no-store" }).then((r) => r.json());
-    const gameId = idRes?.GameID || idRes?.gameId;
+    const gameId = await raGameIdForHash(consoleId, md.md5.toLowerCase());
     if (!gameId) { toast("RetroAchievements has no set for this ROM"); return; }
-    const info = await fetch(`https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?g=${encodeURIComponent(gameId)}&u=${encodeURIComponent(p.raUser)}&y=${encodeURIComponent(p.raKey)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null);
+    const info = await raFetch("API_GetGameInfoAndUserProgress", { g: gameId });
     const ach = Object.values(info?.Achievements || {})
       .sort((a, b) => (b.DateEarned ? 1 : 0) - (a.DateEarned ? 1 : 0) || (a.DisplayOrder || 0) - (b.DisplayOrder || 0));
-    raGame = { title: info?.Title || "", earned: ach.filter((a) => a.DateEarned).length, total: ach.length, ach };
+    raGame = { id: gameId, title: info?.Title || "", earned: ach.filter((a) => a.DateEarned).length, total: ach.length, ach };
     if (raGame.total) toast(`${raGame.earned} of ${raGame.total} achievements`);
-  } catch { /* the hash or the site was unreachable */ }
+  } catch { /* the ROM, the network or RetroAchievements was unavailable */ }
+}
+// "My achievements": the owner's own RetroAchievements section inside
+// RetroVerse (their site refuses to be framed: X-Frame-Options SAMEORIGIN).
+// Everything is read on this device with the user's own web API key.
+async function routeAchievements() {
+  const token = ++state.render;
+  spinner();
+  document.title = "My achievements — RetroVerse";
+  const p = prefs();
+  const frag = document.createDocumentFragment();
+  frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 0" },
+    el("div", { className: "shelf-head" }, el("h2", { textContent: "My achievements" }))));
+  const wrap = el("div", { className: "wrap" });
+  frag.append(wrap);
+  const back = el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;padding:18px 0 40px" },
+    el("a", { className: "btn btn-ghost", href: "#/profile", textContent: "Back to profile" }));
+  if (!p.raUser || !p.raKey) {
+    wrap.append(el("p", { className: "hint", textContent: "Connect your RetroAchievements account to see your points, recent unlocks and game progress here. The key stays on this device." }),
+      raSettingsForm(),
+      el("button", { className: "btn btn-primary", style: "margin-top:12px", textContent: "Show my achievements", onclick: () => routeAchievements() }), back);
+    view.replaceChildren(frag); return;
+  }
+  let sum, prog;
+  try {
+    [sum, prog] = await Promise.all([
+      raFetch("API_GetUserSummary", { g: 10, a: 20 }),
+      raFetch("API_GetUserCompletionProgress", { c: 200 }),
+    ]);
+  } catch (e) {
+    if (token !== state.render) return;
+    wrap.append(el("p", { className: "hint", textContent: `${e?.message || e} Check the account below.` }), raSettingsForm(), back);
+    view.replaceChildren(frag); return;
+  }
+  if (token !== state.render) return;
+  const media = (path) => path ? (String(path).startsWith("http") ? path : RA_MEDIA + path) : "";
+  const site = (path) => `https://retroachievements.org${path}`;
+  const stat = (n, l) => el("div", { className: "stat" },
+    el("div", { className: "stat-n", textContent: n }), el("div", { className: "stat-l", textContent: l }));
+  const user = sum.User || p.raUser;
+  wrap.append(el("div", { className: "ra-me" },
+    el("img", { className: "ra-avatar", src: media(sum.UserPic || `/UserPic/${encodeURIComponent(user)}.png`), alt: "", loading: "lazy" }),
+    el("div", {},
+      el("div", { className: "ra-name", textContent: user }),
+      el("div", { className: "hint", textContent: [sum.MemberSince ? `member since ${String(sum.MemberSince).slice(0, 4)}` : "", sum.RichPresenceMsg && sum.Status === "Online" ? `now: ${sum.RichPresenceMsg}` : ""].filter(Boolean).join(" · ") }),
+      el("a", { className: "hint", href: site(`/user/${encodeURIComponent(user)}`), target: "_blank", rel: "noopener", textContent: "Open on retroachievements.org ↗" }))));
+  const ranked = sum.Rank ? `#${Number(sum.Rank).toLocaleString()}${sum.TotalRanked ? ` of ${Number(sum.TotalRanked).toLocaleString()}` : ""}` : "unranked";
+  const games = Array.isArray(prog?.Results) ? prog.Results : [];
+  const mastered = games.filter((g) => /^mastered|^completed/.test(g.HighestAwardKind || "")).length;
+  const beaten = games.filter((g) => /^beaten/.test(g.HighestAwardKind || "")).length;
+  wrap.append(el("div", { className: "stat-row" },
+    stat(Number(sum.TotalPoints || 0).toLocaleString(), "hardcore points"),
+    stat(Number(sum.TotalSoftcorePoints || 0).toLocaleString(), "softcore points"),
+    stat(ranked, "rank"),
+    stat(`${mastered} / ${beaten}`, "mastered / beaten")));
+  // Recent unlocks: RecentAchievements is { gameId: { achId: {...} } }.
+  const recent = [];
+  for (const byGame of Object.values(sum.RecentAchievements || {})) for (const a of Object.values(byGame || {})) recent.push(a);
+  recent.sort((a, b) => String(b.DateAwarded || "").localeCompare(String(a.DateAwarded || "")));
+  wrap.append(el("h3", { style: "margin:18px 0 8px", textContent: "Recent unlocks" }));
+  if (!recent.length) wrap.append(el("p", { className: "hint", textContent: "No unlocks in your recent games yet." }));
+  else wrap.append(el("ol", { className: "hist-list" }, ...recent.slice(0, 20).map((a) => el("li", { className: "hist-row" },
+    el("img", { className: "ra-badge", src: media(`/Badge/${encodeURIComponent(a.BadgeName || "00000")}.png`), alt: "", loading: "lazy" }),
+    el("div", { className: "hist-txt" },
+      el("a", { className: "hist-name", href: site(`/achievement/${a.ID}`), target: "_blank", rel: "noopener", textContent: a.Title || "Achievement" }),
+      el("div", { className: "hint", textContent: [a.Description, a.GameTitle, `${a.Points || 0} pts`, Number(a.HardcoreAchieved) ? "hardcore" : "softcore", a.DateAwarded ? new Date(String(a.DateAwarded).replace(" ", "T") + "Z").toLocaleDateString() : ""].filter(Boolean).join(" · ") }))))));
+  // Game progress, most recent first.
+  wrap.append(el("h3", { style: "margin:18px 0 8px", textContent: `Games${prog?.Total ? ` (${prog.Total})` : ""}` }));
+  if (!games.length) wrap.append(el("p", { className: "hint", textContent: "No games with achievements yet." }));
+  const award = { "mastered": "Mastered", "completed": "Completed", "beaten-hardcore": "Beaten", "beaten-softcore": "Beaten (softcore)" };
+  wrap.append(el("ol", { className: "hist-list" }, ...games.map((g) => {
+    const max = +g.MaxPossible || 0, got = Math.max(+g.NumAwardedHardcore || 0, +g.NumAwarded || 0);
+    const pct = max ? Math.round(got / max * 100) : 0;
+    return el("li", { className: "hist-row" },
+      el("img", { className: "ra-badge", src: media(g.ImageIcon), alt: "", loading: "lazy" }),
+      el("div", { className: "hist-txt" },
+        el("a", { className: "hist-name", href: site(`/game/${g.GameID}`), target: "_blank", rel: "noopener", textContent: g.Title || "Game" }),
+        el("div", { className: "hint", textContent: [g.ConsoleName, `${got} of ${max} (${pct}%)`, award[g.HighestAwardKind] || "", g.MostRecentAwardedDate ? `last unlock ${new Date(g.MostRecentAwardedDate).toLocaleDateString()}` : ""].filter(Boolean).join(" · ") }),
+        el("div", { className: "hist-bar", style: `--w:${pct}%` })));
+  })));
+  wrap.append(el("details", { className: "acct-more", style: "margin-top:18px" },
+    el("summary", { textContent: "Account" }), raSettingsForm()), back);
+  view.replaceChildren(frag);
 }
 function raList() {
   if (!raGame?.ach?.length) {
@@ -8475,7 +8598,11 @@ async function routeProfile() {
         el("a", { href: "#/history" },
           el("span", { className: "hub-k", textContent: "⏱" }),
           el("span", {}, el("span", { className: "hub-t", textContent: "Play history" }),
-            el("span", { className: "hub-s", textContent: prefs().keepHistory === false ? "Not recording" : "Time per game, on this device" }))))));
+            el("span", { className: "hub-s", textContent: prefs().keepHistory === false ? "Not recording" : "Time per game, on this device" }))),
+        el("a", { href: "#/achievements" },
+          el("span", { className: "hub-k", textContent: "🏆" }),
+          el("span", {}, el("span", { className: "hub-t", textContent: "My achievements" }),
+            el("span", { className: "hub-s", textContent: prefs().raUser ? `RetroAchievements · ${prefs().raUser}` : "Connect RetroAchievements" }))))));
   if (recent.length) frag.append(shelf({ title: "Continue playing", count: recent.length,
     note: continuePlayingNote(),
     tiles: recent.map((r) => favTile({ sys: r.sys, id: null, name: r.name, img: r.img, file: r.file })) }));
@@ -8878,6 +9005,7 @@ async function router() {
   if (a === "list") { setNav(null); return routeSharedList(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "history") { setNav(null); return routeHistory(); }
+  if (a === "achievements") { setNav(null); return routeAchievements(); }
   if (a === "cache") { setNav(null); return routeCache(); }
   if (a === "profile") { setNav(null); return routeProfile(); }
   if (a === "status") { setNav(null); return routeStatus(); }
