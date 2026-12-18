@@ -238,3 +238,12 @@ disc 2 loaded the same card.
   formatted), so no save exists to check. Burnout 3 (French PAL) needs a new
   profile with name entry before it formats/saves; not completed by blind
   pad input. Needs one real save made by a person, then the check.
+
+## 3DS backups missed Azahar saves (fixed 2026-12-18)
+`selkies-panda3ds` runs Azahar now, which keeps saves and extdata on its
+virtual SD card (`~/.local/share/azahar-emu/sdmc`, 24 KB). The snapshot list
+only had the old Panda3DS folder (`Alber`), so the 12-16 Azahar save
+(title 00040000/00053f00, `GameData.bin`) was never backed up. Added as
+`azahar-sdmc` (Azahar's NAND and `sysdata` keys stay out). First snapshot
+with it: `n3ds/20261218-122552`, 7 files. The other consoles' paths were
+re-checked against the emulators they run now.

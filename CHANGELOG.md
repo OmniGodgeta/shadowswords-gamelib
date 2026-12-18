@@ -6,6 +6,9 @@
   backup too. Restore guard matches the emulator command line (`pgrep -f`).
   PS2 has no save on either memory card yet (both blank). See
   `server/SAVE-STORAGE.md`.
+- 3DS save backups had silently missed every save since the container
+  switched to Azahar (they only copied the old Panda3DS folder). Azahar's SD
+  card saves are now included; a backup was taken.
 
 ## 3.155 — GameCube save restore from the site (2026-12-18)
 - GameCube passed the in-game save → quit → load check (Mario Kart DD

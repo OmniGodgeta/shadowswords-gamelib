@@ -32,7 +32,10 @@ SYSTEMS = {
     "gc": dict(container="selkies-dolphin", proc="/bin/dolphin-emu", paths=[(f"{U}/.local/share/dolphin-emu/GC", "GC"),
                                                    (f"{U}/.local/share/dolphin-emu/Wii/title", "Wii-title")]),
     "wiiu": dict(container="selkies-cemu", paths=[(f"{U}/.local/share/Cemu/mlc01/usr/save", "save")]),
-    "n3ds": dict(container="selkies-panda3ds", paths=[(f"{U}/.local/share/Alber", "Alber")],
+    # The container runs Azahar now (saves + extdata on its virtual SD card);
+    # the Panda3DS (Alber) folder is kept for its older saves.
+    "n3ds": dict(container="selkies-panda3ds", paths=[(f"{U}/.local/share/azahar-emu/sdmc", "azahar-sdmc"),
+                                                     (f"{U}/.local/share/Alber", "Alber")],
                  exclude=["Alber/sysdata", "Alber/sysdata/*"]),
     "dreamcast": dict(container="selkies-flycast", proc="/usr/bin/flycast", paths=[(f"{U}/.local/share/flycast", "flycast")],
                       include=["flycast/*vmu_save*.bin", "flycast/*.eeprom", "flycast/*.nvmem", "flycast/dc_nvmem.bin"]),
