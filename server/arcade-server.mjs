@@ -1621,7 +1621,11 @@ const STREAM_SYSTEMS = {
     // fork+relocate. "xemu-extracted" is specific enough to never match
     // anything else in this container.
     killPattern: "xemu-extracted",
-    launch: (p) => `DISPLAY=:20 nohup /opt/xemu-extracted/AppRun -full-screen -dvd_path '${p}' >/tmp/xemu-launch.log 2>&1 & disown; ${fullscreenForcer('xemu-extracted')}`,
+    // OpenGL on the container's Xvfb is Mesa llvmpipe (software). VirtualGL
+    // (installed in the container, 2026-12-17) renders on the NVIDIA card
+    // through EGL and copies frames to the display. Falls back to plain
+    // launch if vglrun is missing (e.g. after a rebuild).
+    launch: (p) => `VGL=; [ -x /opt/VirtualGL/bin/vglrun ] && VGL="/opt/VirtualGL/bin/vglrun -d egl"; DISPLAY=:20 nohup $VGL /opt/xemu-extracted/AppRun -full-screen -dvd_path '${p}' >/tmp/xemu-launch.log 2>&1 & disown; ${fullscreenForcer('xemu-extracted')}`,
   },
   wiiu: {
     container: "selkies-cemu",

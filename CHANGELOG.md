@@ -24,6 +24,12 @@
   already Vulkan. **xemu (Xbox) is still llvmpipe**: its Vulkan renderer
   needs a hardware GL context too (asserts in `create_display_image`), and
   NVIDIA EGL cannot initialise on Xvfb; needs VirtualGL.
+- **Server (live):** xemu now runs through VirtualGL 3.1.5 (`vglrun -d egl`,
+  installed in `selkies-xemu` with the owner's OK and added to its
+  Dockerfile); falls back to a plain launch if vglrun is missing. Verified:
+  `GL_RENDERER: NVIDIA GeForce RTX 5070`, Halo driven by the relayed pad
+  from the main menu into the first level. Every streamed console now
+  renders on the NVIDIA card.
 
 ## 3.152 — Controller no longer closes app streams (2026-12-17)
 - In the Android app a stream plays in a frame over the site. The site's

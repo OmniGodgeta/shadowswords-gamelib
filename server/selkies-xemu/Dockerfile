@@ -33,6 +33,11 @@ RUN wget -q -O /opt/xemu.appimage \
 # (confirmed the hard way: placing it next to AppRun was silently ignored —
 # log said "Config file not found" every time despite the file being right
 # there).
+# Hardware OpenGL: Xvfb's own GLX is Mesa llvmpipe (software), so xemu is
+# launched through VirtualGL's EGL back end on the NVIDIA card (see the
+# xbox launch in arcade-server.mjs). Added live 2026-12-17.
+RUN wget -q -O /tmp/vgl.deb https://github.com/VirtualGL/virtualgl/releases/download/3.1.5/virtualgl_3.1.5_amd64.deb \
+ && apt-get update && apt-get install -y --no-install-recommends /tmp/vgl.deb && rm -f /tmp/vgl.deb && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /home/ubuntu/.local/share/xemu/xemu
 COPY xemu.toml /home/ubuntu/.local/share/xemu/xemu/xemu.toml
 RUN chown -R ubuntu:ubuntu /home/ubuntu/.local

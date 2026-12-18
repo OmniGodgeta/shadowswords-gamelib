@@ -125,3 +125,10 @@ investigation). Xemu-specific and still open:
   input config hasn't been looked at at all yet).
 - No box art / real per-game metadata in the picker yet, same gap as every
   other streamed system.
+
+## GPU rendering fixed (2026-12-17)
+xemu now renders on the NVIDIA card: launched through VirtualGL 3.1.5
+(`vglrun -d egl`, installed in the container and in the Dockerfile).
+`/tmp/xemu-launch.log` shows `GL_RENDERER: NVIDIA GeForce RTX 5070`.
+xemu's Vulkan renderer alone does not help: it still needs a hardware GL
+context (asserts in `create_display_image` under llvmpipe).
