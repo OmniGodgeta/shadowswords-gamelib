@@ -1918,6 +1918,9 @@ const latestStreamJob = new Map();
 // installed to DATA). Taken after a game stops; unchanged saves are skipped.
 const STREAM_SAVES_TOOL = path.join(DATA, "stream-saves.py");
 const streamSavesBusy = new Set();
+// Consoles whose site Restore button is enabled (each passed an in-game
+// save -> quit -> load check; see server/SAVE-STORAGE.md).
+const STREAM_RESTORE_OK = new Set(["gc"]);
 const streamSavesTool = (args, timeout = 600000) => new Promise((resolve) => execFile("python3", ["-I", STREAM_SAVES_TOOL, ...args],
   { timeout, maxBuffer: 4 << 20 }, (error, stdout) => { let data = null; try { data = JSON.parse(stdout); } catch { /* */ } resolve({ error, data }); }));
 function backupStreamSaves(container, reason) {
@@ -2071,6 +2074,7 @@ async function launchStreamGame(req, res, sys, body) {
   const game = listStreamGames(sys).find(g => g.file === String(body?.file || ""));
   if (!game) { jsonRes(res, 400, { error: "This entry is not a prepared, readable game in this console's catalog. Refresh the library." }); return; }
   const previous = latestStreamJob.get(cfg.container);
+  if (streamSavesBusy.has(cfg.container)) { jsonRes(res, 409, { error: "Saves for this console are being backed up or restored. Try again in a moment." }); return; }
   if (streamNowPlaying[cfg.container] && !body?.takeover) {
     jsonRes(res, 409, { error: "A game is already running. Refresh this console page to watch it or confirm taking over." }); return;
   }
@@ -3355,7 +3359,7 @@ const server = http.createServer(async (req, res) => {
       if (!cfg || cfg.container === "selkies-esde" && u0.searchParams.get("sys") === "pc") { jsonRes(res, 404, { error: "No save backups for this console." }); return; }
       const r = await streamSavesTool(["list", cfg.container], 30000);
       const list = r.data ? Object.values(r.data)[0] || [] : null;
-      jsonRes(res, list ? 200 : 500, list ? { snapshots: list, busy: streamSavesBusy.has(cfg.container) } : { error: "Backup list unavailable." }); return;
+      jsonRes(res, list ? 200 : 500, list ? { snapshots: list, busy: streamSavesBusy.has(cfg.container), restore: STREAM_RESTORE_OK.has(u0.searchParams.get("sys")) } : { error: "Backup list unavailable." }); return;
     }
     if (P === "/stream/saves/backup" && req.method === "POST") {
       if (rateLimited(req, res, 6, 60000, "saves")) return;
@@ -3365,6 +3369,31 @@ const server = http.createServer(async (req, res) => {
       const r = await backupStreamSaves(cfg.container, "manual");
       const x = (r.data || [])[0];
       jsonRes(res, x ? 200 : r.busy ? 409 : 500, x || { error: r.busy ? "A backup is already running." : "Backup failed." }); return;
+    }
+    // Site restore, only for consoles that passed an in-game save -> quit ->
+    // load check (SAVE-STORAGE.md gate). Owner only; refused while a game
+    // runs or starts; the tool snapshots the current saves first.
+    if (P === "/stream/saves/restore" && req.method === "POST") {
+      if (rateLimited(req, res, 4, 60000, "saves-restore")) return;
+      const sys = u0.searchParams.get("sys"), id = u0.searchParams.get("id") || "";
+      const cfg = STREAM_SYSTEMS[sys];
+      if (!cfg || !STREAM_RESTORE_OK.has(sys)) { jsonRes(res, 404, { error: "Restore is not available for this console yet." }); return; }
+      if (!isAdmin(userByToken(req))) { jsonRes(res, 403, { error: "Only the owner can restore saves." }); return; }
+      if (!/^\d{8}-\d{6}$/.test(id)) { jsonRes(res, 400, { error: "Unknown backup." }); return; }
+      const job = latestStreamJob.get(cfg.container);
+      if (streamNowPlaying[cfg.container] || (job && ["checking", "starting", "stopping"].includes(job.phase) && !job.cancelled)) {
+        jsonRes(res, 409, { error: "A game is running on this console. Exit it, then restore." }); return;
+      }
+      if (streamSavesBusy.has(cfg.container)) { jsonRes(res, 409, { error: "A backup or restore is already running." }); return; }
+      streamSavesBusy.add(cfg.container);
+      try {
+        const r = await streamSavesTool(["restore", sys, id, "--yes", "--online"], 300000);
+        const x = r.data;
+        console.log(`stream saves: restore ${sys} ${id} -> ${x?.status || "error"}${x?.error ? " " + x.error : ""}`);
+        if (x?.status === "restored") jsonRes(res, 200, { status: "restored", id, safety: x.safety?.id || null });
+        else jsonRes(res, x?.status === "refused" ? 409 : 500, { error: x?.error ? `Restore refused: ${x.error}.` : "Restore failed. Nothing was changed if the check failed." });
+      } finally { streamSavesBusy.delete(cfg.container); }
+      return;
     }
     if (P === "/stream/status" && req.method === "GET") {
       const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];

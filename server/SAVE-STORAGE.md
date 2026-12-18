@@ -202,3 +202,24 @@ the shared name (the old file is kept). The in-game ⋯ menu has "Change to
 disc N": it writes the save, waits for IndexedDB, and opens the other disc.
 Verified headless with Metal Gear Solid: a disc-1 save was adopted, then
 disc 2 loaded the same card.
+
+## GameCube passes the save/quit/load check; site Restore enabled (3.155, 2026-12-18)
+- **Check (gate step 1):** Mario Kart: Double Dash!! (NA), Dolphin 2606a in
+  `selkies-dolphin`. First launch asked to create memory-card data; Yes wrote
+  `GC/USA/Card A/01-GM4E-MarioKart Double Dash!!.gci` (24,640 bytes,
+  2026-12-17 22:30 UTC). The session was ended through RetroVerse (idle
+  stop after the viewer left). Every later launch (five, through 12-18) went
+  from Press Start straight to the main menu with no prompt: the game read
+  its save. The owner's own Smash Bros. Melee card file was also written in a
+  session (01:19 UTC) and kept. Steps 2–3 were already met by 3.147
+  (snapshots with SHA-256 manifest, atomic publish, last completed time).
+- **Online restore:** `stream-saves.py restore gc <id> --yes --online` works
+  while the container runs, refusing while `dolphin-emu` runs (checked with
+  a live game: "the game is still running"). Round trip of the newest
+  snapshot left the card folder byte-identical, files owned by 1000:1000.
+- **Site:** `POST /stream/saves/restore?sys=gc&id=` — owner (admin) only,
+  `STREAM_RESTORE_OK = {gc}`, refused while a game runs/starts or a
+  backup/restore is busy; launches are refused while saves are busy. The
+  GameCube stream page lists the backups under "Restore a backup" for the
+  owner, with a confirm. Wii shares the Dolphin snapshot but has not had its
+  own check, so it has no button.

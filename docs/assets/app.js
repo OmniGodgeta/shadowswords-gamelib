@@ -3099,7 +3099,8 @@ function streamControllerSetup(sys) {
   dialog.addEventListener("close", () => { cancelAnimationFrame(frame); returnFocus?.focus?.(); }, { once: true });
 }
 // RV-05: snapshots of this console's own saves, taken on the PC after a game
-// stops (server/stream-saves.py). Restore is a host-side step for now.
+// stops (server/stream-saves.py). The owner can restore one from the site on
+// consoles that passed a save/quit/load check (GameCube so far).
 function streamSavesPanel(sys) {
   const status = el("p", { className: "hint", role: "status", textContent: "Checking save backups…" });
   const btn = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Back up now" });
@@ -3113,6 +3114,32 @@ function streamSavesPanel(sys) {
     status.textContent = last
       ? `Last backup ${new Date(last.at).toLocaleString()} · ${last.files} file${last.files === 1 ? "" : "s"} · ${d.snapshots.length} cop${d.snapshots.length === 1 ? "y" : "ies"} kept.`
       : "No backup yet. One is made when a game stops.";
+    // Restore: only for consoles that passed an in-game save -> quit -> load
+    // check (the server says so) and only for the owner.
+    list.replaceChildren();
+    if (d.restore && AUTH.user?.admin && d.snapshots.length) {
+      list.append(el("summary", { textContent: "Restore a backup" }),
+        el("p", { className: "hint", textContent: "Puts a backup's save files back. Your current saves are backed up first, so this can be undone. Saves for games that are not in the backup are kept. Exit the game first." }),
+        el("ol", { className: "hist-list" }, ...d.snapshots.map((x) => {
+          const b = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Restore" });
+          b.onclick = () => restore(x, b);
+          return el("li", { className: "hist-row" },
+            el("div", { className: "hist-txt" },
+              el("div", { textContent: new Date(x.at).toLocaleString() }),
+              el("div", { className: "hint", textContent: [`${x.files} file${x.files === 1 ? "" : "s"}`, x.reason && x.reason !== "manual" ? x.reason.replace(/^stop$/, "after a game") : x.reason].filter(Boolean).join(" · ") })), b);
+        })));
+      list.hidden = false;
+    } else list.hidden = true;
+  };
+  const list = el("details", { className: "acct-more stream-restore", hidden: true });
+  box.append(list);
+  const restore = async (x, b) => {
+    if (!confirm(`Restore the saves from ${new Date(x.at).toLocaleString()}?\n\nYour current saves are backed up first, so you can undo this from the same list.`)) return;
+    b.disabled = true; status.textContent = "Restoring…";
+    const r = await fetch(`${API}/stream/saves/restore?sys=${encodeURIComponent(sys)}&id=${encodeURIComponent(x.id)}`, { method: "POST", headers: { ...tokenHdr(), ...authHdr() } }).catch(() => null);
+    const d = r ? await r.json().catch(() => null) : null;
+    toast(r?.ok ? "Saves restored. Start the game to load them." : d?.error || "Restore failed.");
+    b.disabled = false; load();
   };
   btn.onclick = async () => {
     btn.disabled = true; status.textContent = "Backing up…";

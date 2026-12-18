@@ -434,6 +434,16 @@ animates without slowing first paint.
   Next: retest on home Wi-Fi with a direct path (`tailscale status` shows
   "direct"); allowing UDP 41641 in ufw helps direct connections.
 - Phone ↔ PC netplay works (MK64 linked); lists sync across two devices.
+- **Retest 2026-12-17/18 (direct Wi-Fi path, app 1.6.21):** streams still
+  closed on a button press → site cause, not Android: the site's menu pad
+  handler ran under the stream frame (fixed 3.152). Then no input at all →
+  the frame's `allow="gamepad"` only covered `/stream/open`'s origin, not the
+  redirected stream port (fixed 3.153, plus a site→stream pad relay). GC at
+  ~1 fps → Dolphin on Mesa llvmpipe; now Vulkan. Xbox software GL → now
+  VirtualGL on NVIDIA. Phone-size streams halved emulator speed → consoles
+  pinned to 720 lines in the screen's shape, emulators stretch (owner's
+  choice). Owner result: controls work on GC, Xbox and PC; Geometry Wars
+  smooth; GC/Xbox still laggy before the 720p pin — retest pending.
 
 ## Soon — RV-03: stream controls that suit the connection
 
@@ -639,6 +649,9 @@ SNES; other cores use the same EmulatorJS save path but are untested.
 console's saves after each game, Back up now on stream pages, host-side
 restore (SAVE-STORAGE.md). Left: a site restore button per console once
 that console passes an in-game save → quit → load check.
+**GameCube restore (3.155):** GameCube passed the save → quit → load check;
+the owner can restore a snapshot from its stream page. Other consoles keep
+host-side restore until each passes its own check.
 **Play history (3.150):** `#/history` shows browser play time per game,
 7/30-day and all-time totals, streamed games by last opened, Remove, Clear
 all and an off switch. Device-local only. **3.151:** streamed games count

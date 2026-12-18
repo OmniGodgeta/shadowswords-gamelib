@@ -26,7 +26,10 @@ U = "/home/ubuntu"
 # sys -> container (None = host paths), [(source path, name in snapshot)],
 # include globs (relative to each source; None = everything), exclude globs, copies kept
 SYSTEMS = {
-    "gc": dict(container="selkies-dolphin", paths=[(f"{U}/.local/share/dolphin-emu/GC", "GC"),
+    # proc: the emulator's process name in the container. `--online` restores
+    # into a running container while that process is absent (the site's
+    # Restore button; a console needs a passed save/quit/load check first).
+    "gc": dict(container="selkies-dolphin", proc="dolphin-emu", paths=[(f"{U}/.local/share/dolphin-emu/GC", "GC"),
                                                    (f"{U}/.local/share/dolphin-emu/Wii/title", "Wii-title")]),
     "wiiu": dict(container="selkies-cemu", paths=[(f"{U}/.local/share/Cemu/mlc01/usr/save", "save")]),
     "n3ds": dict(container="selkies-panda3ds", paths=[(f"{U}/.local/share/Alber", "Alber")],
@@ -139,11 +142,25 @@ def backup(sysid, reason="manual"):
     return {"sys": sysid, "status": "saved", "id": sid, "files": len(files)}
 
 
-def restore(sysid, sid, yes=False):
+def emulator_running(container, proc):
+    r = sh("docker", "exec", container, "pgrep", "-x", proc, text=True)
+    return r.returncode != 1  # 0 = running; anything but "no match" counts as unsafe
+
+
+def restore(sysid, sid, yes=False, online=False):
     cfg = SYSTEMS[sysid]
+    if not (len(sid) == 15 and sid[8] == "-" and (sid[:8] + sid[9:]).isdigit()):
+        return {"sys": sysid, "status": "refused", "error": "unknown backup"}
     snap = ROOT / sysid / sid
+    if not (snap / "manifest.json").is_file():
+        return {"sys": sysid, "status": "refused", "error": "unknown backup"}
     manifest = json.loads((snap / "manifest.json").read_text())
-    if cfg["container"] and container_running(cfg["container"]):
+    if online:
+        if not (cfg["container"] and cfg.get("proc")):
+            return {"sys": sysid, "status": "refused", "error": "online restore is not enabled for this console"}
+        if emulator_running(cfg["container"], cfg["proc"]):
+            return {"sys": sysid, "status": "refused", "error": "the game is still running; exit it first"}
+    elif cfg["container"] and container_running(cfg["container"]):
         return {"sys": sysid, "status": "refused", "error": f"{cfg['container']} is running; stop it first"}
     if cfg.get("guard") and container_running(cfg["guard"]):
         return {"sys": sysid, "status": "refused", "error": f"{cfg['guard']} is running; stop it first"}
@@ -197,7 +214,7 @@ def main(argv):
     if len(argv) < 4 or argv[2] not in SYSTEMS:
         print(__doc__)
         return 2
-    print(json.dumps(restore(argv[2], argv[3], "--yes" in argv)))
+    print(json.dumps(restore(argv[2], argv[3], "--yes" in argv, "--online" in argv)))
     return 0
 
 

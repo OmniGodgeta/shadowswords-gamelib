@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.155 — GameCube save restore from the site (2026-12-18)
+- GameCube passed the in-game save → quit → load check (Mario Kart DD
+  memory-card data written once, read by every later launch), so its stream
+  page now offers the owner **Restore a backup**: a list of the save
+  snapshots with Restore + confirm. Server `POST /stream/saves/restore`
+  (live): owner only, GameCube only, refused while a game runs or starts;
+  launches wait while saves are being backed up/restored. `stream-saves.py
+  --online` restores into the running container while Dolphin itself is not
+  running, after snapshotting the current saves. Details in
+  `server/SAVE-STORAGE.md`.
+
 ## 3.154 — RetroAchievements double-check: matching fixed, My achievements page (2026-12-18)
 - **Found broken:** the ROM → game lookup (`dorequest.php?r=gameid`) now
   answers `403 unsupported_client` to anything but registered emulators, so
