@@ -157,20 +157,34 @@
   mountStreamControls({bar, origin, ...context, owner, player});
   // Console streams follow the viewer's window by default, so a phone
   // (2238x1080) made the emulators draw and copy 2.6x the pixels of 720p:
-  // Dolphin fell to ~38 fps there and runs 60 at 1280x720. Pin consoles to
-  // 720p and let the browser scale it up. Big Screen and PC are already
-  // fixed at 1280x720 by their container.
+  // Dolphin fell to ~38 fps there and runs 60 at 720p. Pin consoles to 720
+  // lines but the screen's own shape (2238x1080 -> 1496x720), and let the
+  // browser scale it up, so the picture fills the whole screen. The
+  // emulators are set to stretch to their window (owner's choice,
+  // 2026-12-18). Big Screen and PC are fixed at 1280x720 by their container.
   if (sys !== 'bigscreen' && sys !== 'pc' && (owner || player)) {
-    const pin = () => {
-      window.postMessage({type: 'setScaleLocally', value: true}, location.origin);
-      window.postMessage({type: 'setManualResolution', width: 1280, height: 720}, location.origin);
+    const size = () => {
+      const w = Math.max(innerWidth, innerHeight), h = Math.min(innerWidth, innerHeight);
+      const aspect = h > 0 ? w / h : 16 / 9;
+      return {width: Math.min(1920, Math.max(960, Math.round(720 * aspect / 8) * 8)), height: 720};
     };
-    pin();
+    let last = '';
+    const pin = (force) => {
+      const {width, height} = size();
+      if (!force && last === `${width}x${height}`) return;
+      last = `${width}x${height}`;
+      window.postMessage({type: 'setScaleLocally', value: true}, location.origin);
+      window.postMessage({type: 'setManualResolution', width, height}, location.origin);
+    };
+    pin(true);
     let pinnedLive = false;
     window.addEventListener('message', e => {
       if (pinnedLive || e.origin !== location.origin || e.source !== window) return;
-      if ((e.data?.type === 'pipelineStatusUpdate' && e.data.video === true) || e.data?.type === 'serverSettings') { pinnedLive = true; setTimeout(pin, 500); }
+      if ((e.data?.type === 'pipelineStatusUpdate' && e.data.video === true) || e.data?.type === 'serverSettings') { pinnedLive = true; setTimeout(() => pin(true), 500); }
     });
+    // Rotation or a resized window: follow the new shape.
+    let resizeTimer = 0;
+    window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => pin(false), 700); });
   }
   window.removeEventListener('message', capture);
   if (token) {

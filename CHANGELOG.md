@@ -1,5 +1,17 @@
 # Changelog
 
+## Console streams fill the whole phone screen (2026-12-18, no site bump)
+- Owner's choice: stretch to fill. The overlay pins console streams to 720
+  lines in the screen's own shape (phone 2238x1080 -> 1496x720) and scales
+  them up, following rotation/resizes. Emulators set to stretch to their
+  window (live configs, backups `*.bak-stretch-20261218`): Dolphin
+  `GFX.ini AspectRatio = 3`, xemu `[display.ui] fit = 'stretch'`, PCSX2
+  `AspectRatio = Stretch`, Cemu `FullscreenScaling 1`, Flycast
+  `rend.ScreenStretching = 155`, RPCS3 `Stretch To Display Area: true`,
+  Xenia `present_letterbox = false`, Citron `aspect_ratio=4`. 3DS (two
+  screens) unchanged. Repo configs updated for Dolphin and xemu. Verified
+  at a 2238x1080 viewport: GameCube and Xbox edge to edge, 60 fps.
+
 ## Stream overlay: consoles pinned to 720p (2026-12-17, no site bump)
 - Console streams followed the viewer's window, so the phone (2238x1080)
   made emulators draw and copy 2.6x the pixels of 720p. Measured with

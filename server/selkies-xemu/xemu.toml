@@ -5,3 +5,6 @@ show_welcome = false
 bootrom_path = "/home/ubuntu/xbox-bios/mcpx_1.0.bin"
 flashrom_path = "/home/ubuntu/xbox-bios/Complex_4627.bin"
 hdd_path = "/home/ubuntu/xbox-bios/xbox_hdd.qcow2"
+
+[display.ui]
+fit = 'stretch'
