@@ -652,6 +652,8 @@ that console passes an in-game save → quit → load check.
 **GameCube restore (3.155):** GameCube passed the save → quit → load check;
 the owner can restore a snapshot from its stream page. Other consoles keep
 host-side restore until each passes its own check.
+Dreamcast passed too (Crazy Taxi VMU). PS2's memory cards are blank: it needs
+one real save made in a game first.
 **Play history (3.150):** `#/history` shows browser play time per game,
 7/30-day and all-time totals, streamed games by last opened, Remove, Clear
 all and an off switch. Device-local only. **3.151:** streamed games count

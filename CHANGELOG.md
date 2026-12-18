@@ -1,5 +1,12 @@
 # Changelog
 
+## Dreamcast save restore (2026-12-18, server only)
+- Dreamcast passed the save → quit → load check (Crazy Taxi loads its VMU
+  file on a fresh launch), so its stream page offers the owner Restore a
+  backup too. Restore guard matches the emulator command line (`pgrep -f`).
+  PS2 has no save on either memory card yet (both blank). See
+  `server/SAVE-STORAGE.md`.
+
 ## 3.155 — GameCube save restore from the site (2026-12-18)
 - GameCube passed the in-game save → quit → load check (Mario Kart DD
   memory-card data written once, read by every later launch), so its stream

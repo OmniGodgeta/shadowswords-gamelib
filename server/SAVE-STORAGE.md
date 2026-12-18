@@ -223,3 +223,18 @@ disc 2 loaded the same card.
   GameCube stream page lists the backups under "Restore a backup" for the
   owner, with a confirm. Wii shares the Dolphin snapshot but has not had its
   own check, so it has no button.
+
+## Dreamcast passes; PS2 still open (2026-12-18)
+- **Dreamcast (Flycast, `selkies-flycast`):** Crazy Taxi (NA) had written
+  `CRAZYTAXI_DC` (23 blocks) to its per-game VMU `MK-51035_vmu_save_A1.bin`
+  in a 12-16 session. A fresh launch shows "LOADING CRAZY TAXI (15K)" (the
+  game reading that file) and goes to Press Start with no create-file step.
+  Site Restore enabled (Dreamcast page only; the snapshot also holds the
+  Naomi/Atomiswave EEPROM/NVMEM files, restored merge-only). `--online`
+  guard: `pgrep -f /usr/bin/flycast` (its main thread is named
+  `Flycast-rend`, so `-x` cannot be used; GC now uses `-f /bin/dolphin-emu`).
+  Round trip of the newest snapshot: files byte-identical.
+- **PS2:** both PCSX2 cards (`Mcd001/002.ps2`) are blank (all 0xFF, never
+  formatted), so no save exists to check. Burnout 3 (French PAL) needs a new
+  profile with name entry before it formats/saves; not completed by blind
+  pad input. Needs one real save made by a person, then the check.

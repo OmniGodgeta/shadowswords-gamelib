@@ -1920,7 +1920,7 @@ const STREAM_SAVES_TOOL = path.join(DATA, "stream-saves.py");
 const streamSavesBusy = new Set();
 // Consoles whose site Restore button is enabled (each passed an in-game
 // save -> quit -> load check; see server/SAVE-STORAGE.md).
-const STREAM_RESTORE_OK = new Set(["gc"]);
+const STREAM_RESTORE_OK = new Set(["gc", "dreamcast"]);
 const streamSavesTool = (args, timeout = 600000) => new Promise((resolve) => execFile("python3", ["-I", STREAM_SAVES_TOOL, ...args],
   { timeout, maxBuffer: 4 << 20 }, (error, stdout) => { let data = null; try { data = JSON.parse(stdout); } catch { /* */ } resolve({ error, data }); }));
 function backupStreamSaves(container, reason) {

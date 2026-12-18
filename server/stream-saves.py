@@ -26,15 +26,15 @@ U = "/home/ubuntu"
 # sys -> container (None = host paths), [(source path, name in snapshot)],
 # include globs (relative to each source; None = everything), exclude globs, copies kept
 SYSTEMS = {
-    # proc: the emulator's process name in the container. `--online` restores
+    # proc: a pattern for the emulator's command line in the container. `--online` restores
     # into a running container while that process is absent (the site's
     # Restore button; a console needs a passed save/quit/load check first).
-    "gc": dict(container="selkies-dolphin", proc="dolphin-emu", paths=[(f"{U}/.local/share/dolphin-emu/GC", "GC"),
+    "gc": dict(container="selkies-dolphin", proc="/bin/dolphin-emu", paths=[(f"{U}/.local/share/dolphin-emu/GC", "GC"),
                                                    (f"{U}/.local/share/dolphin-emu/Wii/title", "Wii-title")]),
     "wiiu": dict(container="selkies-cemu", paths=[(f"{U}/.local/share/Cemu/mlc01/usr/save", "save")]),
     "n3ds": dict(container="selkies-panda3ds", paths=[(f"{U}/.local/share/Alber", "Alber")],
                  exclude=["Alber/sysdata", "Alber/sysdata/*"]),
-    "dreamcast": dict(container="selkies-flycast", paths=[(f"{U}/.local/share/flycast", "flycast")],
+    "dreamcast": dict(container="selkies-flycast", proc="/usr/bin/flycast", paths=[(f"{U}/.local/share/flycast", "flycast")],
                       include=["flycast/*vmu_save*.bin", "flycast/*.eeprom", "flycast/*.nvmem", "flycast/dc_nvmem.bin"]),
     "xbox360": dict(container="selkies-xenia", paths=[(f"{U}/.local/share/Xenia", "Xenia")],
                     include=["Xenia/content/*", "Xenia/cache1/savegame*.bin"]),
@@ -143,7 +143,7 @@ def backup(sysid, reason="manual"):
 
 
 def emulator_running(container, proc):
-    r = sh("docker", "exec", container, "pgrep", "-x", proc, text=True)
+    r = sh("docker", "exec", container, "pgrep", "-f", proc, text=True)
     return r.returncode != 1  # 0 = running; anything but "no match" counts as unsafe
 
 
