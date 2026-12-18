@@ -155,6 +155,23 @@
   });
   document.body.append(bar);
   mountStreamControls({bar, origin, ...context, owner, player});
+  // Console streams follow the viewer's window by default, so a phone
+  // (2238x1080) made the emulators draw and copy 2.6x the pixels of 720p:
+  // Dolphin fell to ~38 fps there and runs 60 at 1280x720. Pin consoles to
+  // 720p and let the browser scale it up. Big Screen and PC are already
+  // fixed at 1280x720 by their container.
+  if (sys !== 'bigscreen' && sys !== 'pc' && (owner || player)) {
+    const pin = () => {
+      window.postMessage({type: 'setScaleLocally', value: true}, location.origin);
+      window.postMessage({type: 'setManualResolution', width: 1280, height: 720}, location.origin);
+    };
+    pin();
+    let pinnedLive = false;
+    window.addEventListener('message', e => {
+      if (pinnedLive || e.origin !== location.origin || e.source !== window) return;
+      if ((e.data?.type === 'pipelineStatusUpdate' && e.data.video === true) || e.data?.type === 'serverSettings') { pinnedLive = true; setTimeout(pin, 500); }
+    });
+  }
   window.removeEventListener('message', capture);
   if (token) {
     const roleAtLoad = `${owner}:${player}`;

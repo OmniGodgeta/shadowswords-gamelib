@@ -1,5 +1,18 @@
 # Changelog
 
+## Stream overlay: consoles pinned to 720p (2026-12-17, no site bump)
+- Console streams followed the viewer's window, so the phone (2238x1080)
+  made emulators draw and copy 2.6x the pixels of 720p. Measured with
+  Dolphin's FPS overlay: ~38 fps at phone size (dual core made no
+  difference), a steady 60 at 1280x720 with 7x headroom. The overlay now
+  sends Selkies `setManualResolution 1280x720` + `setScaleLocally` for every
+  console (not Big Screen/PC, which their container already fixes at 720p).
+  Verified at a 2238x1080 viewport: display 1280x720, Mario Kart DD 59.94 fps;
+  Xbox also 1280x720.
+- The GameCube stream was capped at 30 fps / 4 Mbps because Selkies keeps the
+  last host's settings as the session default for later viewers (a "Lower
+  bandwidth" preset from an earlier test). Reset to 60 fps / 8 Mbps.
+
 ## 3.153 — Controllers reach app streams; GameCube on the GPU (2026-12-17)
 - **Root cause of "controller does nothing" in app streams:** the stream
   frame opens `/stream/open` on the site and is redirected to the stream's
