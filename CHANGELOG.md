@@ -22,8 +22,15 @@
   shared cards were not linked). After an idle-watcher stop, PCSX2 wrote
   `SLES-52585 (CE49B0DE).resume.p2s`; `-statefile` on it put Burnout 3
   back on its 50/60 Hz screen 5 s after launch (a fresh boot shows
-  "CHARGEMENT" at 15 s and reaches that screen at about 45 s). The desktop
-  `PCSX2.ini` and the shared memory cards are byte-identical to before.
+  "CHARGEMENT" at 15 s and reaches that screen at about 45 s). The shared
+  memory cards are byte-identical to before. The desktop `PCSX2.ini` is not:
+  its window geometry/state and game-list column layout lines were
+  rewritten at 11:02:43. That was the container's own autostarted PCSX2
+  GUI (`/etc/xdg/autostart/pcsx2.desktop`, which uses the shared settings)
+  saving its window layout when it was closed on container start. It
+  happens on every PS2 container start and predates this change; no
+  emulation, input or folder setting changed. The stream's PCSX2 never
+  writes the desktop file.
 
 ## 3.160 — Quick resume (RV-21) (2026-12-23)
 - **Browser games:** Exit now writes the resume state (with a thumbnail)
