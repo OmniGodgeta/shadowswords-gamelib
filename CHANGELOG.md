@@ -4,6 +4,16 @@
 
 
 
+## 3.173 — no second invite box after joining (2026-12-23)
+- Tapping an invite notification in the app joins the room, but the page then
+  showed the same invite again ("You're invited / Join room"). Invites for
+  the room you are in or joining (`?join=`) are now acknowledged silently.
+- Phone two-account test (owner on the S24 Ultra app, the "test" account in
+  a PC browser): invite notification in the background, tap joins as P2 on
+  Wi-Fi (33-40 ms), phone input reaches the host; game night reminder
+  arrives (test night cancelled). Needed app 1.6.23 (Samsung froze the app's
+  background check; it now runs as a foreground service).
+
 ## 3.172 — start RetroVerse from the phone, game night reminders (2026-12-23)
 - **Start/stop from the phone (RV-28, owner OK):** new always-on
   `server/retroverse-starter.mjs` (user unit `retroverse-starter.service`,

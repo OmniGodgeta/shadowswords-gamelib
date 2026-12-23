@@ -56,8 +56,9 @@ All passed, as the guest test client, owner saves byte-identical afterwards:
 - **RV-23 streams:** overlay installed in all 10 containers; on a live PS2
   stream in a phone-sized browser, Arrange touch found every pad group, and
   a moved A still pressed A.
-- Still open: two real signed-in accounts on the owner's phone (needs the
-  owner's hands).
+- Two signed-in accounts with the owner's phone (2026-12-23): done for
+  netplay invites and game nights (see CHANGELOG 3.173). Shared-stream seat
+  on the phone (RV-06) still open.
 
 ## Theme 1 — Saves per player
 

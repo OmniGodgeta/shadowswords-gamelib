@@ -6811,6 +6811,13 @@ function handlePingReply(d) {
   if (!d || !Array.isArray(d.invites)) return;
   for (const inv of d.invites) {
     if (!inv || !inv.id || _seenInv.has(inv.id)) continue;
+    // Already in (or joining) that room, e.g. from the app's notification:
+    // don't ask again.
+    let joining = null;
+    try { joining = new URLSearchParams(location.search).get("join"); } catch { /* */ }
+    if (inv.room && (inv.room === NP.room || inv.room === window.__npRoom || inv.room === joining)) {
+      _seenInv.add(inv.id); ackInvite(inv.id); continue;
+    }
     // An invite that arrives while one is already on screen used to be marked
     // seen and then dropped, so the second "Join room" never appeared.
     if (document.getElementById("invite-overlay")) return;
