@@ -232,7 +232,7 @@ SYSTEM_NAMES = {
     "megadrivejp": "Sega Mega Drive (JP)", "megaduck": "Mega Duck", "model2": "Sega Model 2",
     "model3": "Sega Model 3", "moto": "Thomson MO/TO", "msx": "MSX", "msx1": "MSX",
     "msx2": "MSX2", "n3ds": "Nintendo 3DS", "n64": "Nintendo 64", "n64dd": "Nintendo 64DD",
-    "naomi": "Sega NAOMI", "naomi2": "Sega NAOMI 2", "naomi_extra": "Sega NAOMI (extra)",
+    "naomi": "Sega NAOMI", "naomi2": "Sega NAOMI 2", "naomi_extra": "Sega NAOMI (Champion Collection)",
     "naomi-files": "Sega NAOMI (support)", "naomigd": "Sega NAOMI GD-ROM", "nds": "Nintendo DS",
     "neogeo": "SNK Neo Geo", "neogeocd": "SNK Neo Geo CD", "nes": "Nintendo Entertainment System",
     "ngage": "Nokia N-Gage", "ngp": "SNK Neo Geo Pocket", "ngpc": "Neo Geo Pocket Color",
@@ -530,8 +530,14 @@ CURATED = [
 # gc/wii/wiiu, switch/n3ds, xbox/xbox360, dreamcast/naomi/model2/3, saturn (no ROMs
 # in this library), atari800, x68000, msx. DOS and PSP exist, but only as threaded
 # builds, so the site opens them on /player.html.
+# RV-32: folders in ~/Games/roms that aren't consoles of their own.
+HIDDEN_SYSTEMS = {
+    "naomi-files",  # the real folder behind "naomi" (same 203 games listed twice)
+    "windows",      # one launcher script; PC games have their own page
+}
 # RV-32: systems with no browser core get a plain reason on their page.
 LIBRARY_ONLY_WHY = {
+    "ps5": "No emulator runs commercial PS5 games yet (checked December 2026).",
     "megadrivejp": "These are MD+ builds with CD-quality soundtracks (about 130 MB each, up to 900 MB), "
                    "too big for the browser emulator. Big Screen has this console but isn't tested with them yet.",
 }
@@ -1409,7 +1415,7 @@ def main():
 
     system_ids = sorted(
         p.name for p in ROMS.iterdir()
-        if (p.is_dir() or p.is_symlink()) and not p.name.startswith(".")
+        if (p.is_dir() or p.is_symlink()) and not p.name.startswith(".") and p.name not in HIDDEN_SYSTEMS
     )
     if "--no-photos" not in sys.argv:
         fetch_console_photos(system_ids)

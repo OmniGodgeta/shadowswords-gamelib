@@ -385,8 +385,10 @@ can't work.
 **Status (2026-12-23, 3.166):** started. The boot test (RV-27) is now the
 "tested" proof for Play and Stream: 45 browser consoles and 10 stream
 containers pass. Systems can carry a `why` shown as "library only. …" on their
-page (`LIBRARY_ONLY_WHY` in build.py); Mega Drive JP is the first. Still to
-do: PS5, Switch 2, Windows / NAOMI support folders, VODKA.
+page (`LIBRARY_ONLY_WHY` in build.py); Mega Drive JP is the first.
+3.167: PS5 has its reason; `naomi-files` (duplicate of naomi) and `windows`
+(one launcher script) are hidden (`HIDDEN_SYSTEMS`); the NAOMI extra set is
+named "Champion Collection". Still to do: test what runs on Switch 2, VODKA.
 
 ---
 

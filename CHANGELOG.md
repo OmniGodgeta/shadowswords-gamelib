@@ -4,6 +4,20 @@
 
 
 
+## 3.167 — library tidy-up (RV-32) and a steadier boot test (2026-12-23)
+- Hidden from the library (`HIDDEN_SYSTEMS` in build.py): `naomi-files` (the
+  real folder behind "naomi", so its 203 games were listed twice) and
+  `windows` (one launcher script). The 70-game NAOMI extra set is now named
+  "Sega NAOMI (Champion Collection)".
+- PS5 says why it can't be played: no emulator runs commercial PS5 games yet.
+- Data rebuilt (`build.py --no-photos --no-net`): 113 systems, 45 playable in
+  the browser, no other changes.
+- Boot test: a failed browser console gets one retry ("passed on retry" shows
+  on the report). PC Engine CD's test game sometimes shows a long blank
+  loading screen. The script also always exits now; one run hung on closing
+  the browser.
+- Full run before these changes: 54 OK, 1 flaky (PC Engine CD), all 10 streams OK.
+
 ## 3.166 — Game Gear, Sega CD and PC Engine CD boot again; Mega Drive JP library-only (2026-12-23)
 - Found by the new boot test (RV-27). The ROM reaches EmulatorJS as a blob
   URL, so it named the core's file after `EJS_gameName`, which has no

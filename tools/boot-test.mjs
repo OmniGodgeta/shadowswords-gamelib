@@ -112,6 +112,19 @@ async function pickBrowserGame(sys) {
     .map((p) => games.find((g) => g.file === p.file)).find(Boolean);
   return top || games.find((g) => !skipName.test(g.name) && !skipName.test(g.file)) || games[0];
 }
+// A failed browser console gets one more try (some discs show a long blank
+// loading screen); a pass on the retry is noted so flaky ones stay visible.
+async function browserTestWithRetry(sys, core) {
+  const before = results.length;
+  await browserTest(sys, core);
+  const first = results[results.length - 1];
+  if (results.length === before || first.status !== "fail") return;
+  results.pop();
+  log(`retrying ${sys}`);
+  await browserTest(sys, core);
+  const second = results[results.length - 1];
+  if (second && second.status === "ok") { second.reason = `passed on retry (first try: ${first.reason})`; saveReport(); }
+}
 async function browserTest(sys, core) {
   const g = await pickBrowserGame(sys);
   if (!g) { record({ kind: "browser", sys, status: "fail", reason: "No games in the catalog" }); return; }
@@ -179,7 +192,7 @@ if (BROWSER) {
     if (report.aborted) { record({ kind: "browser", sys: s.id, status: "skipped", reason: report.aborted }); continue; }
     const n = await playingNow();
     if (n) { stopEarly("Someone started playing"); record({ kind: "browser", sys: s.id, status: "skipped", reason: report.aborted }); continue; }
-    if (await within(browserTest(s.id, s.core), 240000, HUNG) === HUNG) {
+    if (await within(browserTestWithRetry(s.id, s.core), 480000, HUNG) === HUNG) {
       record({ kind: "browser", sys: s.id, core: s.core, status: "fail", reason: "Test hung for 4 minutes" });
     }
   }
@@ -299,9 +312,10 @@ if (STREAMS) {
   }
 }
 
-await browser.close();
+await within(browser.close(), 15000, null);
 report.finished = new Date().toISOString();
 saveReport();
 fs.appendFileSync(path.join(DATA, "boot-test-history.jsonl"), JSON.stringify({ at: report.finished, ...report.summary,
   failed: results.filter((x) => x.status === "fail").map((x) => x.sys), aborted: report.aborted }) + "\n");
 log(`done: ${report.summary.ok} ok, ${report.summary.fail} failed, ${report.summary.skipped} skipped`);
+process.exit(0); // a stuck browser child must not keep the timer's run alive

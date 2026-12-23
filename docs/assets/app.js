@@ -8118,7 +8118,7 @@ async function bootTestPanel() {
     el("span", { className: "boot-dot", ariaHidden: "true" }),
     el("strong", { textContent: sysName(x.sys) || x.sys }),
     el("span", { className: "hint", textContent: x.kind === "stream" ? "stream" : "browser" }),
-    el("span", { className: "boot-why", textContent: x.status === "ok" ? `${x.game || ""}${x.secs ? ` · ${x.secs}s` : ""}` : `${x.status === "fail" ? "Failed" : "Skipped"}: ${x.reason || ""}` })))));
+    el("span", { className: "boot-why", textContent: x.status === "ok" ? `${x.game || ""}${x.secs ? ` · ${x.secs}s` : ""}${x.reason ? " · passed on retry" : ""}` : `${x.status === "fail" ? "Failed" : "Skipped"}: ${x.reason || ""}` })))));
   return box;
 }
 async function routeStats() {
