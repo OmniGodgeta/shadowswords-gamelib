@@ -3125,14 +3125,14 @@ function streamSavesPanel(sys) {
   const status = el("p", { className: "hint", role: "status", textContent: "Checking save backups…" });
   const btn = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Back up now" });
   const box = el("section", { className: "pane stream-saves" }, el("h2", { textContent: "Save backups" }),
-    el("p", { textContent: "The saves this console makes (memory cards, game saves) are copied on this PC each time a game stops, if they changed. Recent copies are kept, and older ones are removed." }),
+    el("p", { textContent: "The saves this console makes (memory cards, game saves) are copied on this PC each time a game stops, if they changed, with the game and who started it. Recent copies are kept, and older ones are removed." }),
     status, btn);
   const load = async () => {
     const d = await fetch(`${API}/stream/saves?sys=${encodeURIComponent(sys)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null);
     if (!d) { status.textContent = "Save backups are unavailable right now."; btn.hidden = true; return; }
     const last = d.snapshots[0];
     status.textContent = last
-      ? `Last backup ${new Date(last.at).toLocaleString()} · ${last.files} file${last.files === 1 ? "" : "s"} · ${d.snapshots.length} cop${d.snapshots.length === 1 ? "y" : "ies"} kept.`
+      ? `Last backup ${new Date(last.at).toLocaleString()}${/^after .+ · /.test(last.reason || "") ? ` (${last.reason})` : ""} · ${last.files} file${last.files === 1 ? "" : "s"} · ${d.snapshots.length} cop${d.snapshots.length === 1 ? "y" : "ies"} kept.`
       : "No backup yet. One is made when a game stops.";
     // Restore: only for consoles that passed an in-game save -> quit -> load
     // check (the server says so) and only for the owner.
@@ -3146,13 +3146,16 @@ function streamSavesPanel(sys) {
           return el("li", { className: "hist-row" },
             el("div", { className: "hist-txt" },
               el("div", { textContent: new Date(x.at).toLocaleString() }),
-              el("div", { className: "hint", textContent: [`${x.files} file${x.files === 1 ? "" : "s"}`, x.reason && x.reason !== "manual" ? x.reason.replace(/^stop$/, "after a game") : x.reason].filter(Boolean).join(" · ") })), b);
+              el("div", { className: "hint", textContent: [`${x.files} file${x.files === 1 ? "" : "s"}`, x.reason === "manual" ? "backed up by hand" : x.reason.replace(/^stop$/, "after a game")].filter(Boolean).join(" · ") })), b);
         })));
       list.hidden = false;
     } else list.hidden = true;
   };
   const list = el("details", { className: "acct-more stream-restore", hidden: true });
   box.append(list);
+  // The owner's sign-in can finish after the list loads; redraw then.
+  const onAuth = () => { if (!box.isConnected) removeEventListener("ssw-auth", onAuth); else load(); };
+  addEventListener("ssw-auth", onAuth);
   const restore = async (x, b) => {
     if (!confirm(`Restore the saves from ${new Date(x.at).toLocaleString()}?\n\nYour current saves are backed up first, so you can undo this from the same list.`)) return;
     b.disabled = true; status.textContent = "Restoring…";

@@ -414,6 +414,9 @@ with a fresh animation style tried for it.
   setting to turn the intro sound off. Original audio only.
 - App changes ship in an APK, so they need the owner's OK to release.
 
+**App half built (1.6.22, not released):** Ember + Pixel styles with original
+sound, Settings → Opening (style, Preview, sound switch; silent on
+silent/vibrate). Emulator-checked. Needs the owner's OK to release, then a pick.
 **Site half done (3.156):** one-time pop + sheen on the Home header logo;
 reduced motion / Lite skip it; checked at 390 px.
 **Done when:** the owner picks an intro style on the phone and the Home logo
@@ -661,6 +664,9 @@ one real save made in a game first.
 all and an off switch. Device-local only. **3.151:** streamed games count
 watched time (server times each job: running → last tick with a viewer;
 `GET /stream/played?ids=`, 14 days); verified with a real Big Screen run.
+**Whose save (3.157):** snapshots after a game carry the game and the launching
+account; per-user native profiles are designed (SAVE-STORAGE.md) and left
+unbuilt while the owner is the only launcher.
 **Dependencies:** RV-01 save-survival check and reliable identity/session handling.
 **Done when:** progress survives quit/relaunch, a backup can be restored, and one
 user's native saves cannot silently replace another's. Exit must remain prompt;

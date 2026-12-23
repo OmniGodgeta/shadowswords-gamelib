@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.157 — save backups say whose game changed them (RV-05) (2026-12-23)
+- Server (live): the snapshot after a streamed game is labelled with the
+  game and the account that launched it (`after Halo · Eric`, or `guest`).
+  The stream page shows that on the last backup and on each Restore row;
+  manual backups say "backed up by hand".
+- Restore list now redraws when the owner's sign-in finishes after the list
+  loaded (before, the owner could see no Restore list until a reload).
+- SAVE-STORAGE.md: the rule (no anonymous or unrecoverable save change) and
+  the per-user native profile design, kept unbuilt while the owner is the
+  only launcher.
+
 ## 3.156 — Home logo animates once per visit (RV-19, site half) (2026-12-22)
 - The first time Home shows in a visit, the header logo pops slightly with a
   warm glow and a light sheen sweeps across the letters (masked to the

@@ -247,3 +247,30 @@ only had the old Panda3DS folder (`Alber`), so the 12-16 Azahar save
 `azahar-sdmc` (Azahar's NAND and `sysdata` keys stay out). First snapshot
 with it: `n3ds/20261218-122552`, 7 files. The other consoles' paths were
 re-checked against the emulators they run now.
+
+## Whose save changed (3.157, 2026-12-23) and per-user profiles (design)
+Each streamed console has one native save set (one memory card, one Xbox
+HDD), shared by everyone who launches a game on it. Rule adopted: **no save
+change is anonymous or unrecoverable.**
+- Every snapshot taken after a game is labelled `after <game> · <account>`
+  (`guest` when no account launched it); the launching account is stored on
+  the job (`job.who`). The stream page shows it on the last backup and on
+  every Restore row; manual ones say "backed up by hand".
+- A snapshot is taken after every game that changed anything, so a save
+  someone else overwrote is still in the list, and the owner can restore it.
+
+**Per-user native profiles (not built; decided design for when friends use
+streamed consoles on their own):**
+1. Profile = a snapshot set under `stream-saves/<sys>/users/<account>/`.
+2. On launch by account A when the last player was B: snapshot the live set
+   as B's (`stop` already does this), then restore A's latest set (empty
+   if new: start from a blank card, never from B's saves).
+3. On stop: snapshot as A's. Exit stays prompt: restore happens before the
+   emulator starts, never on Exit.
+4. Conflicts: none can merge (cards are binary images). If A's profile was
+   restored and the live set had unsnapshotted changes (crash, no stop
+   snapshot), keep that set as `orphan-<time>` and say so to the owner.
+5. Seats (Player 2-4) play inside the host's session and write the host's
+   saves; that is by design and labelled with the host's account.
+Only worth building once someone other than the owner launches streamed
+games regularly; today the owner is the only launcher.

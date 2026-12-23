@@ -1923,6 +1923,9 @@ const streamSavesBusy = new Set();
 const STREAM_RESTORE_OK = new Set(["gc", "dreamcast"]);
 const streamSavesTool = (args, timeout = 600000) => new Promise((resolve) => execFile("python3", ["-I", STREAM_SAVES_TOOL, ...args],
   { timeout, maxBuffer: 4 << 20 }, (error, stdout) => { let data = null; try { data = JSON.parse(stdout); } catch { /* */ } resolve({ error, data }); }));
+// Snapshot label after a game: which game and which account launched it, so
+// a save one person changed in a shared console is never an anonymous change.
+const savesStopReason = (job) => job ? `after ${String(job.name || "a game").slice(0, 80)}${job.who ? ` · ${job.who}` : " · guest"}` : "after a game stopped";
 function backupStreamSaves(container, reason) {
   if (streamSavesBusy.has(container) || !fs.existsSync(STREAM_SAVES_TOOL)) return Promise.resolve({ busy: true });
   streamSavesBusy.add(container);
@@ -2084,7 +2087,9 @@ async function launchStreamGame(req, res, sys, body) {
   const id = crypto.randomBytes(12).toString("hex");
   const ownerCid = String(req.headers["x-ssw-client"] || "");
   const partyId = String(body?.party || "");
-  const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false, ownerCid, partyId: partyId || null };
+  const launcher = userByToken(req);
+  const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false, ownerCid, partyId: partyId || null,
+    who: launcher?.name ? String(launcher.name).slice(0, 40) : null };
   const asyncResponse = body?.async === true;
   let ownerToken = "";
   // A secured console that was blocked at startup (its container was still
@@ -2255,7 +2260,7 @@ function stopStreamEmulator(cfg, why) {
           return;
         }
         delete streamNowPlaying[cfg.container];
-        backupStreamSaves(cfg.container, "after a game stopped");
+        backupStreamSaves(cfg.container, savesStopReason(job));
         streamPlayDone(job);
         if (job) {
           job.stopped = true;
@@ -2293,7 +2298,7 @@ function watchIdleStreams() {
         if (streamNowPlaying[cfg.container]) {
           streamPlayDone(latestStreamJob.get(cfg.container));
           delete streamNowPlaying[cfg.container];
-          backupStreamSaves(cfg.container, "after a game stopped");
+          backupStreamSaves(cfg.container, savesStopReason(latestStreamJob.get(cfg.container)));
         }
         return;
       }
