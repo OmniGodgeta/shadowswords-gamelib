@@ -40,7 +40,8 @@ args = ['/usr/bin/bwrap', '--die-with-parent', '--new-session', '--unshare-pid',
         '--ro-bind', str(home / '.local/bin/ES-DE.AppImage'), '/opt/ES-DE.AppImage']
 # ROM symlinks resolve to these existing drives. No writable mount of the
 # owner's games, profile, saves, desktop sockets or account directories.
-for source in [home / 'Games/roms', home / 'Games/bios',
+# ~/.local/lib/libretro: buildbot cores (RV-30), read-only like /usr.
+for source in [home / 'Games/roms', home / 'Games/bios', home / '.local/lib/libretro',
                Path('/run/media/shadowswords/Programs and OS/Emulators')]:
     if source.exists():
         args += ['--ro-bind', str(source.resolve()), str(source.resolve())]

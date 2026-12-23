@@ -163,6 +163,11 @@ frozen contracts are untouched.
 
 ## Theme 5 — Every console the owner has
 
+**Stopped by the owner (2026-12-23):** "Let's not spend time adding all these
+consoles". Big Screen is the answer for the rest. Where it stopped: Big Screen
+has 28 systems (wave 1 without the MAME machines, see CHANGELOG "Big Screen
+wave 1"). Do not start new console work below unless the owner asks again.
+
 Inventory, 2026-12-23: 115 systems in the library, 69 not playable in the
 browser. 17 of those stream, which leaves **52 systems with games and no way
 to play**. Already installed on the PC and unused by RetroVerse:
@@ -279,6 +284,34 @@ restore or delete actions, and its own saves (builds on RV-20).
 - **RV-08: real achievement unlocks:** feasibility gate (browser cores cannot
   submit unlocks; RetroArch on Big Screen can, with the owner's own RA login).
 - **Two-device check of lists (RV-07):** signed in on two devices.
+
+## Smaller leftovers from v1 (added 2026-12-23)
+
+Each one was open in the archived roadmap and wasn't listed above.
+- **Arcade multiplayer (RV-12):** not yet seen: a coin on a non-free-play
+  NAOMI/Atomiswave game, a 4-player Atomiswave title, and the D-pad in game.
+- **Arcade names and sets (RV-16):** 693 incomplete sets need replacing (owner's
+  downloads, `ARCADE-ROMSET-AUDIT.md`, `tools/arcade-incoming-prompt.md`).
+  MAME tiles have no box art yet.
+- **Music (RV-14):** Bob Marley has no cover art. The Halo and MGS
+  soundtrack folders hold a `.rar` instead of audio (extract to show them).
+- **PC games (RV-17):** Geometry Wars 3 with several seats, heavier games
+  (check VRAM before each), a 1280×720 window mode, and a VRAM guard before
+  launch.
+- **Browser saves (RV-05):** saves were proven for NES and SNES. Other
+  browser core families (N64, PSX, GBA…) use the same path but are unchecked.
+- **Keyboard on streams:** computer games (CPC, BBC, Apple II, X68000…) ask
+  for keys. A phone keyboard over Bluetooth/USB already reaches the stream.
+  An on-screen keyboard button belongs with RV-23.
+- **BBC Micro / Electron / Oric on Big Screen:** standalone MAME boots them
+  headless on this PC, but launched from Big Screen's ES-DE it returned at
+  once (not debugged; removed from the shelf when the owner stopped Theme 5).
+- **Play speed (RV-10):** a real controller's triggers on the phone.
+- **Header and menu (RV-13):** a check in the real phone app.
+- **Direct connections:** allow UDP 41641 in ufw (needs sudo) so the phone
+  stops falling back to a Tailscale relay (seen 2026-12-17).
+- **Console photos (RV-11):** CPS2, NAOMI 2, SuFami Turbo and Aleck64 have no
+  free photo on Wikimedia Commons (checked again 2026-12-23).
 
 ## Parked
 

@@ -61,18 +61,32 @@ systems = {
     # Orthogus...). Disk games take up to ~2 min to load; key prompts use
     # Select+Up/Down (Y/N, 1/2), Select+Start for the on-screen keyboard.
     'amstradcpc': ('Amstrad CPC', 'cap32', '.dsk .cdt .sna .m3u .zip'),
+    # Rest of RV-30 wave 1 (2026-12-23), each after a headless boot of one
+    # game. atari800/bluemsx/px68k/applewin are buildbot cores in
+    # ~/.local/lib/libretro (not packaged for Arch; SOURCES.txt there).
+    'gx4000': ('Amstrad GX4000', 'cap32', '.cpr'),
+    'atari800': ('Atari 800', 'atari800', '.atr .atx .bin .car .cas .com .xex .xfd .zip'),
+    'x68000': ('Sharp X68000', 'px68k', '.dim .hdf .hdm .xdf .2hd .d88 .88d .dup .m3u .zip'),
+    'apple2': ('Apple II', 'applewin', '.do .dsk .nib .po .woz .zip'),
+    'msx': ('MSX', 'bluemsx', '.rom .mx1 .mx2 .dsk .cas .zip'),
+    'msx1': ('MSX (No-Intro)', 'bluemsx', '.rom .mx1 .dsk .cas .zip'),
+    'msx2': ('MSX2', 'bluemsx', '.rom .mx2 .dsk .cas .zip'),
 }
+core_dirs = [Path('/usr/lib/libretro'), home / '.local/lib/libretro']
+def core_path(core):
+    return next((d / f'{core}_libretro.so' for d in core_dirs if (d / f'{core}_libretro.so').exists()), None)
 root = ET.Element('systemList')
-for system, (title, core, extensions) in systems.items():
-    if not Path(f'/usr/lib/libretro/{core}_libretro.so').exists():
-        continue
+shelf = [(system, title, extensions,
+          f'/usr/bin/retroarch --fullscreen --config {home}/.config/retroarch/retroarch.cfg -L {core_path(core)} %ROM%')
+         for system, (title, core, extensions) in systems.items() if core_path(core)]
+for system, title, extensions, command in shelf:
     node = ET.SubElement(root, 'system')
     for tag, value in {
         'name': system, 'fullname': title,
         # ES-DE matches extensions case-sensitively (PSP .ISO were skipped).
         'path': str(home / 'Games/roms' / system),
         'extension': ' '.join(e for x in extensions.split() for e in (x, x.upper())),
-        'command': f'/usr/bin/retroarch --fullscreen --config {home}/.config/retroarch/retroarch.cfg -L /usr/lib/libretro/{core}_libretro.so %ROM%',
+        'command': command,
         'platform': system, 'theme': system,
     }.items():
         ET.SubElement(node, tag).text = value
@@ -116,6 +130,11 @@ if 'autosave_interval' not in lines:
     cfg.write_text(lines + 'autosave_interval = "10"\n')
 for name in ['saves', 'states']:
     (profile / '.local/share/retroarch' / name).mkdir(parents=True, exist_ok=True)
+# RV-30: GX4000 cartridges only boot on cap32's Plus model, which needs
+# 24-bit colour. A folder option file applies it to that ROM folder only.
+opt = profile / '.config/retroarch/config/cap32/gx4000.opt'
+opt.parent.mkdir(parents=True, exist_ok=True)
+opt.write_text('cap32_model = "6128+ (experimental)"\ncap32_gfx_colors = "24bit"\n')
 for name in ['selkies_input_interposer.so', 'libudev.so.1.0.0-fake']:
     subprocess.run(['docker', 'cp', f'selkies-flycast:/usr/lib/x86_64-linux-gnu/{name}', str(data / 'input' / name)], check=True, stdout=subprocess.DEVNULL)
 shutil.copy2(here / 'session.py', data / 'session.py')

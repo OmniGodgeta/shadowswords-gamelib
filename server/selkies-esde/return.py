@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Return to ES-DE by terminating only RetroArch in our session cgroup."""
+"""Return to ES-DE by terminating only the game emulator in our session cgroup."""
 import os
 from pathlib import Path
 import signal
@@ -15,7 +15,8 @@ targets = []
 for process_file in root.rglob('cgroup.procs'):
     for pid in process_file.read_text().split():
         try:
-            if Path(f'/proc/{pid}/comm').read_text().strip() == 'retroarch':
+            # RetroArch, or standalone MAME for the BBC/Electron/Oric shelf (RV-30).
+            if Path(f'/proc/{pid}/comm').read_text().strip() in ('retroarch', 'mame'):
                 targets.append(int(pid))
                 os.kill(int(pid), signal.SIGINT)
         except (FileNotFoundError, ProcessLookupError):

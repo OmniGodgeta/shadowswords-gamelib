@@ -1,5 +1,34 @@
 # Changelog
 
+## Big Screen wave 1, and emulator fixes on this PC (2026-12-23, server + PC)
+- **Big Screen: 28 systems.** Added Amstrad GX4000 (cap32), Atari 800, MSX
+  (all three folders: msx, msx1, msx2, blueMSX), Sharp X68000 (px68k) and
+  Apple II (AppleWin). Each booted one game headless: Burnin' Rubber, Boulder
+  Dash, 10 Yard Fight, Knightmare, Aleste, 177, Karateka. They were not
+  played live through Big Screen before the owner stopped this work.
+- Missing cores came from the libretro buildbot (not packaged for Arch) into
+  `~/.local/lib/libretro`, with checksums in `SOURCES.txt` there.
+  `session.py` binds that folder read-only and `setup.py` looks there too.
+- GX4000 cartridges need cap32's Plus model plus 24-bit colour. Without it
+  they sit at CPC BASIC. A folder option file `config/cap32/gx4000.opt` sets
+  it for that folder only.
+- BBC Micro, Electron and Oric through standalone MAME boot headless
+  (Chuckie Egg on both Acorns, Harrier Attack). From Big Screen's ES-DE,
+  MAME returned at once, so they are left off the shelf. `return.py` also
+  ends `mame` now, which is harmless.
+- **Fixed on this PC too (desktop ES-DE, outside git, backups `*.before-rv30-20261223`):**
+  - desktop ES-DE could not find the new cores: added a custom
+    `CORE_RETROARCH` find rule (defaults + `~/.local/lib/libretro`) in
+    `~/ES-DE/custom_systems/es_find_rules.xml`;
+  - desktop MAME looked only in the empty `~/.mame/roms`, so BBC, Electron and
+    Oric could not start: `~/.mame/mame.ini` rompath now includes
+    `~/Games/bios`;
+  - GX4000 booted to BASIC on the desktop as well:
+    `~/.config/retroarch/config/cap32/gx4000.opt`;
+  - Oric had no MAME BIOS: built `oric1.zip` / `orica.zip` in `~/Games/bios`
+    from the owner's own Oric BASIC ROMs (CRC/SHA1 match MAME 0.289).
+    Only alternate-language ROMs are missing.
+
 ## 3.158 — Amstrad CPC on Big Screen (RV-30 first slice) (2026-12-23)
 - Big Screen (ES-DE + RetroArch) now has **Amstrad CPC** (cap32 core, already
   installed): 21 systems. `server/selkies-esde/setup.py` lists it; the live
