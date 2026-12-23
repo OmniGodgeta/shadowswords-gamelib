@@ -10,6 +10,8 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths=%h/.local/share/ssw-arcade
+# Host-side console saves the save tool restores and swaps per account (RV-05/RV-20).
+ReadWritePaths=-%h/.config/PCSX2/memcards -%h/.local/share/lichii/nand/user/save
 PrivateTmp=true
 
 [Install]

@@ -56,6 +56,17 @@ SYSTEMS = {
 # to system titles, so they stay shared for now.
 PROFILE_FILES = {
     "gc": ["GC/*/Card */*.gci"],
+    # Flycast keeps one VMU per game (<id>_vmu_save_A1.bin). dc_nvmem.bin
+    # (clock, language) and NAOMI/Atomiswave eeprom/nvmem stay shared.
+    "dreamcast": ["flycast/*vmu_save*.bin"],
+    # Whole 8 MB memory cards, shared with the desktop's PCSX2: the server
+    # switches back to the owner's cards after every streamed session.
+    "ps2": ["memcards/Mcd001.ps2", "memcards/Mcd002.ps2"],
+}
+# Files a console needs to exist: an account without one gets it blank
+# (0xFF = an unformatted card; games offer to format it). Host paths only.
+PROFILE_BLANK = {
+    "ps2": {"memcards/Mcd001.ps2": 8650752, "memcards/Mcd002.ps2": 8650752},
 }
 # Big Screen shares selkies-esde with PC games; PC games keep their own saves.
 CONTAINER_OF = {c.get("container") or c.get("guard"): s for s, c in SYSTEMS.items() if c.get("container") or c.get("guard")}
@@ -251,6 +262,8 @@ def profile_switch(sysid, account, owner=None):
         return {"sys": sysid, "status": "refused", "error": "the console container is not running"}
     if cfg.get("proc") and emulator_running(where, cfg["proc"]):
         return {"sys": sysid, "status": "refused", "error": "the game is still running"}
+    if cfg.get("desktop") and desktop_running(cfg["desktop"]):
+        return {"sys": sysid, "status": "refused", "error": f"{cfg['desktop']} is running on the desktop"}
     base = ROOT / sysid
     base.mkdir(parents=True, exist_ok=True)
     state_f = base / "profile.json"
@@ -315,6 +328,12 @@ def profile_switch(sysid, account, owner=None):
                 loaded += 1
             if cfg["container"]:
                 sh("docker", "exec", cfg["container"], "chown", "-R", "1000:1000", "--", *sorted({str(Path(_live_path(cfg, f["path"])).parent) for f in m["files"]}))
+        for rel, size in PROFILE_BLANK.get(sysid, {}).items():
+            target = Path(_live_path(cfg, rel))
+            if not cfg["container"] and not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with open(target, "wb") as f:
+                    f.write(b"\xff" * size)
     state_f.write_text(json.dumps({"live": account, "since": int(time.time() * 1000), "from": live}))
     return {"sys": sysid, "status": "switched", "from": live, "to": account, "filed": len(mine), "loaded": loaded, "safety": safety}
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## Server — Separate saves per account on Dreamcast and PS2 (RV-20) (2026-12-23)
+- Dreamcast (per-game VMU files) and PS2 (both memory cards) now give each
+  account its own saves, like GameCube. Guests share one set. Live-checked
+  as a guest with Crazy Taxi and Burnout 3. Your saves came back
+  byte-identical both times.
+- PS2's cards are also the desktop PCSX2's, so after each streamed session
+  the server puts the owner's cards back.
+- Fix: `arcade-server.service` could not write the PS2 and Switch save
+  folders (`ProtectHome=read-only`). Restore from the site would have failed
+  for those two consoles. They are now `ReadWritePaths` (repo + live unit).
+- Failed-swap log lines now keep the end of the error (the cause).
+
 ## 3.159 — Separate saves per account on streamed GameCube (RV-20) (2026-12-23)
 - Each account now plays streamed GameCube games on its own memory card
   saves. The launch swaps them in before Dolphin starts. A new account

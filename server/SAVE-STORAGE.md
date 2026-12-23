@@ -399,3 +399,28 @@ starts (`STREAM_PROFILE_OK` in arcade-server, `PROFILE_FILES` in the tool).
 - Next consoles: Dreamcast (VMU files), PS2 (host memory cards; whole-card
   files, so one card image per account), then the rest. Each one needs its
   own `PROFILE_FILES` and the same check.
+
+## Per-account saves: Dreamcast and PS2 (RV-20, 2026-12-23)
+- **Dreamcast:** `flycast/*vmu_save*.bin`. Flycast keeps one VMU per game
+  (`<id>_vmu_save_A1.bin`) and makes a blank formatted one when it is
+  missing. `dc_nvmem.bin` (clock, language) and the NAOMI/Atomiswave
+  eeprom/nvmem files stay shared. Live check as a guest: Crazy Taxi said
+  "Press A to create a new file", so the owner's file was not visible. A
+  guest file was made; then owner (5 VMUs identical), guest (2 back) and
+  owner again (identical).
+- **PS2:** the two whole 8 MB cards `memcards/Mcd001.ps2` and `Mcd002.ps2`.
+  These are host files shared with the desktop PCSX2, so an account without
+  a set gets two blank (0xFF, unformatted) cards. After every streamed PS2
+  session, still under the saves lock, the stop backup switches back to the
+  owner's cards (`STREAM_PROFILE_HOME`). The desktop always sees the owner's
+  saves. The swap also refuses while the desktop PCSX2 runs. Live check as a
+  guest: Burnout 3 (PAL) showed its first-run 50/60 Hz screen and an empty
+  "Charger profil" list. On exit the server logged `back to the owner's
+  saves: switched`, and both cards matched the pre-test hashes.
+- **Service fix found here:** `arcade-server.service` has
+  `ProtectHome=read-only`, so the server could not write the host-side
+  PS2/Switch save folders. The first guest launch failed safely ("Read-only
+  file system"; no game started). This also means the owner's Restore button
+  for PS2 and Switch could never have worked from the site; their checks were
+  run by hand. Both folders are now in `ReadWritePaths` (`-` prefixed, so a
+  missing folder does not block startup). Repo copy and live unit updated.

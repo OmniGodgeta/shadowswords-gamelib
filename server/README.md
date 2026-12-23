@@ -9,7 +9,7 @@ stream, BIOS, music, cloud save-states and netplay.
 | File | What it is | Runs as |
 |------|-----------|---------|
 | `arcade-server.mjs` | Zero-dependency Node server: static site + `/roms/…` (Range) + `/roms/bios/…` + `/music/…` + `/states/…` (cloud save-states). Binds `127.0.0.1:8710`. | `arcade-server.service` (user unit) |
-| `arcade-server.service` | systemd **user** unit. `ProtectHome=read-only` + `ReadWritePaths=%h/.local/share/ssw-arcade` so only the save-state dir is writable. | — |
+| `arcade-server.service` | systemd **user** unit. `ProtectHome=read-only` + `ReadWritePaths=%h/.local/share/ssw-arcade`, plus the PS2 memory card and Switch save folders (stream save restore/per-account swap); nothing else in home is writable. | — |
 | `arcade-netplay/` | EmulatorJS netplay signalling server (`express` + `socket.io` + `cors`, from [EmulatorJS/EmulatorJS-Netplay](https://github.com/EmulatorJS/EmulatorJS-Netplay), patched to bind `127.0.0.1:8712`). | `arcade-netplay.service` (user unit) |
 | `setup-arcade-serving.sh` | Publishes 8710 / 8096 / 8712 to the tailnet via `tailscale serve`, and prints the Funnel commands for public access. | run by hand |
 

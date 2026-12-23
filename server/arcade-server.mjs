@@ -1923,7 +1923,10 @@ const streamSavesBusy = new Set();
 const STREAM_RESTORE_OK = new Set(["gc", "dreamcast", "xbox", "wiiu", "n3ds", "switch", "bigscreen", "ps2", "ps3", "xbox360"]);
 // RV-20: consoles where each account plays on its own saves (PROFILE_FILES in
 // stream-saves.py). Guests share one "guest" set; nobody starts on another's.
-const STREAM_PROFILE_OK = new Set(["gc"]);
+const STREAM_PROFILE_OK = new Set(["gc", "dreamcast", "ps2"]);
+// Their save files are also the desktop emulator's (host paths): after each
+// streamed session, switch back to the owner's so the desktop sees theirs.
+const STREAM_PROFILE_HOME = new Set(["ps2"]);
 const STREAM_SAVES_DIR = path.join(DATA, "stream-saves");
 // The first account is the owner; before profiles, the live saves were theirs.
 function ownerAccountId() {
@@ -1943,12 +1946,18 @@ const streamSavesTool = (args, timeout = 600000) => new Promise((resolve) => exe
 // Snapshot label after a game: which game and which account launched it, so
 // a save one person changed in a shared console is never an anonymous change.
 const savesStopReason = (job) => job ? `after ${String(job.name || "a game").slice(0, 80)}${job.who ? ` · ${job.who}` : " · guest"}` : "after a game stopped";
-function backupStreamSaves(container, reason) {
+function backupStreamSaves(container, reason, job = null) {
   if (streamSavesBusy.has(container) || !fs.existsSync(STREAM_SAVES_TOOL)) return Promise.resolve({ busy: true });
   streamSavesBusy.add(container);
-  return streamSavesTool(["backup", container, reason]).then((r) => {
+  return streamSavesTool(["backup", container, reason]).then(async (r) => {
     const out = (r.data || []).map((x) => `${x.sys}:${x.status}`).join(" ");
     console.log(`stream saves: ${container} ${out || "error " + (r.error?.message || "").slice(0, 120)}`);
+    const owner = ownerAccountId();
+    if (job && STREAM_PROFILE_HOME.has(job.sys) && owner) {
+      const back = await streamSavesTool(["profile", job.sys, owner, "--owner", owner], 120000);
+      const st = back.data?.status;
+      if (st !== "same") console.log(`stream saves: ${container} back to the owner's saves: ${st || "error"} ${String(back.data?.error || "").slice(0, 120)}`);
+    }
     return r;
   }).finally(() => streamSavesBusy.delete(container));
 }
@@ -2191,7 +2200,7 @@ async function launchStreamGame(req, res, sys, body) {
       finally { streamSavesBusy.delete(cfg.container); }
       const st = swap.data?.status;
       if (st !== "switched" && st !== "same") {
-        console.log(`stream saves: ${cfg.container} profile ${st || "error"} ${String(swap.data?.error || swap.error?.message || "").slice(0, 160)}`);
+        console.log(`stream saves: ${cfg.container} profile ${st || "error"} ${(swap.data?.error || String(swap.error?.message || "").trim().split("\n").slice(-3).join(" | ")).slice(-300)}`);
         fail("Your saves could not be loaded, so the game was not started (nobody's save was mixed up). Try again in a moment."); return;
       }
       if (st === "switched") console.log(`stream saves: ${cfg.container} profile ${swap.data.from} -> ${swap.data.to} (filed ${swap.data.filed}, loaded ${swap.data.loaded})`);
@@ -2295,7 +2304,7 @@ function stopStreamEmulator(cfg, why) {
           return;
         }
         delete streamNowPlaying[cfg.container];
-        backupStreamSaves(cfg.container, savesStopReason(job));
+        backupStreamSaves(cfg.container, savesStopReason(job), job);
         streamPlayDone(job);
         if (job) {
           job.stopped = true;
@@ -2333,7 +2342,7 @@ function watchIdleStreams() {
         if (streamNowPlaying[cfg.container]) {
           streamPlayDone(latestStreamJob.get(cfg.container));
           delete streamNowPlaying[cfg.container];
-          backupStreamSaves(cfg.container, savesStopReason(latestStreamJob.get(cfg.container)));
+          backupStreamSaves(cfg.container, savesStopReason(latestStreamJob.get(cfg.container)), latestStreamJob.get(cfg.container));
         }
         return;
       }
