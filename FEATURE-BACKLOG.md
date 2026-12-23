@@ -405,8 +405,6 @@ can't work.
   then either list the tested titles or mark it library-only.
 - **Windows (1) and support folders** (`naomi-files`, `naomi_extra`): fold
   them into their parent systems or hide them.
-- **GTA6 via VODKA** (old platform request): `~/Work/tools/vodka`. Check that
-  it launches before it is added as a PC game.
 **Done when:** every system page says either Play (tested), Stream (tested) or
 "Library only — why".
 **Status (2026-12-23, 3.166):** started. The boot test (RV-27) is now the
@@ -421,12 +419,9 @@ Switch 2 checked (2026-12-23, `boot-test.mjs --streams-only --only=switch2
 into the game itself (DK Bananza, Mario Kart World, Mario Tennis Fever,
 Pokémon Legends Z-A, Pokopia, Splatoon Raiders, Star Fox, Zelda OoT). Pokopia
 needed a second try because of its long black loading screen. "Boots" isn't
-"fully playable", so it stays a stream entry with no extra label. VODKA:
-`current` → v0.9.1 (Linux build), full shader prep done 2026-12-15. Not
-launched by an agent (it opens on the desktop and loads the GPU); needs one
-launch with the owner at the PC before it becomes a PC game.
+"fully playable", so it stays a stream entry with no extra label.
 3.177: every console page now says Play, Stream, Play on Big Screen, or
-"library only" with a reason. **RV-32 done** except VODKA (owner launch).
+"library only" with a reason. **RV-32 done.** (GTA6 dropped from scope by the owner, 2026-12-23.)
 
 ---
 
