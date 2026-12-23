@@ -388,7 +388,16 @@ containers pass. Systems can carry a `why` shown as "library only. …" on their
 page (`LIBRARY_ONLY_WHY` in build.py); Mega Drive JP is the first.
 3.167: PS5 has its reason; `naomi-files` (duplicate of naomi) and `windows`
 (one launcher script) are hidden (`HIDDEN_SYSTEMS`); the NAOMI extra set is
-named "Champion Collection". Still to do: test what runs on Switch 2, VODKA.
+named "Champion Collection".
+Switch 2 checked (2026-12-23, `boot-test.mjs --streams-only --only=switch2
+--games=all --report=check-switch2`, frames saved and looked at): all 8 boot
+into the game itself (DK Bananza, Mario Kart World, Mario Tennis Fever,
+Pokémon Legends Z-A, Pokopia, Splatoon Raiders, Star Fox, Zelda OoT). Pokopia
+needed a second try because of its long black loading screen. "Boots" isn't
+"fully playable", so it stays a stream entry with no extra label. VODKA:
+`current` → v0.9.1 (Linux build), full shader prep done 2026-12-15. Not
+launched by an agent (it opens on the desktop and loads the GPU); needs one
+launch with the owner at the PC before it becomes a PC game.
 
 ---
 

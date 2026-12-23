@@ -41,6 +41,12 @@ const STREAM_TESTS = [
   ["ps2", "selkies-ps2"], ["gc", "selkies-dolphin"], ["bigscreen", "selkies-esde"], ["dreamcast", "selkies-flycast"],
   ["xbox", "selkies-xemu"], ["wiiu", "selkies-cemu"], ["n3ds", "selkies-panda3ds"], ["switch", "selkies-citron"],
   ["xbox360", "selkies-xenia"], ["ps3", "selkies-rpcs3"]];
+// Every stream console, for --games=all (RV-32: which games really run).
+const STREAM_CONTAINERS = { ...Object.fromEntries(STREAM_TESTS), wii: "selkies-dolphin", switch2: "selkies-citron", pc: "selkies-esde",
+  naomi: "selkies-flycast", naomi2: "selkies-flycast", naomigd: "selkies-flycast", atomiswave: "selkies-flycast" };
+const ALL_GAMES = argVal("games") === "all";
+// --report=<name>: write <name>.json instead of the nightly boot-test.json.
+const REPORT_NAME = (argVal("report") || "boot-test").replace(/[^a-z0-9-]/gi, "");
 const MIN_FREE_VRAM_MB = 2560;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // A core that spins the page's main thread makes page calls wait forever, so
@@ -79,8 +85,8 @@ const saveReport = () => {
   report.summary = { ok: results.filter((x) => x.status === "ok").length, fail: results.filter((x) => x.status === "fail").length,
     skipped: results.filter((x) => x.status === "skipped").length };
   fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(path.join(DATA, "boot-test.json.tmp"), JSON.stringify(report, null, 1));
-  fs.renameSync(path.join(DATA, "boot-test.json.tmp"), path.join(DATA, "boot-test.json"));
+  fs.writeFileSync(path.join(DATA, `${REPORT_NAME}.json.tmp`), JSON.stringify(report, null, 1));
+  fs.renameSync(path.join(DATA, `${REPORT_NAME}.json.tmp`), path.join(DATA, `${REPORT_NAME}.json`));
 };
 const record = (x) => { results.push(x); log(`${x.status.toUpperCase().padEnd(7)} ${x.kind} ${x.sys}: ${x.game || "-"}${x.reason ? " — " + x.reason : ""}`); saveReport(); };
 
@@ -205,12 +211,12 @@ async function pickStreamGame(sys) {
   const pin = PINS[sys] && games.find((g) => g.file.toLowerCase().includes(String(PINS[sys]).toLowerCase()));
   return pin || games.find((g) => !/broken|not working/i.test(String(g.compatibility || ""))) || games[0] || null;
 }
-async function streamTest(sys, container) {
+async function streamTest(sys, container, game = null) {
   const res = { kind: "stream", sys, container };
   const start = Date.now();
   const free = await freeVramMb();
   if (free !== null && free < MIN_FREE_VRAM_MB) { record({ ...res, status: "skipped", reason: `GPU busy (${Math.round(free / 102.4) / 10} GB free)` }); return; }
-  const g = await pickStreamGame(sys);
+  const g = game || await pickStreamGame(sys);
   if (!g) { record({ ...res, status: "fail", reason: "No prepared games" }); return; }
   res.game = g.name || g.file;
   const wasRunning = await containerRunning(container);
@@ -259,11 +265,19 @@ async function streamTest(sys, container) {
           const r = await within(pg.evaluate(async () => {
             try {
               const m = await import(new URL("stream-controls.mjs?v=boottest", location.href).href);
-              await m.captureStreamFrame();
-              return { ok: true };
+              const blob = await m.captureStreamFrame();
+              const b = new Uint8Array(await blob.arrayBuffer());
+              let bin = ""; for (let k = 0; k < b.length; k += 32768) bin += String.fromCharCode(...b.subarray(k, k + 32768));
+              return { ok: true, jpg: btoa(bin) };
             } catch (e) { return { ok: false, why: String(e.message || e).slice(0, 120) }; }
           }), 15000, { ok: false, why: "the stream page stopped responding" });
           pic = r.ok; why = r.why || "";
+          // Check runs (--report=…) keep the frame, so a person can see it is the game.
+          if (pic && r.jpg && REPORT_NAME !== "boot-test") {
+            const dir = path.join(DATA, `${REPORT_NAME}-frames`); fs.mkdirSync(dir, { recursive: true });
+            const f = `${sys}-${String(res.game || "game").replace(/[^\w.-]+/g, "_").slice(0, 60)}.jpg`;
+            fs.writeFileSync(path.join(dir, f), Buffer.from(r.jpg, "base64")); res.frame = f;
+          }
           if (!pic) await sleep(5000);
         }
         await within(ctx.close(), 10000, null);
@@ -299,8 +313,20 @@ async function streamTest(sys, container) {
   record({ ...res, ...outcome, secs: Math.round((Date.now() - start) / 1000) });
 }
 
-if (STREAMS) {
-  for (const [sys, container] of STREAM_TESTS) {
+if (STREAMS && ALL_GAMES) {
+  if (BROWSER) console.log("--games=all is for streams; add --streams-only.");
+  for (const sys of ONLY) {
+    const container = STREAM_CONTAINERS[sys];
+    if (!container || !KEY) { record({ kind: "stream", sys, status: "skipped", reason: container ? "No boot-test key" : "Not a stream console" }); continue; }
+    const r = await getJson(`${LOCAL}/stream/${sys}/list`, { headers: { "x-ssw-client": "boottest" } });
+    for (const g of r.body?.games || []) {
+      if (report.aborted || await playingNow()) { stopEarly(report.aborted || "Someone started playing"); record({ kind: "stream", sys, container, game: g.name, status: "skipped", reason: report.aborted }); continue; }
+      if (await within(streamTest(sys, container, g), 420000, HUNG) === HUNG) record({ kind: "stream", sys, container, game: g.name, status: "fail", reason: "Test hung for 7 minutes" });
+    }
+  }
+} else if (STREAMS) {
+  const list = ONLY.size ? [...ONLY].filter((x) => STREAM_CONTAINERS[x]).map((x) => [x, STREAM_CONTAINERS[x]]) : STREAM_TESTS;
+  for (const [sys, container] of list) {
     if (ONLY.size && !ONLY.has(sys)) continue;
     if (!KEY) { record({ kind: "stream", sys, container, status: "skipped", reason: "No boot-test key" }); continue; }
     if (report.aborted) { record({ kind: "stream", sys, container, status: "skipped", reason: report.aborted }); continue; }
@@ -315,7 +341,7 @@ if (STREAMS) {
 await within(browser.close(), 15000, null);
 report.finished = new Date().toISOString();
 saveReport();
-fs.appendFileSync(path.join(DATA, "boot-test-history.jsonl"), JSON.stringify({ at: report.finished, ...report.summary,
+if (REPORT_NAME === "boot-test") fs.appendFileSync(path.join(DATA, "boot-test-history.jsonl"), JSON.stringify({ at: report.finished, ...report.summary,
   failed: results.filter((x) => x.status === "fail").map((x) => x.sys), aborted: report.aborted }) + "\n");
 log(`done: ${report.summary.ok} ok, ${report.summary.fail} failed, ${report.summary.skipped} skipped`);
 process.exit(0); // a stuck browser child must not keep the timer's run alive

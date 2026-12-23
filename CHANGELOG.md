@@ -4,6 +4,14 @@
 
 
 
+## Tools — boot test check runs (RV-32) (2026-12-23)
+- `tools/boot-test.mjs --streams-only --only=<sys> --games=all --report=<name>`
+  boots every game of one stream console. It writes `<name>.json` plus the
+  captured frames in `<name>-frames/`, so a person can confirm each frame is
+  the game. The nightly report and history are untouched. `--only=` also
+  accepts any stream console (e.g. `switch2`, `wii`).
+- Switch 2: all 8 games boot (see FEATURE-BACKLOG RV-32).
+
 ## 3.167 — library tidy-up (RV-32) and a steadier boot test (2026-12-23)
 - Hidden from the library (`HIDDEN_SYSTEMS` in build.py): `naomi-files` (the
   real folder behind "naomi", so its 203 games were listed twice) and
