@@ -250,8 +250,104 @@ function padLayoutPanel(sys) {
         onclick: () => { savePadPreset(sys, cur, true); toast("Default pad layout saved"); o.remove(); } }),
       el("button", { className: "btn btn-ghost", textContent: "Reset",
         onclick: () => { Object.assign(cur, PAD_DEFAULTS); commit(); sync(); } }),
+      document.querySelector(".ejs_virtualGamepad_parent") ? el("button", { className: "btn btn-ghost", textContent: "Arrange buttons…",
+        onclick: () => { savePadPreset(sys, cur, false); o.remove(); padArrangeEditor(sys); } }) : null,
       el("button", { className: "btn btn-ghost", textContent: "Close", onclick: () => o.remove() }))));
   uiRoot().append(o);
+}
+/* ---- RV-23: arrange the touch pad -----------------------------------------
+   Move, resize or hide each piece of EmulatorJS's on-screen pad (the three
+   areas, the D-pad and every button), saved per console and orientation on
+   this device. Applied with the CSS translate/scale properties, which stack
+   on top of the whole-pad size above. Editing happens on a layer of handles
+   over the game, so the game never sees those touches. */
+const PAD_ZONES = ["left", "right", "bottom"];
+function padPieces() {
+  const out = [];
+  for (const z of PAD_ZONES) {
+    const zone = document.querySelector(`.ejs_virtualGamepad_${z}`);
+    if (!zone) continue;
+    out.push({ key: "zone:" + z, node: zone, zone: true });
+    for (const n of zone.querySelectorAll(".ejs_virtualGamepad_button, .ejs_dpad_main")) {
+      const r = n.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      const k = n.classList.contains("ejs_dpad_main") ? "dpad" : "btn:" + ([...n.classList].find((c) => /^b_/.test(c)) || "");
+      if (k !== "btn:") out.push({ key: k, node: n, zone: false, label: n.classList.contains("ejs_dpad_main") ? "D-pad" : n.textContent.trim() });
+    }
+  }
+  return out;
+}
+const padArrKey = (sys) => `${sys}:${landNow() ? "L" : "P"}`;
+const padArrGet = (sys) => (LS.get("padArrange", {}) || {})[padArrKey(sys)] || {};
+function padArrSave(sys, v) { const all = LS.get("padArrange", {}) || {}; if (Object.keys(v).length) all[padArrKey(sys)] = v; else delete all[padArrKey(sys)]; LS.set("padArrange", all); }
+function applyPadArrange(sys, v = padArrGet(sys), editing = false) {
+  for (const p of padPieces()) {
+    const o = v[p.key] || {};
+    p.node.style.translate = o.x || o.y ? `${o.x || 0}px ${o.y || 0}px` : "";
+    p.node.style.scale = o.s && o.s !== 1 ? String(o.s) : "";
+    p.node.style.visibility = o.h && !editing ? "hidden" : "";
+    p.node.style.opacity = o.h && editing ? "0.3" : "";
+  }
+}
+function padArrangeEditor(sys) {
+  if (document.getElementById("pad-arrange")) return;
+  document.documentElement.classList.remove("hide-touch");
+  const v = JSON.parse(JSON.stringify(padArrGet(sys)));
+  let sel = null;
+  const layer = el("div", { id: "pad-arrange", className: "pad-arrange" });
+  const name = el("span", { className: "pa-name", textContent: "Drag a control. Tap one to size or hide it." });
+  const bar = el("div", { className: "pa-bar" }, name);
+  const btn = (t, f, cls = "btn btn-ghost sm") => el("button", { type: "button", className: cls, textContent: t, onclick: f });
+  const cur = () => sel && (v[sel.key] ||= {});
+  const smaller = btn("−", () => { if (!sel) return; const o = cur(); o.s = Math.max(0.5, +((o.s || 1) - 0.1).toFixed(2)); draw(); });
+  const bigger = btn("+", () => { if (!sel) return; const o = cur(); o.s = Math.min(2.5, +((o.s || 1) + 0.1).toFixed(2)); draw(); });
+  const hide = btn("Hide", () => { if (!sel) return; const o = cur(); o.h = !o.h; draw(); });
+  const reset = btn("Reset all", () => { for (const k of Object.keys(v)) delete v[k]; sel = null; draw(); });
+  const done = btn("Save", () => { padArrSave(sys, v); close(); toast(`Touch layout saved for ${sysName(sys)} (${landNow() ? "landscape" : "portrait"})`); }, "btn sm");
+  const cancel = btn("Cancel", () => { close(); applyPadArrange(sys); });
+  bar.append(smaller, bigger, hide, reset, cancel, done);
+  layer.append(bar);
+  const handles = el("div", { className: "pa-handles" });
+  layer.append(handles);
+  const close = () => { layer.remove(); removeEventListener("resize", draw); applyPadArrange(sys); };
+  function draw() {
+    applyPadArrange(sys, v, true);
+    handles.replaceChildren();
+    const pieces = padPieces();
+    // Areas first (underneath), then their buttons on top.
+    for (const p of [...pieces.filter((x) => x.zone), ...pieces.filter((x) => !x.zone)]) {
+      const r = p.node.getBoundingClientRect();
+      const h = el("div", { className: "pa-h" + (p.zone ? " zone" : "") + (sel?.key === p.key ? " sel" : "") + ((v[p.key] || {}).h ? " hid" : ""),
+        textContent: p.zone ? "" : p.label, title: p.zone ? `${p.key.slice(5)} area` : p.label });
+      Object.assign(h.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      h.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        sel = p; const o = cur();
+        const sx = e.clientX, sy = e.clientY, ox = o.x || 0, oy = o.y || 0;
+        let moved = false;
+        h.setPointerCapture(e.pointerId);
+        const mv = (ev) => {
+          const dx = ev.clientX - sx, dy = ev.clientY - sy;
+          if (!moved && Math.hypot(dx, dy) < 6) return;
+          moved = true;
+          o.x = Math.round(ox + dx); o.y = Math.round(oy + dy);
+          applyPadArrange(sys, v, true);
+          const r2 = p.node.getBoundingClientRect();
+          Object.assign(h.style, { left: r2.left + "px", top: r2.top + "px" });
+        };
+        const up = () => { h.removeEventListener("pointermove", mv); h.removeEventListener("pointerup", up); h.removeEventListener("pointercancel", up); draw(); };
+        h.addEventListener("pointermove", mv); h.addEventListener("pointerup", up); h.addEventListener("pointercancel", up);
+      });
+      handles.append(h);
+    }
+    const o = sel && v[sel.key];
+    name.textContent = sel ? `${sel.zone ? `${sel.key.slice(5)} area` : sel.label}${o?.s && o.s !== 1 ? ` · ${Math.round(o.s * 100)}%` : ""}${o?.h ? " · hidden" : ""}` : "Drag a control. Tap one to size or hide it.";
+    hide.textContent = o?.h ? "Show" : "Hide";
+    for (const b of [smaller, bigger, hide]) b.disabled = !sel;
+  }
+  (document.querySelector(".player") || document.body).append(layer);
+  addEventListener("resize", draw);
+  draw();
 }
 function landNow() {
   try { return matchMedia("(orientation: landscape)").matches; } catch { return false; }
@@ -3124,6 +3220,42 @@ function streamControllerSetup(sys) {
   frame = requestAnimationFrame(tick);
   dialog.addEventListener("close", () => { cancelAnimationFrame(frame); returnFocus?.focus?.(); }, { once: true });
 }
+// RV-23: what to press on a PS5 pad (or any controller, by position) for each
+// console button on the streamed consoles. Read from the emulator configs the
+// server installs (server/emulator-config/, the PCSX2.ini pad section, the
+// Flycast mapping in arcade-server.mjs); the stream presents an Xbox 360 pad,
+// so ✕ is the bottom button, ○ right, □ left, △ top.
+const STREAM_CARDS = {
+  gc: { from: "Dolphin GCPadNew.ini", rows: [["A", "✕"], ["B", "□"], ["X", "○"], ["Y", "△"], ["Z", "R1"], ["L / R", "L2 / R2"],
+    ["Start", "Options"], ["Control stick", "Left stick"], ["C-stick", "Right stick"], ["D-pad", "D-pad"]] },
+  wii: { from: "Dolphin WiimoteNew.ini (Wii Remote + Nunchuk)", rows: [["A", "✕"], ["B (trigger)", "R2"], ["1", "□"], ["2", "△"],
+    ["− / +", "Create / Options"], ["Home", "PS button"], ["Shake", "○"], ["Pointer", "Right stick"], ["D-pad", "D-pad"],
+    ["Nunchuk stick", "Left stick"], ["Nunchuk C", "L1"], ["Nunchuk Z", "L2"], ["Nunchuk shake", "R1"]] },
+  ps2: { from: "PCSX2.ini (DualShock 2)", rows: [["✕ ○ □ △", "Same buttons"], ["L1 / R1", "L1 / R1"], ["L2 / R2", "L2 / R2"],
+    ["L3 / R3", "Press the sticks"], ["Select / Start", "Create / Options"], ["Sticks and D-pad", "Same"]] },
+  dreamcast: { from: "Flycast mapping (RetroVerse stream pad)", rows: [["A", "✕"], ["B", "○"], ["X", "□"], ["Y", "△"],
+    ["L / R triggers", "L2 / R2"], ["Start", "Options"], ["Analog stick", "Left stick"], ["D-pad", "D-pad"]] },
+  naomi: { from: "Flycast mapping (arcade)", rows: [["Button 1 (A)", "✕"], ["Button 2 (B)", "○"], ["Button 3 (C)", "□"], ["Button 4 (X)", "△"],
+    ["Button 5 (Y)", "R1"], ["Button 6 (Z)", "L1"], ["D", "Create"], ["Start", "Options"], ["Joystick", "D-pad or left stick"]] },
+  wiiu: { from: "Cemu controller0.xml (GamePad)", rows: [["A", "✕"], ["B", "○"], ["X", "△"], ["Y", "□"], ["L / R", "L1 / R1"], ["ZL / ZR", "L2 / R2"],
+    ["− / +", "Create / Options"], ["Sticks", "Sticks"], ["Touch screen", "Touch the stream or use the mouse"]] },
+  switch: { from: "Switch emulator config (Nintendo positions)", rows: [["A", "○"], ["B", "✕"], ["X", "△"], ["Y", "□"], ["L / R", "L1 / R1"],
+    ["ZL / ZR", "L2 / R2"], ["− / +", "Create / Options"], ["Home", "PS button"], ["Sticks", "Sticks"]] },
+  n3ds: { from: "Azahar config", rows: [["A", "✕"], ["B", "○"], ["X", "□"], ["Y", "△"], ["L / R", "L1 / R1"], ["ZL / ZR", "L2 / R2"],
+    ["Select / Start", "Create / Options"], ["Home", "PS button"], ["Circle Pad", "Left stick"], ["C-stick", "Right stick"],
+    ["Touch screen", "Touch the stream or use the mouse"]] },
+};
+STREAM_CARDS.naomi2 = STREAM_CARDS.naomigd = STREAM_CARDS.atomiswave = STREAM_CARDS.naomi;
+function streamCardPanel(sys, name = sysName(sys)) {
+  const card = STREAM_CARDS[sys];
+  if (!card) return null;
+  return el("details", { className: "pane stream-card" },
+    el("summary", { textContent: `${name} buttons on a PS5 pad` }),
+    el("table", { className: "bcard" },
+      el("thead", {}, el("tr", {}, el("th", { textContent: name }), el("th", { textContent: "PS5 pad (Xbox: A ✕, B ○, X □, Y △)" }))),
+      el("tbody", {}, ...card.rows.map(([a, b]) => el("tr", {}, el("td", { textContent: a }), el("td", { textContent: b }))))),
+    el("p", { className: "hint", textContent: `From ${card.from}. On a phone, Touch controls in the stream show a standard pad laid out the same way; Arrange touch moves it.` }));
+}
 // RV-05: snapshots of this console's own saves, taken on the PC after a game
 // stops (server/stream-saves.py). The owner can restore one from the site on
 // consoles that passed a save/quit/load check (GameCube so far).
@@ -3274,7 +3406,7 @@ async function routeStream(sys) {
         "Picking a game below takes over this session — or use Watch / Join as Player 2 above to join instead.") : null,
       Object.values(data.excluded || {}).some(Boolean) ? el("p", { className: "hint", textContent: `${Object.values(data.excluded).reduce((a,b) => a + b, 0)} entries hidden: ${data.excluded.packages || 0} installers or add-ons, ${data.excluded.images || 0} disc images needing preparation, ${data.excluded.duplicates || 0} duplicate ${data.excluded.duplicates === 1 ? "copy" : "copies"}, ${data.excluded.unreadable || 0} incomplete or unreadable dumps, ${data.excluded.sidecars || 0} metadata sidecars. Game files have not been deleted.` }) : null,
       search, compatibility, list)));
-  if (sys !== "pc") frag.append(el("div", { className: "wrap" }, streamSavesPanel(sys)));
+  if (sys !== "pc") frag.append(el("div", { className: "wrap" }, streamCardPanel(sys, cfg.name), streamSavesPanel(sys)));
   view.replaceChildren(frag);
   draw("");
 }
@@ -5812,6 +5944,14 @@ async function routePlayGame(sys, romParam, resume = false) {
   // libretro core identifier. Passing "n64" directly makes browser boots
   // fail even though mupen64plus_next is available.
   window.EJS_core = EJS_LIBRETRO[core] || core;
+  // EmulatorJS guesses the touch pad from the libretro core, and
+  // genesis_plus_gx is listed under Master System first: Genesis, Sega CD and
+  // Game Gear got a 2-button pad with no A (RV-23). Name the console instead.
+  window.EJS_controlScheme = EJS_SCHEMES.has(core) ? core : undefined;
+  // PlayStation had EmulatorJS's generic Y/X/B/A pad, which RetroVerse's
+  // diamond CSS rearranged so that no face button sat where it is on a
+  // PlayStation pad, and it had no shoulder buttons. Give it its own.
+  window.EJS_VirtualGamepadSettings = core === "psx" ? PSX_VPAD : undefined;
   window.EJS_gameUrl = romUrl;
   // Arcade emulators identify a game by its zip name (mslug.zip). The ROM
   // arrives as a blob URL, so EmulatorJS names the file after EJS_gameName;
@@ -6203,6 +6343,14 @@ async function routePlayGame(sys, romParam, resume = false) {
     // no duplicate Portrait control in the top player menu.
     setLandscape(true);
     applyPadPreset(sys);
+    // RV-23: the pad's buttons appear a moment after boot; place them then,
+    // and again whenever the phone turns (each orientation has its own layout).
+    [300, 1500].forEach((t) => setTimeout(() => applyPadArrange(sys), t));
+    if (!window.__padArrOrient) {
+      window.__padArrOrient = true;
+      addEventListener("orientationchange", () => setTimeout(() => { const s2 = window.__padArrSys; if (s2 && !document.getElementById("pad-arrange")) applyPadArrange(s2); }, 400));
+    }
+    window.__padArrSys = sys;
     // Mobile hides the toolbar behind the top nub; reveal it briefly at boot so
     // it is discoverable, then it auto-hides.
     if (IN_APP) setTimeout(() => { try { window.__sswShowChrome?.(); } catch { /* */ } }, 700);
@@ -6697,14 +6845,106 @@ const SLOT_ID = { du: 4, dd: 5, dl: 6, dr: 7, fu: 9, fr: 8, fd: 0, fl: 1,
 // fallback is user-bindable.
 const ANALOG_SLOTS = new Set(["lsx+", "lsx-", "lsy+", "lsy-", "rsx+", "rsx-", "rsy+", "rsy-"]);
 // EJS_core -> face-button labels [bottom, right, left, top]
-const FACE_LBL = {
-  nes: ["B", "A"], fds: ["B", "A"], gb: ["B", "A"], gba: ["B", "A"], segaMS: ["1", "2"],
-  segaGG: ["1", "2"], pce: ["II", "I"], pcfx: ["II", "I"], ngp: ["B", "A"], ws: ["B", "A"],
-  vb: ["B", "A"], lynx: ["B", "A"], atari2600: ["Fire"], atari7800: ["1", "2"], coleco: ["L", "R"],
-  snes: ["B", "A", "Y", "X"], nds: ["B", "A", "Y", "X"], n64: ["B", "A"],
-  segaMD: ["A", "B", "X", "C"], segaCD: ["A", "B", "X", "C"], sega32x: ["A", "B", "X", "C"],
-  psx: ["✕", "○", "□", "△"], "3do": ["A", "B", "C"], jaguar: ["A", "B", "C"], amiga: ["Fire", "2nd"],
+// What each console button sends, from EmulatorJS's own on-screen pad
+// definitions (src/emulator.js, getControlScheme()): console label ->
+// RetroPad id (0 B, 1 Y, 2 Select, 3 Start, 8 A, 9 X, 10 L, 11 R, 12 L2,
+// 13 R2, 20-23 right stick). The D-pad (4-7) is the same everywhere.
+const VPAD_MAP = {
+  gba: [["A", 8], ["B", 0], ["L", 10], ["R", 11], ["Start", 3], ["Select", 2]],
+  gb: [["A", 8], ["B", 0], ["Start", 3], ["Select", 2]],
+  nes: [["A", 8], ["B", 0], ["Start", 3], ["Select", 2]],
+  n64: [["A", 0], ["B", 1], ["Z", 12], ["L", 10], ["R", 11], ["Start", 3], ["C ▲", 23, "CU"], ["C ▼", 22, "CD"], ["C ◀", 21, "CL"], ["C ▶", 20, "CR"]],
+  nds: [["A", 8], ["B", 0], ["X", 9], ["Y", 1], ["L", 10], ["R", 11], ["Start", 3], ["Select", 2]],
+  snes: [["A", 8], ["B", 0], ["X", 9], ["Y", 1], ["L", 10], ["R", 11], ["Start", 3], ["Select", 2]],
+  segaMD: [["A", 1], ["B", 0], ["C", 8], ["X", 10], ["Y", 9], ["Z", 11], ["Start", 3], ["Mode", 2]],
+  segaMS: [["1", 0], ["2", 8]],
+  segaGG: [["1", 0], ["2", 8], ["Start", 3]],
+  segaSaturn: [["A", 1], ["B", 0], ["C", 8], ["X", 9], ["Y", 10], ["Z", 11], ["L", 12], ["R", 13], ["Start", 3]],
+  atari2600: [["Fire", 0], ["Reset", 3], ["Select", 2]],
+  atari7800: [["1", 0], ["2", 8], ["Reset", 9], ["Pause", 3], ["Select", 2]],
+  lynx: [["A", 8], ["B", 0], ["Option 1", 10], ["Option 2", 11], ["Start", 3]],
+  jaguar: [["A", 8], ["B", 0], ["C", 1], ["Option", 3], ["Pause", 2]],
+  vb: [["A", 8], ["B", 0], ["L", 10], ["R", 11], ["Start", 3], ["Select", 2]],
+  "3do": [["A", 1], ["B", 0], ["C", 8], ["L", 10], ["R", 11], ["X (stop)", 2], ["P (play)", 3]],
+  pce: [["I", 8], ["II", 0], ["Run", 3], ["Select", 2]],
+  ngp: [["A", 0], ["B", 8], ["Option", 3]],
+  ws: [["A", 8], ["B", 0], ["Start", 3]],
+  coleco: [["L", 8], ["R", 0]],
+  pcfx: [["I", 8], ["II", 0], ["III", 9], ["IV", 1], ["V", 10], ["VI", 11], ["Run", 3], ["Select", 2]],
+  // EmulatorJS's fallback layout (PlayStation and the rest): face buttons by position.
+  // A third field is the label on EmulatorJS's touch pad when it differs.
+  "*": [["✕ / bottom", 0, "A"], ["○ / right", 8, "B"], ["□ / left", 1, "X"], ["△ / top", 9, "Y"], ["Start", 3], ["Select", 2]],
 };
+VPAD_MAP.segaCD = VPAD_MAP.sega32x = VPAD_MAP.segaMD;
+// RV-23: PlayStation touch pad (EJS_VirtualGamepadSettings format), RetroPad
+// ids as in VPAD_MAP.psx. The D-pad stays EmulatorJS's thumb zone.
+const PSX_VPAD = [
+  { type: "button", text: "△", id: "triangle", location: "right", left: 56, top: 2, bold: true, input_value: 9 },
+  { type: "button", text: "□", id: "square", location: "right", left: 8, top: 50, bold: true, input_value: 1 },
+  { type: "button", text: "○", id: "circle", location: "right", left: 104, top: 50, bold: true, input_value: 8 },
+  { type: "button", text: "✕", id: "cross", location: "right", left: 56, top: 98, bold: true, input_value: 0 },
+  { type: "zone", id: "dpad", location: "left", left: "50%", top: "50%", joystickInput: false, inputValues: [4, 5, 6, 7] },
+  { type: "button", text: "L1", id: "l1", location: "left", left: 3, top: -90, bold: true, block: true, input_value: 10 },
+  { type: "button", text: "L2", id: "l2", location: "left", left: 58, top: -90, bold: true, block: true, input_value: 12 },
+  { type: "button", text: "R1", id: "r1", location: "right", right: 3, top: -90, bold: true, block: true, input_value: 11 },
+  { type: "button", text: "R2", id: "r2", location: "right", right: 58, top: -90, bold: true, block: true, input_value: 13 },
+  { type: "button", text: "Start", id: "start", location: "center", left: 60, fontSize: 15, block: true, input_value: 3 },
+  { type: "button", text: "Select", id: "select", location: "center", left: -5, fontSize: 15, block: true, input_value: 2 },
+];
+// Consoles EmulatorJS has its own touch pad for (EJS_controlScheme values).
+const EJS_SCHEMES = new Set(["gba", "gb", "nes", "n64", "nds", "snes", "segaMD", "segaCD", "sega32x", "segaMS", "segaGG",
+  "segaSaturn", "atari2600", "atari7800", "lynx", "jaguar", "vb", "3do", "pce", "ngp", "ws", "coleco", "pcfx"]);
+VPAD_MAP.psx = [["✕", 0], ["○", 8], ["□", 1], ["△", 9], ["L1", 10], ["R1", 11], ["L2", 12], ["R2", 13], ["Start", 3], ["Select", 2]];
+VPAD_MAP.amiga = [["Fire", 0], ["2nd fire", 8]];
+// core -> face-button labels [bottom, right, left, top] for the Input settings
+// diagram, whose slots are RetroPad B, A, Y, X. Derived from VPAD_MAP (the
+// hand-written table had Genesis, N64, NGP, Coleco, Jaguar and 3DO wrong).
+const FACE_LBL = Object.fromEntries(Object.entries(VPAD_MAP).filter(([k]) => k !== "*").map(([k, rows]) => {
+  const by = (id) => (rows.find((r) => r[1] === id) || [""])[0];
+  const out = [by(0), by(8), by(1), by(9)];
+  while (out.length && !out[out.length - 1]) out.pop();
+  return [k, out];
+}));
+function buttonCard(core, sys) {
+  const emu = window.EJS_emulator;
+  const scheme = (() => { try { return emu?.getControlScheme?.() || core; } catch { return core; } })();
+  const rows = VPAD_MAP[scheme] || VPAD_MAP[core] || VPAD_MAP["*"];
+  const c = (emu?.controls || {})[0] || {};
+  const keyName = (v) => { const n = (emu?.keyMap && emu.keyMap[v]) || (typeof v === "string" ? v : ""); return n ? n.replace(/ arrow$/, "").toUpperCase() : "—"; };
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const isPs = prefs().padLayout === "playstation" || (prefs().padLayout !== "xbox" && pads.some((g) => /dualsense|dualshock|playstation|054c/i.test(g.id)));
+  const layout = isPs ? "playstation" : "xbox";
+  const pad = (id) => {
+    const v = c[id]?.value2;
+    if (!v) return "—";
+    const m = /^(LEFT|RIGHT)_STICK_(X|Y):([+-])1$/.exec(v);
+    if (m) return `${m[1] === "LEFT" ? "Left" : "Right"} stick ${m[2] === "X" ? (m[3] === "+" ? "▶" : "◀") : (m[3] === "+" ? "▼" : "▲")}`;
+    return padGlyph(v, layout);
+  };
+  const arr = (() => { try { return padArrGet(sys); } catch { return {}; } })();
+  const touch = (id, label) => {
+    const n = [...document.querySelectorAll(".ejs_virtualGamepad_button")].find((b) => b.textContent.trim() === label && b.getBoundingClientRect().width > 0);
+    if (!n) return id >= 20 && id <= 23 ? "—" : (document.querySelector(".ejs_virtualGamepad_parent") ? "not on the pad" : "—");
+    const k = "btn:" + ([...n.classList].find((x) => /^b_/.test(x)) || "");
+    return (arr[k] || {}).h ? "hidden by you" : "on screen";
+  };
+  const table = el("table", { className: "bcard" },
+    el("thead", {}, el("tr", {}, el("th", { textContent: sysName(sys) }), el("th", { textContent: isPs ? "PS5 pad" : "Controller" }),
+      el("th", { textContent: "Keyboard" }), el("th", { textContent: "Touch" }))),
+    el("tbody", {},
+      el("tr", {}, el("td", { textContent: "D-pad" }), el("td", { textContent: [4, 5, 6, 7].map(pad).join(" ") }),
+        el("td", { textContent: [4, 5, 6, 7].map((i) => keyName(c[i]?.value)).join(" ") }), el("td", { textContent: "D-pad" })),
+      ...rows.map(([label, id, tl]) => el("tr", {},
+        el("td", { textContent: label }), el("td", { textContent: pad(id) }),
+        el("td", { textContent: keyName(c[id]?.value) }), el("td", { textContent: touch(id, tl || label) })))));
+  const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } });
+  o.append(el("div", { className: "help-card" },
+    el("h3", { textContent: `${sysName(sys)} buttons` }),
+    el("p", { className: "hint", textContent: "What to press for each console button, from the bindings in use now. Change them in Input settings." }),
+    table,
+    el("button", { className: "btn btn-primary", style: "width:100%;margin-top:10px", textContent: "Done", onclick: () => o.remove() })));
+  uiRoot().append(o);
+}
 const CORE_SHOULDERS = new Set(["snes", "nds", "gba", "n64", "psx", "3do", "jaguar", "segaMD", "segaCD", "sega32x", "amiga", "c64", "coleco"]);
 const CORE_TRIGGERS = new Set(["nds", "psx", "3do", "n64"]);
 const CORE_STICKS = new Set(["nds", "psx", "3do", "n64"]);
@@ -6910,6 +7150,9 @@ function controlsPanel(core, sys) {
         playbackRow("slow", "Slower (one step per press, down to 1/50)", PAD_BINDS.slow, PAD_BINDS.slowKey),
         playbackRow("ptt", "Push-to-talk", PAD_BINDS.ptt, PAD_BINDS.pttKey)),
       el("div", { className: "pad-acts" },
+        el("button", { className: "btn btn-ghost sm", textContent: "Button card…",
+          title: "Which button to press for each console button",
+          onclick: () => { close(); buttonCard(core, sys); } }),
         sys ? el("button", { className: "btn btn-ghost sm", textContent: "Pad layout…",
           title: "Touch pad size, opacity and position",
           onclick: () => { close(); padLayoutPanel(sys); } }) : null,

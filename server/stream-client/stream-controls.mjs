@@ -225,3 +225,128 @@ export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragme
     if (dialog.open) { window.postMessage({type: 'getStats'}, location.origin); check(); }
   }, 2500);
 }
+
+// RV-23: arrange the stream touch pad. Selkies' pad hit-tests each button
+// with its live on-screen box, but a button only hears touches that land in
+// its cluster, so the movable pieces are whole clusters (with their buttons),
+// sticks, triggers and loose buttons. Saved per console and orientation in
+// this browser.
+export const TOUCH_ARRANGE_KEY = 'rv:touchArrange';
+export function touchArrangeKey(sys, landscape) { return `${sys}:${landscape ? 'L' : 'P'}`; }
+export function arrangeStyle(o = {}) {
+  const x = Math.round(o.x || 0), y = Math.round(o.y || 0), s = o.s && o.s !== 1 ? o.s : 1;
+  return {translate: x || y ? `${x}px ${y}px` : '', scale: s !== 1 ? String(s) : '', hidden: !!o.h};
+}
+// Selkies mounts the controls in its own full-screen overlay, not in the
+// host div named in TOUCH_GAMEPAD_SETUP.
+export function mountTouchArrange({sys, host = () => document.getElementById('universal-touch-gamepad-controls-overlay'), storage = localStorage, win = window}) {
+  const landscape = () => win.innerWidth >= win.innerHeight;
+  const load = () => { try { return JSON.parse(storage.getItem(TOUCH_ARRANGE_KEY) || '{}') || {}; } catch { return {}; } };
+  const saved = () => load()[touchArrangeKey(sys, landscape())] || {};
+  const save = (v) => { const all = load(); const k = touchArrangeKey(sys, landscape()); if (Object.keys(v).length) all[k] = v; else delete all[k]; storage.setItem(TOUCH_ARRANGE_KEY, JSON.stringify(all)); };
+  const clear = (n) => { n.style.translate = ''; n.style.scale = ''; n.style.visibility = ''; n.style.opacity = ''; n.style.transformOrigin = ''; };
+  function pieces() {
+    const h = host(); if (!h) return [];
+    const all = [...h.querySelectorAll('.touch-gamepad-control, .touch-gamepad-cluster')];
+    all.forEach(clear);
+    const box = (n) => n.getBoundingClientRect();
+    const out = [], taken = new Set();
+    let j = 0, t = 0;
+    for (const c of h.querySelectorAll('.touch-gamepad-cluster')) {
+      const r = box(c);
+      const members = [...h.querySelectorAll('.touch-button')].filter((b) => { const q = box(b), cx = q.left + q.width / 2, cy = q.top + q.height / 2; return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; });
+      members.forEach((m) => taken.add(m));
+      out.push({key: 'c:' + c.id.replace(/^cluster-/, ''), node: c, members, rect: r, label: members.map((m) => m.textContent.trim()).filter(Boolean).join(' ') || 'D-pad'});
+    }
+    for (const n of h.querySelectorAll('.touch-joystick-base')) out.push({key: 'j:' + j, node: n, members: [], rect: box(n), label: j++ ? 'Right stick' : 'Left stick'});
+    for (const n of h.querySelectorAll('.touch-analog-trigger')) out.push({key: 't:' + t++, node: n, members: [], rect: box(n), label: n.textContent.trim() || 'Trigger'});
+    for (const n of h.querySelectorAll('.touch-button')) if (!taken.has(n)) out.push({key: 'b:' + (n.textContent.trim() || out.length), node: n, members: [], rect: box(n), label: n.textContent.trim() || 'Button'});
+    return out;
+  }
+  function apply(v = saved(), editing = false, list = pieces()) {
+    for (const p of list) {
+      const st = arrangeStyle(v[p.key]);
+      const cx = p.rect.left + p.rect.width / 2, cy = p.rect.top + p.rect.height / 2;
+      for (const n of [p.node, ...p.members]) {
+        const r = n === p.node ? p.rect : n.getBoundingClientRect();
+        n.style.transformOrigin = `${cx - r.left}px ${cy - r.top}px`;
+        n.style.translate = st.translate; n.style.scale = st.scale;
+        n.style.visibility = st.hidden && !editing ? 'hidden' : '';
+        n.style.opacity = st.hidden && editing ? '0.3' : '';
+      }
+    }
+    return list;
+  }
+  // Re-place after Selkies rebuilds the pad (profile pick, rotation).
+  let queued = 0, editing = false;
+  const observer = new MutationObserver(() => { if (editing || queued) return; queued = setTimeout(() => { queued = 0; apply(); }, 50); });
+  const watch = () => { const h = host(); if (h) observer.observe(h, {childList: true}); return !!h; };
+  watch();
+  win.addEventListener('resize', () => { if (!editing) setTimeout(() => apply(), 150); });
+
+  function edit() {
+    if (editing) return;
+    editing = true;
+    const v = JSON.parse(JSON.stringify(saved()));
+    let list = apply(v, true), sel = null;
+    const layer = document.createElement('div');
+    layer.id = 'rv-touch-arrange';
+    layer.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.25);touch-action:none;font:14px system-ui';
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'keydown', 'keyup', 'wheel']) layer.addEventListener(ev, (e) => e.stopPropagation());
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:absolute;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);padding:6px 8px;border-radius:12px;background:rgba(20,16,12,.94);border:1px solid #b88746;color:#fff6df';
+    const name = document.createElement('span');
+    name.style.cssText = 'font-weight:700;padding:0 6px;max-width:46vw';
+    const mk = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:40px;padding:4px 12px;color:#fff6df;background:#32271d;border:1px solid #b88746;border-radius:8px;font:inherit'; b.onclick = fn; return b; };
+    const cur = () => sel && (v[sel.key] ||= {});
+    const smaller = mk('−', () => { if (!sel) return; const o = cur(); o.s = Math.max(0.5, +((o.s || 1) - 0.1).toFixed(2)); draw(); });
+    const bigger = mk('+', () => { if (!sel) return; const o = cur(); o.s = Math.min(2.5, +((o.s || 1) + 0.1).toFixed(2)); draw(); });
+    const hide = mk('Hide', () => { if (!sel) return; const o = cur(); o.h = !o.h; draw(); });
+    const reset = mk('Reset all', () => { for (const k of Object.keys(v)) delete v[k]; sel = null; draw(); });
+    const close = () => { layer.remove(); editing = false; apply(); };
+    const cancel = mk('Cancel', close);
+    const done = mk('Save', () => { save(v); close(); });
+    done.style.background = '#b88746'; done.style.color = '#181511';
+    bar.append(name, smaller, bigger, hide, reset, cancel, done);
+    const handles = document.createElement('div');
+    layer.append(handles, bar);
+    function draw() {
+      apply(v, true, list);
+      handles.replaceChildren();
+      for (const p of list) {
+        const r = p.node.getBoundingClientRect();
+        const o = v[p.key] || {};
+        const hd = document.createElement('div');
+        hd.className = 'rv-ta-h';
+        hd.dataset.key = p.key;
+        hd.textContent = p.label;
+        hd.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;box-sizing:border-box;border:2px ${sel?.key === p.key ? 'solid #ffc861' : 'dashed rgba(255,214,140,.8)'};background:${sel?.key === p.key ? 'rgba(255,200,97,.18)' : 'rgba(255,255,255,.04)'};border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff6df;font-weight:700;font-size:12px;text-shadow:0 1px 2px #000;touch-action:none;overflow:hidden;${o.h ? 'text-decoration:line-through;opacity:.6;' : ''}`;
+        hd.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          sel = p; const oo = cur();
+          const sx = e.clientX, sy = e.clientY, ox = oo.x || 0, oy = oo.y || 0;
+          let moved = false;
+          hd.setPointerCapture?.(e.pointerId);
+          const mv = (ev) => {
+            const dx = ev.clientX - sx, dy = ev.clientY - sy;
+            if (!moved && Math.hypot(dx, dy) < 6) return;
+            moved = true; oo.x = Math.round(ox + dx); oo.y = Math.round(oy + dy);
+            apply(v, true, list);
+            const r2 = p.node.getBoundingClientRect();
+            hd.style.left = r2.left + 'px'; hd.style.top = r2.top + 'px';
+          };
+          const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); draw(); };
+          hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+        });
+        handles.append(hd);
+      }
+      const o = sel && v[sel.key];
+      name.textContent = sel ? `${sel.label}${o?.s && o.s !== 1 ? ` · ${Math.round(o.s * 100)}%` : ''}${o?.h ? ' · hidden' : ''}` : 'Drag a control. Tap one to size or hide it.';
+      hide.textContent = o?.h ? 'Show' : 'Hide';
+      for (const b of [smaller, bigger, hide]) b.disabled = !sel;
+    }
+    document.body.append(layer);
+    draw();
+  }
+  return {apply, edit, watch, pieces};
+}

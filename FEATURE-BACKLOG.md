@@ -43,6 +43,22 @@ Nothing below can be finished by an agent alone.
 
 ---
 
+## On hold until the GPU is free (owner, 2026-12-23)
+Ollama's runner is holding ~16 GB VRAM and stays; these checks need console
+streams and wait until it is stopped. Run them then:
+- **RV-21 PS2:** full stream run: launch Burnout 3, pick 60Hz, Exit, launch
+  again, choose Resume, expect the 60Hz screen.
+- **RV-21 Wii:** one Wii game through Resume (same Dolphin path as GameCube).
+- **RV-21 Big Screen:** one live session: play, Return, start the game again
+  (resumes), check it is per account.
+- **RV-20 Big Screen:** live guest session (only the tool round trip so far).
+- **RV-20/21 phone:** two real signed-in accounts on the phone.
+- **RV-23 streams:** install the new overlay into the containers
+  (`python3 server/stream-client/install.py`, needs them running), then on
+  the phone: Touch controls → Arrange touch, move a group, play, rotate.
+- **RV-22** (stream fps/lag meter) and **RV-27** (nightly boot test) need
+  streams for any testing.
+
 ## Theme 1 — Saves per player
 
 ### RV-20: every account has its own saves on streamed consoles
@@ -117,6 +133,28 @@ console's buttons to the phone's touch layout and to a standard controller
 (the PS5 pad in use).
 **Done when:** a layout made on the S24 Ultra persists and works in browser
 and streamed games. Every playable console has a correct card.
+**Status (2026-12-23, site 3.161):** built and checked in a phone-sized
+headless browser; not yet on the S24 Ultra.
+- Browser games: Input settings → Pad layout… → Arrange buttons…: drag,
+  resize or hide each button, the D-pad or a whole area, saved per console
+  and per orientation on the device (`ssw:padArrange`).
+- Streams: an Arrange touch button next to Touch controls moves, sizes or
+  hides Selkies' pad pieces (whole groups, since a button only hears touches
+  inside its group). Checked against the real Selkies pad file: a moved Y
+  still pressed gamepad button 3. **Not installed into the containers yet**
+  (the installer needs them running; see On hold).
+- Button card: Input settings → Button card… for browser games, from
+  EmulatorJS's own pad table and the bindings in use; a "buttons on a PS5
+  pad" pane on the streamed console pages (GC, Wii, PS2, Dreamcast, Naomi
+  family, Wii U, Switch, 3DS), from the emulator configs. Xbox, Xbox 360,
+  PS3, PC and Big Screen have no card yet (configs not read).
+- Fixed on the way: Genesis/Sega CD/32X/Game Gear had EmulatorJS's Master
+  System touch pad (2 buttons, no A); PS1's touch face buttons were all in
+  the wrong places with Xbox letters and no shoulders; the Input settings
+  diagram mislabelled Genesis, N64, NGP, Coleco, Jaguar and 3DO buttons.
+- **Owner question:** EmulatorJS maps a controller by button name, so on a
+  PS5 pad PS1's ✕ is the pad's ○ (and N64 A is ○). Left as is until the
+  owner decides.
 
 ---
 

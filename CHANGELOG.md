@@ -1,5 +1,46 @@
 # Changelog
 
+
+## 3.161 — Arrange the touch pad, button cards, fixed touch pads (RV-23) (2026-12-23)
+- Browser games: Input settings → Pad layout… → **Arrange buttons…** opens
+  an edit layer over the game. Drag any button, the D-pad or a whole area;
+  tap one to make it bigger or smaller (50–250 %) or hide it. Saved per
+  console and per orientation on this device (`ssw:padArrange`), applied
+  at boot and on rotation, on top of the existing size/opacity/height.
+- Streams (`server/stream-client/`): **Arrange touch** next to Touch
+  controls does the same for Selkies' pad (`rv:touchArrange` on the stream
+  page). Selkies hit-tests each button by its live position, but only
+  touches inside its group reach it, so groups move as one (with their
+  buttons), as do sticks, triggers and loose shoulder buttons. Checked on
+  a local page with the real `universalTouchGamepad.js` from a container:
+  after moving and enlarging the face group, a tap on Y pressed button 3.
+  Unit test: `tools/touch-arrange.test.mjs`. Not yet installed into the
+  containers (they are stopped; the installer needs them running).
+- **Button card**: Input settings → Button card… lists each console button
+  with the controller button, keyboard key and touch button that press it,
+  from EmulatorJS's own pad table and the live bindings. Streamed console
+  pages get a "buttons on a PS5 pad" pane, read from the emulator configs
+  (Dolphin GC/Wii, PCSX2, Flycast, Cemu, the Switch and 3DS configs).
+- Fix: Genesis, Sega CD, 32X and Game Gear got EmulatorJS's Master System
+  touch pad (buttons 1 and 2 only, no A), because EmulatorJS guesses the
+  pad from the libretro core and lists genesis_plus_gx under Master System
+  first. RetroVerse now names the console (`EJS_controlScheme`). The A-B-C
+  consoles get their own touch layout (A B C slanted, X Y Z above); the
+  SNES diamond CSS no longer applies to them.
+- Fix: PS1's touch pad was EmulatorJS's generic Y/X/B/A, which the diamond
+  CSS rearranged so that △ sat left, □ top, ○ bottom and ✕ right, and it
+  had no shoulders. It now has ✕ ○ □ △ in PlayStation places plus L1, R1,
+  L2 and R2 (`PSX_VPAD`); each touch button was tapped and checked against
+  what EmulatorJS sends to the core.
+- Fix: the Input settings diagram's face labels now come from the same
+  table; Genesis, N64, Neo Geo Pocket, ColecoVision, Jaguar and 3DO were
+  mislabelled.
+- Test hygiene: headless test runs had uploaded automatic resume states
+  into the shared guest/owner folder (SMW, Crash, Sonic & Knuckles, a Game
+  Gear game), all deleted. Sonic & Knuckles' folder already existed (Dec
+  16) and has no backup, so an older automatic state there may have been
+  replaced. Test scripts now block save uploads.
+
 ## Server — Streamed PS2 gets its own PCSX2 settings folder + Quick resume (RV-21) (2026-12-23)
 - Streamed PCSX2 now runs with `XDG_CONFIG_HOME=/home/ubuntu/.local/share/pcsx2-stream`
   (the container's `~/.config` is root-owned). Its `PCSX2/` folder links

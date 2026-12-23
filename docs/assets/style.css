@@ -1536,11 +1536,19 @@ html.playing .party-chat-fab { display: none; }
   backdrop-filter: blur(8px);
   transition: background .08s, box-shadow .08s, transform .08s !important;
 }
-/* diamond: X top, Y left, A right, B bottom — don't sit on top of each other */
-.ejs_virtualGamepad_button.b_x { left: 56px !important; top: 2px !important; }
-.ejs_virtualGamepad_button.b_y { left: 8px !important; top: 50px !important; }
-.ejs_virtualGamepad_button.b_a { left: 104px !important; top: 50px !important; }
-.ejs_virtualGamepad_button.b_b { left: 56px !important; top: 98px !important; }
+/* diamond: X top, Y left, A right, B bottom — don't sit on top of each other.
+   Not for the A-B-C consoles (Genesis, Saturn, 3DO, Jaguar), laid out below. */
+.ejs_virtualGamepad_button.b_x:not(.cs_segaMD):not(.cs_segaCD):not(.cs_sega32x):not(.cs_segaSaturn):not(.cs_3do):not(.cs_jaguar) { left: 56px !important; top: 2px !important; }
+.ejs_virtualGamepad_button.b_y:not(.cs_segaMD):not(.cs_segaCD):not(.cs_sega32x):not(.cs_segaSaturn):not(.cs_3do):not(.cs_jaguar) { left: 8px !important; top: 50px !important; }
+.ejs_virtualGamepad_button.b_a:not(.cs_segaMD):not(.cs_segaCD):not(.cs_sega32x):not(.cs_segaSaturn):not(.cs_3do):not(.cs_jaguar) { left: 104px !important; top: 50px !important; }
+.ejs_virtualGamepad_button.b_b:not(.cs_segaMD):not(.cs_segaCD):not(.cs_sega32x):not(.cs_segaSaturn):not(.cs_3do):not(.cs_jaguar) { left: 56px !important; top: 98px !important; }
+/* A-B-C consoles: A B C on a slanted bottom row, X Y Z above, like the pads. */
+:is(.cs_segaMD, .cs_segaCD, .cs_sega32x, .cs_segaSaturn, .cs_3do, .cs_jaguar).ejs_virtualGamepad_button.b_a { left: 8px !important; top: 100px !important; }
+:is(.cs_segaMD, .cs_segaCD, .cs_sega32x, .cs_segaSaturn, .cs_3do, .cs_jaguar).ejs_virtualGamepad_button.b_b { left: 60px !important; top: 84px !important; }
+:is(.cs_segaMD, .cs_segaCD, .cs_sega32x, .cs_segaSaturn, .cs_3do, .cs_jaguar).ejs_virtualGamepad_button.b_c { left: 112px !important; top: 68px !important; }
+:is(.cs_segaMD, .cs_segaCD, .cs_sega32x, .cs_segaSaturn).ejs_virtualGamepad_button.b_x { left: 8px !important; top: 44px !important; }
+:is(.cs_segaMD, .cs_segaCD, .cs_sega32x, .cs_segaSaturn).ejs_virtualGamepad_button.b_y { left: 60px !important; top: 28px !important; }
+:is(.cs_segaMD, .cs_segaCD, .cs_sega32x, .cs_segaSaturn).ejs_virtualGamepad_button.b_z { left: 112px !important; top: 12px !important; }
 .ejs_virtualGamepad_button.ejs_virtualGamepad_button_down {
   background: #e4b15a !important;
   color: #1a140c !important;
@@ -2012,3 +2020,23 @@ body.lite .bar::after { animation: none; }
 .resume-count { margin: 8px 0 0; font-size: 12px; }
 .resume-shot { width: 128px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: #000; }
 @media (max-width: 480px) { .resume-shot { width: 84px; } }
+
+/* RV-23: touch pad arrange mode */
+.pad-arrange { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0,0,0,.25); touch-action: none; }
+.pad-arrange .pa-bar { position: absolute; top: max(6px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 16px);
+  padding: 6px 8px; border-radius: 12px; background: rgba(20,16,12,.92); border: 1px solid var(--line, #5a4630); }
+.pad-arrange .pa-name { font-weight: 700; font-size: 13px; padding: 0 6px; max-width: 46vw; }
+.pad-arrange .btn.sm { min-height: 36px; padding: 4px 10px; font-size: 13px; }
+.pad-arrange .pa-h { position: fixed; box-sizing: border-box; border: 2px dashed rgba(255,214,140,.8); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font: 700 12px/1 system-ui, sans-serif; color: #fff6df;
+  text-shadow: 0 1px 2px #000; cursor: grab; touch-action: none; }
+.pad-arrange .pa-h.zone { border-style: dotted; border-color: rgba(255,255,255,.35); background: rgba(255,255,255,.04); }
+.pad-arrange .pa-h.sel { border-style: solid; border-color: #ffc861; background: rgba(255,200,97,.18); }
+.pad-arrange .pa-h.hid { opacity: .55; text-decoration: line-through; }
+
+/* RV-23: per-console button card */
+.bcard { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+.bcard th, .bcard td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #3a2e22); }
+.bcard th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.bcard td:first-child { font-weight: 700; }

@@ -79,7 +79,7 @@
     if (e.origin === location.origin && e.source === window && ['serverSettings', 'pipelineStatusUpdate'].includes(e.data?.type)) early.set(e.data.type, e.data);
   };
   window.addEventListener('message', capture);
-  const {mountStreamControls, streamContext} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
+  const {mountStreamControls, streamContext, mountTouchArrange} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
   const context = streamContext(location.href);
   if (!context) { window.removeEventListener('message', capture); return; } // Direct desktops have no managed session.
   const {job, sys, token, returnPath} = context;
@@ -134,7 +134,17 @@
     touch = !touch;
     window.postMessage({type: 'TOUCH_GAMEPAD_SETUP', payload: {targetDivId: 'touch-gamepad-host', initialProfileName: sys === 'bigscreen' ? 'sixteenBit' : 'modern', visible: touch}}, location.origin);
     window.postMessage({type: 'TOUCH_GAMEPAD_VISIBILITY', payload: {targetDivId: 'touch-gamepad-host', visible: touch}}, location.origin);
+    arrangeBtn.hidden = !touch;
+    setTimeout(() => { arranger.watch(); arranger.apply(); }, 300);
   });
+  // RV-23: move, size or hide the touch controls (per console, per orientation).
+  const arranger = mountTouchArrange({sys});
+  let arrangeBtn = null;
+  if (owner || player) {
+    button('Arrange touch', async () => arranger.edit());
+    arrangeBtn = bar.lastElementChild;
+    arrangeBtn.hidden = true;
+  }
   // Inside the app's stream frame, ask the RetroVerse page to close it
   // rather than loading the site again inside the frame.
   const leaveTo = () => {

@@ -1,6 +1,8 @@
 # Shared stream controls
 
-The owner toolbar offers Touch controls, Stream (presets/reconnect/stats) and
+The owner toolbar offers Touch controls (with Arrange touch once shown: move,
+size or hide pad groups, saved per console and orientation in the browser),
+Stream (presets/reconnect/stats) and
 Exit. Big Screen also has Library. Watch/Player 2–4 views retain their role on
 reconnect, cannot change host quality, and leave without issuing a stop.
 The site's joined-window watcher also avoids arming host Quit for those views.
