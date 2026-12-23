@@ -5887,7 +5887,8 @@ async function routePlayGame(sys, romParam, resume = false) {
   const rotateBtn = el("button", { className: "pbtn", id: "rotate-btn", textContent: "🔄 Rotate screen", title: "Switch between landscape and portrait", hidden: !IN_APP,
     onclick: () => { moreMenu.hidden = true; setLandscape(!landNow()); } });
   const moreBtn = el("button", { className: "pbtn more-menu-btn", textContent: "⋯", title: "More controls" });
-  const moreMenu = el("div", { className: "more-menu", hidden: true }, shotBtn, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
+  const cheatBtn = el("button", { className: "pbtn", id: "cheat-btn", textContent: "🎯 Cheats", title: "Cheat codes for this game (all off until you switch one on)", hidden: true });
+  const moreMenu = el("div", { className: "more-menu", hidden: true }, shotBtn, cheatBtn, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
   const moreGroup = el("div", { className: "player-control-group more-group" }, moreBtn, moreMenu);
   if (sys !== "upload") flagBtn.onclick = () => reportGame(sys, file, romName);
   else flagBtn.hidden = true;
@@ -6410,6 +6411,19 @@ async function routePlayGame(sys, romParam, resume = false) {
       shotBtn.hidden = false;
       shotBtn.onclick = () => { moreMenu.hidden = true; saveGameShot(sys, file, romName); };
     }
+    // RV-33: opens EmulatorJS's own Cheats list (filled from /cheats at start).
+    const ejsCheat = window.EJS_emulator;
+    if (ejsCheat?.cheatMenu) {
+      const n = ejsCheat.cheats?.length || 0;
+      cheatBtn.hidden = false;
+      cheatBtn.textContent = n ? `🎯 Cheats (${n})` : "🎯 Cheats";
+      cheatBtn.onclick = () => {
+        moreMenu.hidden = true;
+        ejsCheat.cheatMenu.style.display = "";
+        if (!n) toast("No cheat list for this game. Add your own with Add Cheat.");
+        else if (!LS.get("cheatTip", false)) { LS.set("cheatTip", true); toast("Cheats stay on for this game until you switch them off"); }
+      };
+    }
     chatBtn.hidden = false;
     chatBtn.onclick = () => { moreMenu.hidden = true; openPartyChat(); };
     rememberSession({ sys, file, name: romName });
@@ -6647,6 +6661,20 @@ async function routePlayGame(sys, romParam, resume = false) {
     document.body.append(s);
   };
   bootTimer = setTimeout(() => bootFailure("The emulator timed out while starting."), 90000);
+  // RV-33: this game's cheat list from the libretro database, for EmulatorJS's
+  // Cheats menu (all off; whatever you switch on is remembered per game).
+  // At most 2.5 s, so a slow server never holds up the game.
+  window.EJS_cheats = [];
+  const hashAtCheats = location.hash;
+  if (sys !== "upload") {
+    try {
+      const q = new URLSearchParams({ sys, file, name: romName || "" });
+      const r = await Promise.race([fetch(`${API}/cheats?${q}`, { cache: "no-store" }), new Promise((res) => setTimeout(() => res(null), 2500))]);
+      const d = r && r.ok ? await r.json() : null;
+      if (d?.cheats?.length) window.EJS_cheats = d.cheats.map((c) => [c.desc, c.code]);
+    } catch { /* no cheats offline */ }
+    if (location.hash !== hashAtCheats) { clearTimeout(bootTimer); return; }   // left the page meanwhile
+  }
   loadEjs(ejsBase, false);
 }
 function emuCleanup() {

@@ -407,6 +407,9 @@ launch with the owner at the PC before it becomes a PC game.
 Per-game cheat lists for browser cores and Big Screen (libretro cheat
 database, already free and offline). Toggle from the in-game menu, off by
 default. Mark achievements "hardcore off" while a cheat is on.
+**Status (2026-12-23, 3.169):** done for browser games (see CHANGELOG). Big Screen
+uses RetroArch's own cheat menu with the same pack (`~/.config/retroarch/cheats`).
+Hardcore marking isn't needed: the browser doesn't award achievements.
 
 ### RV-34: your progress, your notes, your year
 - Per-game status (Playing / Beaten / 100% / Dropped), a 1–5 rating and a

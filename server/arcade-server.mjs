@@ -2661,6 +2661,82 @@ async function progressApi(req, res) {
   jsonRes(res, 200, { ok: true, game: all[key] || null });
 }
 
+// ---- RV-33: cheats --------------------------------------------------------------
+// The libretro cheat database (buildbot assets/frontend/cheats.zip) unpacked in
+// DATA/cheats/<libretro system>/<No-Intro name>.cht. GET /cheats?sys&file&name
+// returns the codes for the closest file; the page hands them to EmulatorJS,
+// whose Cheats menu lists them, all off.
+const CHEATS_DIR = path.join(DATA, "cheats");
+const CHEAT_FOLDERS = {
+  atari2600: "Atari - 2600", atari5200: "Atari - 5200", atari7800: "Atari - 7800", atarijaguar: "Atari - Jaguar", atarilynx: "Atari - Lynx",
+  wonderswan: "Bandai - WonderSwan", wonderswancolor: "Bandai - WonderSwan Color", colecovision: "Coleco - ColecoVision",
+  fds: "Nintendo - Family Computer Disk System", gba: "Nintendo - Game Boy Advance", gbc: "Nintendo - Game Boy Color", gb: "Nintendo - Game Boy",
+  dos: "DOS", pcengine: "NEC - PC Engine - TurboGrafx 16", pcfx: "NEC - PC-FX", supergrafx: "NEC - PC Engine SuperGrafx",
+  ngpc: "SNK - Neo Geo Pocket Color", ngp: "SNK - Neo Geo Pocket", n64: "Nintendo - Nintendo 64", nds: "Nintendo - Nintendo DS",
+  nes: "Nintendo - Nintendo Entertainment System", virtualboy: "Nintendo - Virtual Boy",
+  pcecd: "NEC - PC Engine CD - TurboGrafx-CD", "tg-cd": "NEC - PC Engine CD - TurboGrafx-CD", psp: "Sony - PlayStation Portable",
+  satellaview: "Nintendo - Satellaview", sega32x: "Sega - 32X", segacd: "Sega - Mega-CD - Sega CD", gamegear: "Sega - Game Gear",
+  genesis: "Sega - Mega Drive - Genesis", megadrive: "Sega - Mega Drive - Genesis", mastersystem: "Sega - Master System - Mark III",
+  "sg-1000": "Sega - SG-1000", psx: "Sony - PlayStation", snes: "Nintendo - Super Nintendo Entertainment System",
+  neogeo: "FBNeo - Arcade Games", cps1: "FBNeo - Arcade Games", cps2: "FBNeo - Arcade Games",
+};
+const cheatNorm = (x) => String(x || "").toLowerCase().replace(/\s*[([].*$/, "").replace(/\s*-?\s*dis[ck]\s*\d+$/, "").replace(/[^a-z0-9]+/g, " ").trim();
+const cheatIndexCache = new Map();   // folder -> { exact:Set, byNorm:Map }
+function cheatIndex(folder) {
+  if (cheatIndexCache.has(folder)) return cheatIndexCache.get(folder);
+  let files = [];
+  try { files = fs.readdirSync(path.join(CHEATS_DIR, folder)).filter((f) => f.endsWith(".cht")).map((f) => f.slice(0, -4)); } catch { /* none */ }
+  const byNorm = new Map();
+  for (const f of files) { const k = cheatNorm(f); if (!byNorm.has(k)) byNorm.set(k, []); byNorm.get(k).push(f); }
+  const idx = { exact: new Set(files), byNorm };
+  cheatIndexCache.set(folder, idx);
+  return idx;
+}
+// Same region as the ROM first (codes are usually region-specific), then USA, World, Europe.
+function cheatPick(cands, base) {
+  // GoodTools tags too: (U) (NA) (JU) (E) (UE)…
+  let tags = (base.match(/\(([^)]*)\)/g) || []).join(" ").toLowerCase();
+  for (const m of base.matchAll(/\(([A-Z]{1,3})\)/g)) { const t = m[1];
+    if (/U|NA/.test(t)) tags += " usa"; if (/J/.test(t)) tags += " japan"; if (/E/.test(t)) tags += " europe"; }
+  const score = (f) => { const t = (f.match(/\(([^)]*)\)/g) || []).join(" ").toLowerCase(); let n = 0;
+    for (const r of ["usa", "europe", "japan", "world", "france", "germany", "spain", "italy", "korea", "brazil"]) if (tags.includes(r) && t.includes(r)) n += 10;
+    if (t.includes("usa")) n += 3; else if (t.includes("world")) n += 2; else if (t.includes("europe")) n += 1;
+    if (/beta|proto|demo|hack/.test(t)) n -= 5; return n; };
+  return [...cands].sort((a, b) => score(b) - score(a) || a.length - b.length)[0];
+}
+function parseCht(text) {
+  const kv = {};
+  for (const line of text.split(/\r?\n/)) { const m = line.match(/^\s*([a-z0-9_]+)\s*=\s*"?(.*?)"?\s*$/i); if (m) kv[m[1].toLowerCase()] = m[2]; }
+  const n = Math.min(+kv.cheats || 0, 2000), out = [];
+  for (let i = 0; i < n; i++) {
+    const code = (kv[`cheat${i}_code`] || "").trim(), desc = (kv[`cheat${i}_desc`] || "").trim();
+    if (code && desc && code.length <= 4000) out.push({ desc: desc.slice(0, 120), code });
+  }
+  return out;
+}
+function serveCheats(req, res, u0) {
+  const sys = u0.searchParams.get("sys") || "", folder = CHEAT_FOLDERS[sys];
+  if (!folder) { jsonRes(res, 200, { cheats: [] }); return; }
+  const base = path.basename(String(u0.searchParams.get("file") || "")).replace(/\.[^.]+$/, "");
+  const name = String(u0.searchParams.get("name") || "");
+  const idx = cheatIndex(folder);
+  let pick = idx.exact.has(base) ? base : null;
+  if (!pick) { const c = idx.byNorm.get(cheatNorm(base)) || idx.byNorm.get(cheatNorm(name)); if (c) pick = cheatPick(c, base); }
+  // "Boogerman" -> "Boogerman - A Pick and Flick Adventure": a longer title that
+  // starts with the whole name (4+ letters, so "Go" can't match "Golf").
+  if (!pick) {
+    const k = cheatNorm(base);
+    if (k.length >= 4) {
+      const keys = [...idx.byNorm.keys()].filter((x) => x.startsWith(k + " ")).sort((a, b) => a.length - b.length);
+      if (keys.length) pick = cheatPick(idx.byNorm.get(keys[0]), base);
+    }
+  }
+  if (!pick) { jsonRes(res, 200, { cheats: [] }); return; }
+  let text = "";
+  try { text = fs.readFileSync(path.join(CHEATS_DIR, folder, pick + ".cht"), "utf8"); } catch { jsonRes(res, 200, { cheats: [] }); return; }
+  jsonRes(res, 200, { source: pick, cheats: parseCht(text) });
+}
+
 // ---- RV-27: nightly boot test ---------------------------------------------------
 // tools/boot-test.mjs runs on this PC. Its stream launches carry the key from
 // DATA/boot-test.key (created here, readable only by this user) so they leave
@@ -3794,6 +3870,7 @@ const server = http.createServer(async (req, res) => {
     }
     // POST/GET dynamic endpoints
     if (P === "/status/boot-test" && req.method === "GET") { bootTestReport(res); return; }
+    if (P === "/cheats" && req.method === "GET") { if (rateLimited(req, res, 120, 60000, "cheats")) return; serveCheats(req, res, u0); return; }
     if (P === "/progress" && (req.method === "GET" || req.method === "POST")) {
       if (req.method === "POST" && rateLimited(req, res, 120, 60000, "progress")) return;
       progressApi(req, res).catch(() => jsonRes(res, 500, { error: "Progress is unavailable." }));
