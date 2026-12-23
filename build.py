@@ -530,11 +530,16 @@ CURATED = [
 # gc/wii/wiiu, switch/n3ds, xbox/xbox360, dreamcast/naomi/model2/3, saturn (no ROMs
 # in this library), atari800, x68000, msx. DOS and PSP exist, but only as threaded
 # builds, so the site opens them on /player.html.
+# RV-32: systems with no browser core get a plain reason on their page.
+LIBRARY_ONLY_WHY = {
+    "megadrivejp": "These are MD+ builds with CD-quality soundtracks (about 130 MB each, up to 900 MB), "
+                   "too big for the browser emulator. Big Screen has this console but isn't tested with them yet.",
+}
 EMU_CORE = {
     "nes": "nes", "fds": "nes",
     "snes": "snes", "satellaview": "snes",
     "gb": "gb", "gbc": "gb", "gba": "gba", "n64": "n64", "nds": "nds",
-    "genesis": "segaMD", "megadrive": "segaMD", "megadrivejp": "segaMD",
+    "genesis": "segaMD", "megadrive": "segaMD",
     "sega32x": "sega32x", "segacd": "segaCD",
     "mastersystem": "segaMS", "sg-1000": "segaMS", "gamegear": "segaGG",
     "pcengine": "pce", "supergrafx": "pce", "pcecd": "pce", "tg-cd": "pce", "pcfx": "pcfx",
@@ -1623,6 +1628,7 @@ def main():
             **({"extraCores": sorted(c for c in extra_cores if c != core and EMU_LIBRETRO_DEFAULT.get(core) != c)}
                if extra_cores else {}),
             "genres": sorted(genres, key=lambda k: -genres[k])[:12],
+            **({"why": LIBRARY_ONLY_WHY[sid]} if not core and sid in LIBRARY_ONLY_WHY else {}),
         })
         print(f"{sid:16} {len(games):6}  art={with_art:<5} {'PLAY' if core else ''}"
               + (f"  arcade: {arcade_hidden} sets folded/hidden" if arcade_hidden else ""))

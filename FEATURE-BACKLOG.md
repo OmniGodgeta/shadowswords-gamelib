@@ -255,7 +255,9 @@ console and 7 min per stream. First full run (2026-12-23, 20 min): **51 OK,
 5 failed**. All 10 stream consoles passed, every container was stopped
 afterwards, and nothing was left behind.
 
-**Findings from the first run (to fix):** each was retried with a second,
+**Findings from the first run (fixed in 3.166):** the cause for the first
+three was a missing file extension (see CHANGELOG 3.166); Mega Drive JP is now
+library-only. Browser re-run: 45 / 45 OK. The original notes: each was retried with a second,
 well-known game, with the same result:
 - **Sega CD**: lands in RetroArch's own main menu, so the disc never loads
   (Championship Soccer '94, Sonic CD). The BIOS `bios_CD_U.bin` is served
@@ -380,6 +382,11 @@ can't work.
   it launches before it is added as a PC game.
 **Done when:** every system page says either Play (tested), Stream (tested) or
 "Library only — why".
+**Status (2026-12-23, 3.166):** started. The boot test (RV-27) is now the
+"tested" proof for Play and Stream: 45 browser consoles and 10 stream
+containers pass. Systems can carry a `why` shown as "library only. …" on their
+page (`LIBRARY_ONLY_WHY` in build.py); Mega Drive JP is the first. Still to
+do: PS5, Switch 2, Windows / NAOMI support folders, VODKA.
 
 ---
 

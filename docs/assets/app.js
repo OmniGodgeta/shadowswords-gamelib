@@ -5155,7 +5155,7 @@ async function routeSystem(id) {
   const frag = document.createDocumentFragment();
   frag.append(hero({
     kicker: "Console", title: m.name,
-    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : ""}.`,
+    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : m.why ? ` · library only. ${m.why.replace(/\.$/, "")}` : ""}.`,
     art: arty.length ? collage(arty) : sysArt(m),
     actions: m.playable
       ? [{ label: "▶ Play these", href: `#/play/${id}`, primary: true }, { label: "🎲 Random", onClick: () => surpriseMe(id) }]
@@ -5274,6 +5274,33 @@ async function routeGame(sysId, gid) {
 }
 
 /* ---- routes: play --------------------------------------------- */
+// The ROM reaches EmulatorJS as a blob URL, so it names the core's file after
+// EJS_gameName, which has no extension. Cores that pick the system from the
+// extension then guessed wrong: Game Gear ran as a Mega Drive cart (black),
+// Sega CD and PC Engine CD discs never loaded (RV-27 boot test). Add the
+// extension to that one file name only (getBaseFileName(true)), and only for
+// those consoles (window.__sswRomExt is empty elsewhere): RetroArch names the
+// browser save after this file, so changing it on a working console would
+// hide existing saves of games with a dot in the name.
+function patchEjsFileName() {
+  const apply = (C) => {
+    if (!C?.prototype?.getBaseFileName || C.prototype.__sswExt) return;
+    const orig = C.prototype.getBaseFileName;
+    C.prototype.getBaseFileName = function (forFile) {
+      const name = orig.call(this, forFile);
+      const ext = window.__sswRomExt;
+      if (!forFile || !ext || !name || name === "game") return name;
+      if (typeof this.config?.gameUrl !== "string" || !this.config.gameUrl.startsWith("blob:")) return name;
+      return name.toLowerCase().endsWith("." + ext.toLowerCase()) ? name : `${name}.${ext}`;
+    };
+    C.prototype.__sswExt = true;
+  };
+  if (window.EmulatorJS) { apply(window.EmulatorJS); return; }
+  if (window.__sswEjsTrap) return;
+  window.__sswEjsTrap = true;
+  let C;
+  Object.defineProperty(window, "EmulatorJS", { configurable: true, get: () => C, set: (v) => { C = v; apply(v); } });
+}
 function dropzone() {
   const drop = el("label", { className: "drop", htmlFor: "rom-input" },
     el("input", { id: "rom-input", type: "file", accept: ".nes,.sfc,.smc,.fig,.gb,.gbc,.gba,.n64,.z64,.md,.gen,.smd,.sms,.gg,.pce,.a26,.a78,.lnx,.ws,.wsc,.col,.vb,.zip,.bin,.iso,.cue,.chd" }),
@@ -5916,7 +5943,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     if (sys === "upload") {
       const u = await idbGet("upload");
       if (!u) throw new Error("The uploaded ROM is no longer in this browser.");
-      romUrl = URL.createObjectURL(u.blob); romName = u.name.replace(/\.[^.]+$/, ""); core = u.core;
+      window.__sswUploadName = u.name; romUrl = URL.createObjectURL(u.blob); romName = u.name.replace(/\.[^.]+$/, ""); core = u.core;
     } else {
       await getSystems();
       romName = file.split("/").pop().replace(/\.[^.]+$/, "");
@@ -6598,6 +6625,13 @@ async function routePlayGame(sys, romParam, resume = false) {
   // dead "CDN blocked?" label.
   const loadEjs = (base, isFallback) => {
     window.EJS_pathtodata = base;
+    // The ROM's real extension, for the file EmulatorJS writes for the core.
+    // Only where the core needs it: Game Gear, Sega CD and PC Engine CD discs
+    // were broken without it. Elsewhere the file name (and so the browser save
+    // file name, which RetroArch derives from it) stays as it was.
+    const romExt = ((sys === "upload" ? (window.__sswUploadName || "") : file).match(/\.([a-z0-9]{1,5})$/i) || [])[1] || "";
+    window.__sswRomExt = (core === "segaGG" || core === "segaCD" || (core === "pce" && /^(chd|cue|ccd|iso|m3u|toc)$/i.test(romExt))) ? romExt : "";
+    patchEjsFileName();
     installAppAudioRoute();
     unmuteEjsSettings();
     const s = el("script", { src: base + "loader.js" });

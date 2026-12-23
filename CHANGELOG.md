@@ -4,6 +4,23 @@
 
 
 
+## 3.166 — Game Gear, Sega CD and PC Engine CD boot again; Mega Drive JP library-only (2026-12-23)
+- Found by the new boot test (RV-27). The ROM reaches EmulatorJS as a blob
+  URL, so it named the core's file after `EJS_gameName`, which has no
+  extension. Game Gear carts then ran as Mega Drive carts (black screen), and
+  Sega CD and PC Engine CD / TurboGrafx-CD discs never loaded (RetroArch menu,
+  white screen). `patchEjsFileName()` adds the extension to that one file name
+  for those consoles only. Other consoles are unchanged on purpose: RetroArch
+  names the browser save after this file, so changing it would hide existing
+  saves of games with a dot in the name.
+- Mega Drive JP is library-only: all 116 entries are MD+ builds (about 130 MB,
+  up to 900 MB) that the browser can't unpack. New optional `why` on a
+  system (`LIBRARY_ONLY_WHY` in build.py) is shown on its page. Live
+  `systems.json` patched by hand; build.py reproduces it.
+- Boot test pins Sega CD to Sonic CD (`tools/boot-test-games.json`); Championship
+  Soccer '94 just has a long black intro.
+- Browser boot test after the fix: 45 / 45 OK.
+
 ## 3.165 + server — nightly console boot test (RV-27) (2026-12-23)
 - `tools/boot-test.mjs`: boots one game per console and checks a real
   (non-blank) picture appears. The 46 browser consoles run headless. The 10
