@@ -16,13 +16,13 @@
   16,800 browser games have a list (SNES 921, NES 794, Genesis 625, GB 896…).
 - `tools/fetch-cheats.py` downloads the pack (codes only, ~39 MB zip) into
   RetroVerse's data and into desktop RetroArch's empty `cheats` folder, so
-  RetroArch on this PC and Big Screen get them too. Restart arcade-server after
-  a refresh.
+  RetroArch on this PC gets them too. Big Screen (`selkies-esde`) keeps its
+  own emulator setup inside the container and doesn't see that folder; not
+  done there yet. Restart arcade-server after a refresh.
 - The page waits at most 2.5 s for the list, so games never start later
   because of it.
 - Achievements: the browser doesn't award RetroAchievements (the site only
-  lists them), so there's nothing to switch to "hardcore off". RetroArch on Big
-  Screen blocks cheats in hardcore mode by itself.
+  lists them), so there's nothing to switch to "hardcore off".
 - Tested: Super Mario World loads 329 cheats; switching one on and off keeps
   the game running; the ⋯ entry opens the list on a phone-sized screen.
 
