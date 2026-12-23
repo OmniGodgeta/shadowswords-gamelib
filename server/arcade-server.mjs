@@ -1681,7 +1681,9 @@ const STREAM_SYSTEMS = {
     exts: new Set([".iso", ".mdf", ".chd", ".cso", ".zso", ".gz", ".bin", ".nrg"]),
     url: PS2_URL,
     killPattern: "pcsx2",
-    launch: (p) => `DISPLAY=:20 nohup /opt/pcsx2-extracted/AppRun -fullscreen -batch -- '${p}' >/tmp/pcsx2-launch.log 2>&1 & disown; ${fullscreenForcer('pcsx2')}`,
+    // RV-21: the stream's own config home (PCSX2_STREAM_HOME), so the desktop
+    // PCSX2's settings are never changed. -statefile resumes a kept state.
+    launch: (p, extra = "") => `${PCSX2_STREAM_SETUP}DISPLAY=:20 XDG_CONFIG_HOME=${PCSX2_STREAM_HOME} nohup /opt/pcsx2-extracted/AppRun -fullscreen -batch${extra} -- '${p}' >/tmp/pcsx2-launch.log 2>&1 & disown; ${fullscreenForcer('pcsx2')}`,
   },
   gc: {
     container: "selkies-dolphin",
@@ -1959,6 +1961,21 @@ const STREAM_PROFILE_OK = new Set(["gc", "dreamcast", "ps2", "wiiu", "n3ds", "ps
 const STREAM_PROFILE_HOME = new Set(["ps2", "switch"]);
 const STREAM_SAVES_DIR = path.join(DATA, "stream-saves");
 // ---- RV-21 Quick resume on streamed consoles ----
+// Streamed PCSX2 gets its own settings folder: PCSX2_STREAM_HOME/PCSX2,
+// where every folder is a link to the shared one (memory cards, BIOS,
+// cheats, per-game settings...) except inis/ and sstates/. The settings are
+// copied from the desktop's at every launch, so changes there still apply,
+// with "save state on shutdown" on and the shutdown question off. The
+// desktop PCSX2 (same files through the container mount) is untouched.
+const PCSX2_STREAM_HOME = "/home/ubuntu/.local/share/pcsx2-stream";   // ~/.config is root-owned in the container
+const PCSX2_STREAM_SETUP = (() => {
+  const shared = "/home/ubuntu/.config/PCSX2", own = `${PCSX2_STREAM_HOME}/PCSX2`;
+  const links = ["bios", "cache", "cheats", "covers", "gamesettings", "inputprofiles", "logs", "memcards", "patches", "resources", "snaps", "textures", "videos"];
+  return `mkdir -p ${own}/inis ${own}/sstates && ` +
+    links.map((d) => `ln -sfn ${shared}/${d} ${own}/${d}`).join(" && ") +
+    ` && cp ${shared}/inis/PCSX2.ini ${own}/inis/PCSX2.ini && sed -i -e 's/^SaveStateOnShutdown = .*/SaveStateOnShutdown = true/' -e 's/^ConfirmShutdown = .*/ConfirmShutdown = false/' ${own}/inis/PCSX2.ini` +
+    "; ";
+})();
 // When a game stops, its state is kept on this PC per account and game:
 // stream-resume/<account|guest>/<sys>/<sha1(file)>.state (+ .json label).
 // The next launch of that game by that account can load it ("Resume").
@@ -1969,7 +1986,17 @@ const STREAM_SAVES_DIR = path.join(DATA, "stream-saves");
 // account that resumes; nobody starts on another account's state.
 const STREAM_RESUME_DIR = path.join(DATA, "stream-resume");
 const DOLPHIN_RESUME = { kind: "hotkey", key: "shift+F1", dir: "/home/ubuntu/.local/share/dolphin-emu/StateSaves", arg: (f) => ` -s '${f}'` };
-const STREAM_RESUME = { gc: DOLPHIN_RESUME, wii: DOLPHIN_RESUME, dreamcast: { kind: "auto", dir: "/home/ubuntu/.local/share/flycast" } };
+// kind "auto": the emulator writes its own file on exit. find = shell glob
+// of that file (newest wins), clean = what to remove after every session,
+// load = where Flycast auto-loads it (else /tmp + arg).
+const shq = (x) => `'${String(x).replace(/'/g, `'\\''`)}'`;
+const STREAM_RESUME = {
+  gc: DOLPHIN_RESUME, wii: DOLPHIN_RESUME,
+  dreamcast: { kind: "auto", dir: "/home/ubuntu/.local/share/flycast", find: (job) => shq(gameBase(job.file)) + ".state", clean: "*.state",
+    load: (file) => `/home/ubuntu/.local/share/flycast/${gameBase(file)}.state` },
+  ps2: { kind: "auto", dir: `${PCSX2_STREAM_HOME}/PCSX2/sstates`, find: () => "*.resume.p2s", clean: "*.resume.p2s",
+    load: () => "/tmp/rv-resume-in.p2s", arg: (f) => ` -statefile '${f}'` },   // PCSX2 wants the .p2s name
+};
 const resumeFile = (acct, sys, file) => path.join(STREAM_RESUME_DIR, String(acct || "guest").replace(/[^A-Za-z0-9_-]/g, ""), sys,
   crypto.createHash("sha1").update(String(file)).digest("hex") + ".state");
 const gameBase = (file) => path.basename(String(file)).replace(/\.[^.]+$/, "");
@@ -2000,12 +2027,11 @@ async function streamResumeBefore(cfg, job) {
 async function streamResumeAfter(cfg, job) {
   const r = job && STREAM_RESUME[job.sys];
   if (!r || r.kind !== "auto") return;
-  const src = `${r.dir}/${gameBase(job.file)}.state`;
   if (job.spawned && !job.resumeKept) {
-    const has = await dockerCall(["exec", cfg.container, "test", "-s", src]);
-    if (!has.error) job.resumeKept = await keepResume(job, src);
+    const found = await dockerCall(["exec", cfg.container, "bash", "-c", `cd ${r.dir} 2>/dev/null && f=$(ls -t ${r.find(job)} 2>/dev/null | head -1) && [ -s "$f" ] && cp "$f" /tmp/rv-resume-out.state && echo ok`]);
+    if (String(found.stdout || "").trim() === "ok") job.resumeKept = await keepResume(job, "/tmp/rv-resume-out.state");
   }
-  await dockerCall(["exec", cfg.container, "bash", "-c", `rm -f ${r.dir}/*.state`]);
+  await dockerCall(["exec", cfg.container, "bash", "-c", `rm -f ${r.dir}/${r.clean}`]);
 }
 function resumeInfo(acct, sys, file) {
   const f = resumeFile(acct, sys, file);
@@ -2298,11 +2324,11 @@ async function launchStreamGame(req, res, sys, body) {
     const rz = STREAM_RESUME[sys];
     if (rz) {
       // RV-21: never leave a state for the wrong account to auto-load.
-      if (rz.kind === "auto") await dockerCall(["exec", cfg.container, "bash", "-c", `rm -f ${rz.dir}/*.state`]);
+      if (rz.kind === "auto") await dockerCall(["exec", cfg.container, "bash", "-c", `rm -f ${rz.dir}/${rz.clean}`]);
       const hf = resumeFile(job.account, sys, game.file);
       if (body?.resume === true && fs.existsSync(hf)) {
         jobState(job, "starting", "Loading where you left off…");
-        const dest = rz.kind === "auto" ? `${rz.dir}/${gameBase(game.file)}.state` : "/tmp/rv-resume-in.state";
+        const dest = rz.load ? rz.load(game.file) : "/tmp/rv-resume-in.state";
         const cp = await dockerCall(["cp", hf, `${cfg.container}:${dest}`]);
         if (!cp.error) {
           await dockerCall(["exec", cfg.container, "chown", "1000:1000", dest]);

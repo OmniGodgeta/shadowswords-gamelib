@@ -1,5 +1,24 @@
 # Changelog
 
+## Server — Streamed PS2 gets its own PCSX2 settings folder + Quick resume (RV-21) (2026-12-23)
+- Streamed PCSX2 now runs with `XDG_CONFIG_HOME=/home/ubuntu/.local/share/pcsx2-stream`
+  (the container's `~/.config` is root-owned). Its `PCSX2/` folder links
+  every shared folder (memory cards, BIOS, cheats, patches, textures,
+  per-game settings, …) and has only `inis/` and `sstates/` of its own.
+  The settings are copied from the desktop's `PCSX2.ini` at every launch,
+  with `SaveStateOnShutdown = true` and `ConfirmShutdown = false`, so
+  desktop changes still apply and the desktop PCSX2 is never changed
+  (checked: desktop `PCSX2.ini` hash unchanged).
+- Quick resume on PS2: PCSX2 writes `<serial>.resume.p2s` when the server
+  stops it. The server keeps it per account (`stream-resume/`) and clears
+  the stream's `sstates/`. Resume loads it with `-statefile` (the file must
+  end in `.p2s`; a `.state` name was silently ignored).
+- `STREAM_RESUME` "auto" emulators now describe their file (`find`/`clean`/
+  `load`) instead of assuming Flycast's `<game>.state`.
+- Checked live: the state was kept on stop (12.7 MB) and the stream's
+  states folder was emptied. The resume load with the `.p2s` name:
+  see the next entry, or FEATURE-BACKLOG if not yet run.
+
 ## 3.160 — Quick resume (RV-21) (2026-12-23)
 - **Browser games:** Exit now writes the resume state (with a thumbnail)
   before leaving, so nothing since the last 15-second autosave is lost. The
