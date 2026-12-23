@@ -1,4 +1,25 @@
 // Shared controls for streams opened through a RetroVerse launch ID.
+// RV-26 clips: also send whatever the page plays through Web Audio to a
+// recordable stream. Synchronous, so it is in place before the stream
+// page's own (module) code starts its audio.
+(() => {
+  const AN = window.AudioNode;
+  if (!AN || AN.prototype.__rvTap) return;
+  const connect = AN.prototype.connect;
+  AN.prototype.connect = function (dest, ...rest) {
+    const out = connect.call(this, dest, ...rest);
+    try {
+      const ctx = this.context;
+      if (ctx && dest === ctx.destination) {
+        if (!ctx.__rvDest) ctx.__rvDest = ctx.createMediaStreamDestination();
+        connect.call(this, ctx.__rvDest);
+        (window.__rvAudioCtxs ||= new Set()).add(ctx);
+      }
+    } catch { /* recording is best effort */ }
+    return out;
+  };
+  AN.prototype.__rvTap = true;
+})();
 (async () => {
   // Controller relay. In the Android app this page plays inside a frame of
   // the RetroVerse site, on another port, and the WebView may hand a Bluetooth
@@ -79,7 +100,7 @@
     if (e.origin === location.origin && e.source === window && ['serverSettings', 'pipelineStatusUpdate'].includes(e.data?.type)) early.set(e.data.type, e.data);
   };
   window.addEventListener('message', capture);
-  const {mountStreamControls, streamContext, mountTouchArrange, captureStreamFrame} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
+  const {mountStreamControls, streamContext, mountTouchArrange, captureStreamFrame, clipRecorder, streamClipSource} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
   const context = streamContext(location.href);
   if (!context) { window.removeEventListener('message', capture); return; } // Direct desktops have no managed session.
   const {job, sys, token, returnPath} = context;
@@ -139,6 +160,32 @@
     if (!response.ok) throw new Error(result.error || 'Could not save the screenshot.');
     if (shotBtn) { shotBtn.textContent = '✓ Saved'; setTimeout(() => { shotBtn.textContent = '📷 Screenshot'; }, 1800); }
   });
+  // RV-26: clips. First tap starts keeping the last ~30 s; then each tap
+  // saves it to the host's RetroVerse screenshots & clips.
+  if (owner && token && window.MediaRecorder) {
+    const clips = clipRecorder(() => streamClipSource());
+    let clipBtn = null;
+    button('🎬 Clips', async () => {
+      if (!clips.on) {
+        clips.start();
+        clipBtn.textContent = '🎬 Save last 30 s';
+        status.textContent = 'Clips on: the last 30 seconds are kept.'; status.hidden = false;
+        setTimeout(() => { status.hidden = true; }, 2500);
+        return;
+      }
+      clipBtn.textContent = 'Saving…';
+      try {
+        const {blob, secs} = await clips.save();
+        const response = await fetch(`${origin}/stream/shot?sys=${encodeURIComponent(sys)}&job=${encodeURIComponent(job)}`, {
+          method: 'POST', headers: {'content-type': 'video/webm', authorization: `Bearer ${token}`}, body: blob});
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Could not save the clip.');
+        status.textContent = `Saved a ${secs} s clip to your screenshots.`; status.hidden = false;
+        setTimeout(() => { status.hidden = true; }, 2500);
+      } finally { clipBtn.textContent = '🎬 Save last 30 s'; }
+    });
+    clipBtn = bar.lastElementChild;
+  }
   let touch = false;
   if (owner || player) button('Touch controls', async () => {
     touch = !touch;

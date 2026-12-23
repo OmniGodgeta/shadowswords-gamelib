@@ -234,6 +234,10 @@ files in `shots/<uid>/`. Tested: sandbox API (privacy, share/revoke, delete
 removes the file), browser SNES capture through the gallery and share flow,
 live PS2 stream capture (real 1280×720 frame) and the guest refusal. Clips
 (last 30 s from the encoder) still to do.
+**Clips (2026-12-23, 3.176):** built in the browser (recorded on the
+device rather than the encoder: works the same for browser games and
+streams). Browser clips tested; live stream clip check pending (see
+CHANGELOG 3.176).
 
 ---
 

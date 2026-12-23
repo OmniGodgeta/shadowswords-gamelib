@@ -481,3 +481,75 @@ export function mountTouchArrange({sys, host = () => document.getElementById('un
   }
   return {apply, edit, watch, pieces};
 }
+
+// RV-26 clips: a rolling recording of the last ~30 s, kept only while clips
+// are switched on (continuous encoding costs battery). Two recorders start
+// 15 s apart and each restarts every 30 s, so one has always been running
+// for 15-30 s; save() finishes that one into a complete WebM file.
+// getStream() returns the MediaStream to record (picture + sound).
+export function clipRecorder(getStream, {seconds = 30, bps = 2500000} = {}) {
+  const MR = globalThis.MediaRecorder;
+  const mime = MR ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MR.isTypeSupported(m)) || '' : '';
+  let on = false, stream = null;
+  const slots = [null, null], timers = [0, 0];
+  const make = () => {
+    const mr = new MR(stream, {...(mime ? {mimeType: mime} : {}), videoBitsPerSecond: bps});
+    const rec = {mr, chunks: [], start: Date.now()};
+    mr.ondataavailable = (e) => { if (e.data?.size) rec.chunks.push(e.data); };
+    mr.start(1000);
+    return rec;
+  };
+  const drop = (rec) => { try { if (rec && rec.mr.state !== 'inactive') { rec.mr.ondataavailable = null; rec.mr.stop(); } } catch { /* gone */ } };
+  const cycle = (i) => {
+    if (!on) return;
+    const old = slots[i];
+    slots[i] = make();
+    drop(old);
+    clearTimeout(timers[i]);
+    timers[i] = setTimeout(() => cycle(i), seconds * 1000);
+  };
+  return {
+    get on() { return on; },
+    supported: !!MR,
+    start() {
+      if (on) return;
+      if (!MR) throw new Error('This browser cannot record clips.');
+      stream = getStream();
+      if (!stream || !stream.getVideoTracks().length) throw new Error('No picture to record yet.');
+      on = true;
+      cycle(0);
+      timers[1] = setTimeout(() => cycle(1), seconds * 500);
+    },
+    stop() {
+      on = false;
+      for (let i = 0; i < 2; i++) { clearTimeout(timers[i]); drop(slots[i]); slots[i] = null; }
+      stream = null;
+    },
+    async save() {
+      if (!on) throw new Error('Turn clips on first.');
+      const live = slots.map((r, i) => ({r, i})).filter((x) => x.r && x.r.mr.state === 'recording');
+      if (!live.length) throw new Error('Nothing recorded yet.');
+      const {r, i} = live.sort((a, b) => a.r.start - b.r.start)[0];
+      const secs = Math.round((Date.now() - r.start) / 1000);
+      if (secs < 2) throw new Error('Nothing recorded yet. Try again in a moment.');
+      const blob = await new Promise((resolve) => {
+        r.mr.onstop = () => resolve(new Blob(r.chunks, {type: 'video/webm'}));
+        r.mr.stop();
+      });
+      slots[i] = null;
+      cycle(i);                    // that slot starts a fresh recording
+      return {blob, secs};
+    },
+  };
+}
+// The picture of a stream page (video or canvas) plus any tapped sound.
+export function streamClipSource(doc = document, win = window) {
+  const src = streamFrameSource(doc);
+  if (!src) return null;
+  const pic = src.captureStream ? src.captureStream(30) : null;
+  if (!pic) return null;
+  const tracks = [...pic.getVideoTracks()];
+  if (src.tagName === 'VIDEO' && src.srcObject?.getAudioTracks) tracks.push(...src.srcObject.getAudioTracks());
+  for (const ctx of win.__rvAudioCtxs || []) if (ctx.__rvDest) tracks.push(...ctx.__rvDest.stream.getAudioTracks());
+  return new MediaStream(tracks);
+}

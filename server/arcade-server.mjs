@@ -2801,6 +2801,10 @@ function bootTestReport(res) {
 // Sharing is opt-in per picture (a random token, removable); delete unlinks.
 const SHOTS_DIR = path.join(DATA, "shots");
 const SHOT_MAX_BYTES = 4 * 1024 * 1024, SHOT_QUOTA = 300 * 1024 * 1024, SHOT_MAX_COUNT = 1000;
+// RV-26 clips (WebM from the browser's MediaRecorder, up to ~30 s).
+const CLIP_MAX_BYTES = 40 * 1024 * 1024;
+const isClipUpload = (req) => /^video\/webm\b/i.test(String(req.headers["content-type"] || ""));
+const SHOT_TYPES = { png: "image/png", jpg: "image/jpeg", webm: "video/webm" };
 const shotDir = (uid) => path.join(SHOTS_DIR, String(uid).replace(/[^A-Za-z0-9_-]/g, ""));
 function shotIndex(uid) { try { return JSON.parse(fs.readFileSync(path.join(shotDir(uid), "index.json"), "utf8")); } catch { return []; } }
 function shotIndexSave(uid, list) {
@@ -2812,12 +2816,14 @@ const shotView = (x) => ({ id: x.id, sys: x.sys, file: x.file, name: x.name, at:
 function imageKind(buf) {
   if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+  if (buf.length > 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "webm";
   return null;
 }
 // Adds a capture for uid. Returns { shot } or { error, code }.
 function shotAdd(uid, buf, meta) {
   const kind = imageKind(buf);
-  if (!kind) return { code: 415, error: "Only PNG or JPEG pictures." };
+  if (!kind) return { code: 415, error: "Only PNG or JPEG pictures, or WebM clips." };
+  if (kind !== "webm" && buf.length > SHOT_MAX_BYTES) return { code: 413, error: "That picture is too big (4 MB max)." };
   const list = shotIndex(uid);
   const used = list.reduce((n, x) => n + (x.size || 0), 0);
   if (used + buf.length > SHOT_QUOTA || list.length >= SHOT_MAX_COUNT) {
@@ -2845,7 +2851,7 @@ function sendShot(res, uid, x, cache) {
   const f = path.join(shotDir(uid), `${x.id}.${x.type}`);
   fs.readFile(f, (err, buf) => {
     if (err) { jsonRes(res, 404, { error: "Picture not found." }); return; }
-    res.writeHead(200, { "content-type": x.type === "png" ? "image/png" : "image/jpeg", "content-length": buf.length,
+    res.writeHead(200, { "content-type": SHOT_TYPES[x.type] || "application/octet-stream", "content-length": buf.length,
       "cache-control": cache, "x-content-type-options": "nosniff" });
     res.end(buf);
   });
@@ -2853,12 +2859,12 @@ function sendShot(res, uid, x, cache) {
 async function shotsApi(req, res, P, url) {
   // Shared pictures: anyone on the tailnet with the link.
   if (P.startsWith("/shot/") && req.method === "GET") {
-    const tok = P.slice(6).replace(/\.(jpg|png)$/, "");
+    const tok = P.slice(6).replace(/\.(jpg|png|webm)$/, "");
     const hit = shotFind(tok);
     if (!hit) { jsonRes(res, 404, { error: "This picture isn't shared (or was deleted)." }); return; }
     if (url.searchParams.get("info") === "1") {
       const owner = Object.values(accts().users).find((u) => u.id === hit.uid);
-      jsonRes(res, 200, { name: hit.x.name, sys: hit.x.sys, at: hit.x.at, owner: owner ? (owner.display || owner.name) : "" }); return;
+      jsonRes(res, 200, { name: hit.x.name, sys: hit.x.sys, at: hit.x.at, type: hit.x.type, owner: owner ? (owner.display || owner.name) : "" }); return;
     }
     sendShot(res, hit.uid, hit.x, "private, max-age=60"); return;
   }
@@ -2870,7 +2876,7 @@ async function shotsApi(req, res, P, url) {
   }
   if (P === "/shots" && req.method === "POST") {
     let buf;
-    try { buf = await readBody(req, SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: "That picture is too big (4 MB max)." }); return; }
+    try { buf = await readBody(req, isClipUpload(req) ? CLIP_MAX_BYTES : SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: isClipUpload(req) ? "That clip is too big (40 MB max)." : "That picture is too big (4 MB max)." }); return; }
     const sys = url.searchParams.get("sys") || "";
     if (sys && !(PLAYABLE.has(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Unknown console." }); return; }
     const r = shotAdd(u.id, buf, { sys, file: url.searchParams.get("file"), name: url.searchParams.get("name"), from: "browser" });
@@ -2921,7 +2927,7 @@ async function streamShot(req, res, url) {
   const acct = Object.values(accts().users).find((u) => u.id === job.account);
   if (!acct) { jsonRes(res, 403, { error: "Sign in to RetroVerse before starting the game to keep screenshots." }); return; }
   let buf;
-  try { buf = await readBody(req, SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: "That picture is too big (4 MB max)." }); return; }
+  try { buf = await readBody(req, isClipUpload(req) ? CLIP_MAX_BYTES : SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: isClipUpload(req) ? "That clip is too big (40 MB max)." : "That picture is too big (4 MB max)." }); return; }
   const r = shotAdd(acct.id, buf, { sys, file: job.file, name: job.name, from: "stream" });
   jsonRes(res, r.code || 200, r.error ? { error: r.error } : { ok: true, shot: { id: r.shot.id } });
 }

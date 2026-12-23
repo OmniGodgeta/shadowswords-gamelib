@@ -6151,6 +6151,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   const saveMenu = el("div", { className: "save-menu", hidden: true }, saveBtn, saveAsBtn, loadBtn);
   const saveGroup = el("div", { className: "player-control-group save-group", role: "group", ariaLabel: "Save controls" }, saveMenuBtn, saveMenu);
   const shotBtn = el("button", { className: "pbtn", id: "shot-btn", textContent: "📷 Screenshot", title: "Save what's on screen to your screenshots", hidden: true });
+  const clipBtn = el("button", { className: "pbtn", id: "clip-btn", textContent: "🎬 Clips", title: "Keep the last 30 seconds; tap again to save them", hidden: true });
   const flagBtn = el("button", { className: "pbtn", id: "flag-btn", textContent: "⚑ Report", title: "Report a problem with this game" });
   // EJS's native fullscreen button is a dead no-op in-app (see EJS_Buttons
   // above) — this is the working replacement, always reachable here even
@@ -6159,7 +6160,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     onclick: () => { moreMenu.hidden = true; setLandscape(!landNow()); } });
   const moreBtn = el("button", { className: "pbtn more-menu-btn", textContent: "⋯", title: "More controls" });
   const cheatBtn = el("button", { className: "pbtn", id: "cheat-btn", textContent: "🎯 Cheats", title: "Cheat codes for this game (all off until you switch one on)", hidden: true });
-  const moreMenu = el("div", { className: "more-menu", hidden: true }, shotBtn, cheatBtn, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
+  const moreMenu = el("div", { className: "more-menu", hidden: true }, shotBtn, clipBtn, cheatBtn, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
   const moreGroup = el("div", { className: "player-control-group more-group" }, moreBtn, moreMenu);
   if (sys !== "upload") flagBtn.onclick = () => reportGame(sys, file, romName);
   else flagBtn.hidden = true;
@@ -6683,6 +6684,10 @@ async function routePlayGame(sys, romParam, resume = false) {
     if (sys !== "upload") {
       shotBtn.hidden = false;
       shotBtn.onclick = () => { moreMenu.hidden = true; saveGameShot(sys, file, romName); };
+      if (window.MediaRecorder && document.querySelector("#game canvas")?.captureStream) {
+        clipBtn.hidden = false;
+        clipBtn.onclick = () => { moreMenu.hidden = true; gameClipButton(clipBtn, sys, file, romName); };
+      }
     }
     // RV-35: how to start an arcade game, for the first few arcade launches.
     if (ARCADE_CORES.has(core)) {
@@ -6917,6 +6922,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   // back to the public CDN; if that also fails, offer a retry instead of a
   // dead "CDN blocked?" label.
   const loadEjs = (base, isFallback) => {
+    rvTapAudio();   // RV-26: so a clip can carry the game's sound
     window.EJS_pathtodata = base;
     // The ROM's real extension, for the file EmulatorJS writes for the core.
     // Only where the core needs it: Game Gear, Sega CD and PC Engine CD discs
@@ -7034,6 +7040,7 @@ function resumePrompt({ meta, shot, resume, fresh }) {
 // loses nothing since the 15-second autosave. Capped at 3 s.
 let _exitSaving = false;
 function exitPlayer() {
+  try { window.__rvClips?.stop(); window.__rvClips = null; } catch { /* */ }   // RV-26
   if (!_exitSaving && window.__emuUp && typeof window.__emuAutoSave === "function" && !window.__pageUnloading) {
     _exitSaving = true;
     const b = document.querySelector(".player-bar .exit");
@@ -10069,6 +10076,83 @@ async function planNightDialog(g) {
    the file from the PC. */
 const shotsFetch = (path, opts = {}) => fetch(`${API}${path}`, { ...opts, headers: { ...(opts.headers || {}), ...authHdr() }, cache: "no-store" })
   .then(async (r) => { if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || "Screenshots are unavailable."); } return r; });
+// ---- RV-26 clips (browser games) -------------------------------------------
+// Same design as the stream overlay's (server/stream-client/stream-controls.mjs
+// clipRecorder): two recorders 15 s apart, each restarted every 30 s, kept
+// only while clips are on; saving finishes the older one (15-30 s of WebM).
+function rvTapAudio() {
+  const AN = window.AudioNode;
+  if (!AN || AN.prototype.__rvTap) return;
+  const connect = AN.prototype.connect;
+  AN.prototype.connect = function (dest, ...rest) {
+    const out = connect.call(this, dest, ...rest);
+    try {
+      const ctx = this.context;
+      if (ctx && dest === ctx.destination) {
+        if (!ctx.__rvDest) ctx.__rvDest = ctx.createMediaStreamDestination();
+        connect.call(this, ctx.__rvDest);
+        (window.__rvAudioCtxs ||= new Set()).add(ctx);
+      }
+    } catch { /* best effort */ }
+    return out;
+  };
+  AN.prototype.__rvTap = true;
+}
+function rvClipRecorder(getStream, seconds = 30) {
+  const MR = window.MediaRecorder;
+  const mime = MR ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MR.isTypeSupported(m)) || "" : "";
+  let on = false, stream = null;
+  const slots = [null, null], timers = [0, 0];
+  const make = () => {
+    const mr = new MR(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 2500000 });
+    const rec = { mr, chunks: [], start: Date.now() };
+    mr.ondataavailable = (e) => { if (e.data?.size) rec.chunks.push(e.data); };
+    mr.start(1000);
+    return rec;
+  };
+  const drop = (r) => { try { if (r && r.mr.state !== "inactive") { r.mr.ondataavailable = null; r.mr.stop(); } } catch { /* */ } };
+  const cycle = (i) => { if (!on) return; const old = slots[i]; slots[i] = make(); drop(old); clearTimeout(timers[i]); timers[i] = setTimeout(() => cycle(i), seconds * 1000); };
+  return {
+    get on() { return on; },
+    start() {
+      if (on) return;
+      stream = getStream();
+      if (!stream?.getVideoTracks().length) throw new Error("No picture to record yet.");
+      on = true; cycle(0); timers[1] = setTimeout(() => cycle(1), seconds * 500);
+    },
+    stop() { on = false; for (let i = 0; i < 2; i++) { clearTimeout(timers[i]); drop(slots[i]); slots[i] = null; } stream = null; },
+    async save() {
+      const live = slots.map((r, i) => ({ r, i })).filter((x) => x.r && x.r.mr.state === "recording").sort((a, b) => a.r.start - b.r.start);
+      if (!live.length) throw new Error("Nothing recorded yet.");
+      const { r, i } = live[0];
+      const secs = Math.round((Date.now() - r.start) / 1000);
+      if (secs < 2) throw new Error("Nothing recorded yet. Try again in a moment.");
+      const blob = await new Promise((res) => { r.mr.onstop = () => res(new Blob(r.chunks, { type: "video/webm" })); r.mr.stop(); });
+      slots[i] = null; cycle(i);
+      return { blob, secs };
+    },
+  };
+}
+function gameClipSource() {
+  const canvas = document.querySelector("#game canvas");
+  if (!canvas?.captureStream) return null;
+  const tracks = [...canvas.captureStream(30).getVideoTracks()];
+  for (const ctx of window.__rvAudioCtxs || []) if (ctx.__rvDest && ctx.state !== "closed") tracks.push(...ctx.__rvDest.stream.getAudioTracks());
+  return new MediaStream(tracks);
+}
+async function gameClipButton(btn, sys, file, name) {
+  if (!AUTH.user) { toast("Sign in to keep clips"); return; }
+  const clips = window.__rvClips ||= rvClipRecorder(gameClipSource);
+  try {
+    if (!clips.on) { clips.start(); btn.textContent = "🎬 Save last 30 s"; toast("Clips on: the last 30 seconds are kept"); return; }
+    btn.textContent = "Saving…";
+    const { blob, secs } = await clips.save();
+    const q = new URLSearchParams({ sys, file, name: name || file });
+    await shotsFetch(`/shots?${q}`, { method: "POST", headers: { "content-type": "video/webm" }, body: blob });
+    toast(`🎬 Saved a ${secs} s clip to your gallery`);
+  } catch (e) { toast(e.message || "Couldn't save the clip"); }
+  finally { if (clips.on) btn.textContent = "🎬 Save last 30 s"; }
+}
 async function saveGameShot(sys, file, name) {
   if (!AUTH.user) { toast("Sign in to keep screenshots"); return; }
   const gm = window.EJS_emulator?.gameManager;
@@ -10116,7 +10200,9 @@ async function routeShots() {
   const showUsage = () => { usage.textContent = `${d.shots.length} picture${d.shots.length === 1 ? "" : "s"} · ${fmtBytes(d.used)} of ${fmtBytes(d.quota)} used. Only you can see them unless you share one.`; };
   showUsage();
   const card = (x) => {
-    const img = el("img", { alt: `${x.name || x.file} screenshot`, loading: "lazy" });
+    const img = x.type === "webm"
+      ? el("video", { controls: true, muted: true, playsInline: true, preload: "metadata", ariaLabel: `${x.name || x.file} clip` })
+      : el("img", { alt: `${x.name || x.file} screenshot`, loading: "lazy" });
     shotsFetch(`/shots/img/${x.id}`).then((r) => r.blob()).then((b) => { const u = URL.createObjectURL(b); urls.push(u); img.src = u; }).catch(() => { img.alt = "Couldn't load"; });
     const status = el("p", { className: "hint", role: "status" });
     const shareBtn = el("button", { type: "button", className: "btn btn-ghost sm" });
@@ -10150,14 +10236,15 @@ async function routeShots() {
     const dl = el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Download",
       onclick: () => { if (!img.src) return; const a = el("a", { href: img.src, download: `${(x.name || "screenshot").replace(/[^\w .()-]+/g, "")} ${new Date(x.at).toISOString().slice(0, 10)}.${x.type}` }); document.body.append(a); a.click(); a.remove(); } });
     art.append(
-      el("a", { className: "shot-img", href: "#", onclick: (e) => { e.preventDefault(); if (img.src) window.open(img.src, "_blank"); } }, img),
+      x.type === "webm" ? el("div", { className: "shot-img" }, img)
+        : el("a", { className: "shot-img", href: "#", onclick: (e) => { e.preventDefault(); if (img.src) window.open(img.src, "_blank"); } }, img),
       el("div", { className: "shot-meta" },
         el("strong", { textContent: x.name || x.file || "Screenshot" }),
-        el("span", { className: "hint", textContent: `${x.sys ? sysName(x.sys) + " · " : ""}${new Date(x.at).toLocaleString()}${x.from === "stream" ? " · stream" : ""}` })),
+        el("span", { className: "hint", textContent: `${x.type === "webm" ? "🎬 clip · " : ""}${x.sys ? sysName(x.sys) + " · " : ""}${new Date(x.at).toLocaleString()}${x.from === "stream" ? " · stream" : ""}` })),
       el("div", { className: "night-acts" }, dl, shareBtn, delBtn), linkRow, status);
     return art;
   };
-  const emptyMsg = () => el("div", { className: "empty-state", textContent: "No screenshots yet. In a browser game open ⋯ → Screenshot, or on a stream use 📷 Screenshot." });
+  const emptyMsg = () => el("div", { className: "empty-state", textContent: "No screenshots or clips yet. In a browser game open ⋯ → Screenshot or Clips; on a stream use 📷 Screenshot or 🎬 Clips." });
   if (d.shots.length) grid.append(...d.shots.map(card)); else grid.append(emptyMsg());
   view.replaceChildren(el("section", { className: "shelf", style: "padding:22px var(--pad)" },
     el("div", { className: "shelf-head" }, el("h2", { textContent: "Screenshots" })), usage, grid));
@@ -10177,7 +10264,8 @@ async function routeSharedShot(tok) {
     return;
   }
   view.replaceChildren(el("section", { className: "pane shot-shared" },
-    el("img", { src: `${API}/shot/${t}`, alt: `${info.name || "Game"} screenshot` }),
+    info.type === "webm" ? el("video", { src: `${API}/shot/${t}`, controls: true, playsInline: true, ariaLabel: `${info.name || "Game"} clip` })
+      : el("img", { src: `${API}/shot/${t}`, alt: `${info.name || "Game"} screenshot` }),
     el("h2", { textContent: info.name || "Screenshot" }),
     el("p", { className: "hint", textContent: `${info.sys ? sysName(info.sys) + " · " : ""}shared by ${info.owner || "someone"} · ${new Date(info.at).toLocaleDateString()}` })));
 }

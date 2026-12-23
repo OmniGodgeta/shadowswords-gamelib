@@ -4,6 +4,29 @@
 
 
 
+## 3.176 — clips (RV-26) (2026-12-23)
+- **Browser games:** ⋯ → **🎬 Clips** starts keeping the last ~30 s; tap
+  again (**Save last 30 s**) to save it to the gallery. Two MediaRecorders 15 s
+  apart, each restarted every 30 s, run only while clips are on (battery);
+  saving finishes the older one, so a clip is 15-30 s of WebM (VP9 + Opus).
+  Sound comes from a Web Audio tap installed before EmulatorJS loads
+  (`rvTapAudio`: anything connected to the speakers also feeds a
+  MediaStreamDestination). Stopped on Exit.
+- **Streams:** the overlay has **🎬 Clips** for the host (same recorder,
+  `clipRecorder`/`streamClipSource` in `stream-controls.mjs`, audio tap at
+  the top of `overlay.js`), posted to `/stream/shot` with the session token.
+  Installed in all 10 containers (`install.py`, live-only).
+- Server: the gallery takes WebM clips (`content-type: video/webm`, 40 MB
+  max, same 300 MB quota, same share/delete), served as `video/webm`;
+  `/shot/<token>?info=1` returns `type`. Gallery and shared view play clips.
+- Tested: browser clip on the sandbox (11 s, VP9 900×628 + Opus at −17 dB
+  peak, game picture checked, shown as a video in the gallery). Stream clip:
+  the button appears on a live PS2 stream, but switching it on did not take
+  in the first run and the retry could not launch (Ollama held 16 GB of
+  VRAM for another agent). Live stream clip check still to do.
+- Known: MediaRecorder WebM has no duration in its header, so players show
+  no total time and seeking is limited.
+
 ## 3.175 — take a game with you (RV-36) (2026-12-23)
 - Game pages of browser-playable games have **📥 Take with you**: the ROM
   (pinned in the ROM cache: never evicted, kept by "Clear ROM cache"), the
