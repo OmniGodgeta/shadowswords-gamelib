@@ -1,5 +1,12 @@
 # Changelog
 
+## Roadmap v2 (2026-12-23, docs only)
+- Old roadmap (RV-01..19) archived to `archive/FEATURE-BACKLOG-v1-2026-12-23.md`.
+- New `FEATURE-BACKLOG.md`: owner's themes (saves per player, phone polish,
+  social, reliability/admin), every owned console (52 systems with games have
+  no play path yet; RV-30 Big Screen waves, RV-31 Vita/PS4/Model 2-3, RV-32
+  honest library-only labels) and agent-proposed features (RV-33..37).
+
 ## Xbox 360 saves work; restore on all ten streamed consoles (2026-12-23)
 - Xbox 360 games could not save at all: Xenia had no profile. Created one
   (ShadowSwords) and set it to sign in on boot (live Xenia config, outside
