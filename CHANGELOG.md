@@ -4,6 +4,34 @@
 
 
 
+## 3.165 + server — nightly console boot test (RV-27) (2026-12-23)
+- `tools/boot-test.mjs`: boots one game per console and checks a real
+  (non-blank) picture appears. The 46 browser consoles run headless. The 10
+  stream containers each get a real launch, one at a time, after checking free
+  VRAM. The script then quits the game and confirms cleanup, and stops any
+  container it started. It never stops a container while the server is still
+  handling its saves. It exits if RetroVerse is off and stops early (rest
+  skipped) when someone starts playing. Flags: `--only=`, `--browser-only`,
+  `--streams-only`, and `--break-core=` / `--break-stream=` as self-checks.
+  Optional pins in `tools/boot-test-games.json`.
+- Report on `#/status` and the admin page (failures first); data in
+  `boot-test.json`, one line per run in `boot-test-history.jsonl`.
+- Server (live copy updated): stream launches carrying the key from
+  `boot-test.key` (created at start, mode 600) are marked test runs. They keep
+  no resume snapshot, play history, session log or save snapshot (only 10 are
+  kept per console, so nightly snapshots would push out real ones).
+  `GET /status/boot-test`; `/stream/job` now also returns `savesBusy` and
+  `playing`.
+- Opt-in nightly timer (not enabled): `server/systemd/retroverse-boot-test.*`.
+- First full run: 51 OK, 5 failed (Sega CD, PC Engine CD, TurboGrafx-CD, Game
+  Gear, Mega Drive JP; details under RV-27 in FEATURE-BACKLOG). All 10 stream
+  consoles OK.
+- Admin → **PC health** (RV-28): GPU temperature, load and VRAM, saves disk,
+  ROM drive mount and space, server uptime, and every stream container with a
+  **Stop** button (`GET /admin/health`, `POST /admin/streamstop`, owner only).
+- Note: like any guest launch, a stream test leaves that console on the
+  guests' save set until the owner's next launch switches back.
+
 ## 3.164 + server + stream overlay — screenshots (RV-26) (2026-12-23)
 - Browser games: ⋯ → **📷 Screenshot** saves a full-size picture to your
   private gallery (signed in).

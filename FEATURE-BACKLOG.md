@@ -241,6 +241,33 @@ and VRAM checks first. It takes a frame and checks it is not black, then
 quits and confirms cleanup. The report goes to `#/status` and the admin page.
 **Done when:** a deliberately broken core or container shows up red in the
 next report. A full run never overlaps a real player.
+**Status (2026-12-23, site 3.165 + server):** first slice built:
+`tools/boot-test.mjs`, a report on `#/status` and admin, and an opt-in timer in
+`server/systemd/` (not enabled; the owner decides). Self-checks pass:
+`--break-core=nes` → NES red ("graphics core did not initialize");
+`--break-stream=gc` (frames drawn black) → GameCube red ("picture came out
+blank"); real PS2 and GameCube runs green with the game quit and the container
+stopped. It never overlaps a player: it won't start with anyone online, stops
+early when someone arrives, and the server refuses a launch on a busy console
+or GPU. A hang guard was added after the first full run
+froze on one page: every page call has a deadline, plus 4 min per browser
+console and 7 min per stream. First full run (2026-12-23, 20 min): **51 OK,
+5 failed**. All 10 stream consoles passed, every container was stopped
+afterwards, and nothing was left behind.
+
+**Findings from the first run (to fix):** each was retried with a second,
+well-known game, with the same result:
+- **Sega CD**: lands in RetroArch's own main menu, so the disc never loads
+  (Championship Soccer '94, Sonic CD). The BIOS `bios_CD_U.bin` is served
+  (200).
+- **PC Engine CD / TurboGrafx-CD**: white screen (J. B. Harold, Chiki Chiki
+  Boys). `syscard3.pce` is served (200).
+- **Game Gear**: black screen (J.League Soccer, Sonic the Hedgehog EU). This
+  isn't the 3.161 touch-pad scheme change: still black with it switched off.
+  Same core (genesis_plus_gx) as Mega Drive, which works.
+- **Mega Drive JP**: all 116 entries are "MD+" enhanced `.7z` builds; the
+  page reloads itself during load. Probably not runnable in EmulatorJS at all.
+  Consider hiding the console or giving it plain cartridges.
 
 ### RV-28: health page, and start/stop from the phone
 **Outcome:** the owner sees what the PC is doing and turns RetroVerse on and
@@ -253,6 +280,14 @@ the RetroVerse units, decided with the owner because RetroVerse is off at boot
 on purpose.
 **Done when:** from the phone, the owner can see that the PC is healthy, start
 RetroVerse, and stop it again. Nothing new is reachable outside the tailnet.
+**Status (2026-12-23, site 3.165 + server):** the admin page now has a
+**PC health** card: each GPU's temperature, load and VRAM (red at 85 °C or
+under 2 GB free), saves disk space, ROM drive mounted or not (with free
+space), arcade-server uptime, and every stream container (off / idle / what's
+playing and who) with a **Stop** button (`POST /admin/streamstop`, same path as
+the idle stop). Not built: **Start RetroVerse** from the phone. That needs an
+always-on starter on the PC while RetroVerse is off at boot, so the owner
+decides first.
 
 ### RV-29: short-lived stream access (security; needs the owner's OK)
 **Outcome:** stream links stop working after the session, so a copied URL or

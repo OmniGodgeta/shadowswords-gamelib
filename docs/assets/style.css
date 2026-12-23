@@ -2064,3 +2064,21 @@ body.lite .bar::after { animation: none; }
 .shot-link { display: flex; gap: 6px; margin-top: 6px; }
 .shot-link input { flex: 1; min-width: 0; font-size: 12px; }
 .shot-shared img { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto; border-radius: 10px; }
+
+/* RV-27: boot test report */
+.boot-test h2 { margin: 0 0 4px; font-size: 18px; }
+.boot-grid { display: grid; gap: 4px; margin-top: 8px; }
+.boot-row { display: grid; grid-template-columns: 14px minmax(8em, 12em) 4.5em 1fr; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; font-size: 14px; }
+.boot-row .boot-dot { width: 10px; height: 10px; border-radius: 50%; background: #3fbf6f; }
+.boot-row.fail { background: rgba(220, 60, 50, .14); }
+.boot-row.fail .boot-dot { background: #e0483c; }
+.boot-row.skipped .boot-dot { background: #9a8f7e; }
+.boot-row .boot-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .boot-row { grid-template-columns: 14px 1fr auto; } .boot-row .boot-why { grid-column: 2 / -1; white-space: normal; } }
+
+/* RV-28: admin health */
+.health .health-row { display: flex; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.health .health-row > span:first-child { min-width: 9em; color: var(--muted, #b9ab95); }
+.health .health-row > strong { flex: 1; font-weight: 600; }
+.health .health-row.bad > strong { color: #ff7a6b; }
+.health h4 { margin: 12px 0 4px; }

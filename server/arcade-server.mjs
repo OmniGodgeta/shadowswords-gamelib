@@ -2001,6 +2001,7 @@ const resumeFile = (acct, sys, file) => path.join(STREAM_RESUME_DIR, String(acct
   crypto.createHash("sha1").update(String(file)).digest("hex") + ".state");
 const gameBase = (file) => path.basename(String(file)).replace(/\.[^.]+$/, "");
 function keepResume(job, src) {
+  if (job.test) return Promise.resolve(false);
   const dest = resumeFile(job.account, job.sys, job.file);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   return dockerCall(["cp", `${STREAM_SYSTEMS[job.sys].container}:${src}`, dest + ".tmp"]).then((r) => {
@@ -2059,9 +2060,12 @@ const savesStopReason = (job) => job ? `after ${String(job.name || "a game").sli
 function backupStreamSaves(container, reason, job = null) {
   if (streamSavesBusy.has(container) || !fs.existsSync(STREAM_SAVES_TOOL)) return Promise.resolve({ busy: true });
   streamSavesBusy.add(container);
-  return streamSavesTool(["backup", container, reason]).then(async (r) => {
+  // RV-27: a boot test plays nothing; a snapshot per night would push real
+  // ones out (10 kept per console). Still switch PS2/Switch back to the owner.
+  const snap = job?.test ? Promise.resolve({ data: [] }) : streamSavesTool(["backup", container, reason]);
+  return snap.then(async (r) => {
     const out = (r.data || []).map((x) => `${x.sys}:${x.status}`).join(" ");
-    console.log(`stream saves: ${container} ${out || "error " + (r.error?.message || "").slice(0, 120)}`);
+    console.log(`stream saves: ${container} ${job?.test ? "no snapshot (boot test)" : out || "error " + (r.error?.message || "").slice(0, 120)}`);
     const owner = ownerAccountId();
     if (job && STREAM_PROFILE_HOME.has(job.sys) && owner) {
       const back = await streamSavesTool(["profile", job.sys, owner, "--owner", owner], 120000);
@@ -2131,7 +2135,7 @@ function saveStreamPlays() {
   streamPlaysTimer.unref?.();
 }
 function streamPlayStart(job) {
-  if (!job || streamPlays.has(job.id)) return;
+  if (!job || job.test || streamPlays.has(job.id)) return;
   streamPlays.set(job.id, { sys: job.sys, start: Date.now(), seen: 0, done: 0 }); saveStreamPlays();
 }
 function streamPlaySeen(job, t) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.seen = t; saveStreamPlays(); } }
@@ -2155,6 +2159,7 @@ function streamStatsAdd(job, x) {
   if (x.autoStep === true) st.autoSteps++;
 }
 function streamStatsLog(job) {
+  if (job?.test) return;
   const st = job?.stats;
   if (!st || !st.n || st.logged) return;
   st.logged = true;
@@ -2166,7 +2171,9 @@ function streamStatsLog(job) {
 }
 const streamPlaySecs = (p) => Math.min(43200, Math.max(0, Math.round(((p.seen || p.start) - p.start) / 1000)));
 
-function publicJob(job) { return { id: job.id, sys: job.sys, name: job.name, phase: job.phase, message: job.message, updated: job.updated, stopped: job.stopped === true, stopping: streamSlot(STREAM_SYSTEMS[job.sys].container).stopping }; }
+function publicJob(job) { return { id: job.id, sys: job.sys, name: job.name, phase: job.phase, message: job.message, updated: job.updated, stopped: job.stopped === true, stopping: streamSlot(STREAM_SYSTEMS[job.sys].container).stopping,
+  // RV-27: the boot test waits for this before stopping a container it started.
+  savesBusy: streamSavesBusy.has(STREAM_SYSTEMS[job.sys].container), playing: !!streamNowPlaying[STREAM_SYSTEMS[job.sys].container] }; }
 function monitorStreamJob(job, cfg) {
   const logs = { dreamcast: "/tmp/flycast-launch.log", naomi: "/tmp/flycast-launch.log", naomi2: "/tmp/flycast-launch.log", naomigd: "/tmp/flycast-launch.log", atomiswave: "/tmp/flycast-launch.log", xbox360: "/tmp/xenia-launch.log", ps3: "/home/ubuntu/.cache/rpcs3/RPCS3.log" };
   const check = async () => {
@@ -2255,6 +2262,7 @@ async function launchStreamGame(req, res, sys, body) {
   const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false, ownerCid, partyId: partyId || null,
     who: launcher?.name ? String(launcher.name).slice(0, 40) : null,
     account: launcher ? launcher.id : "guest", file: game.file, device: deviceLabel(req.headers["user-agent"]) };
+  if (bootTestRequest(req)) { job.test = true; job.account = "guest"; job.who = "boot test"; }
   const asyncResponse = body?.async === true;
   let ownerToken = "";
   // A secured console that was blocked at startup (its container was still
@@ -2616,6 +2624,30 @@ function saveStats() {
   try { fs.writeFileSync(STATS_FILE, JSON.stringify(stats())); } catch { /* rw */ }
 }
 setInterval(saveStats, 15000).unref?.();
+// ---- RV-27: nightly boot test ---------------------------------------------------
+// tools/boot-test.mjs runs on this PC. Its stream launches carry the key from
+// DATA/boot-test.key (created here, readable only by this user) so they leave
+// no resume snapshot, play history, session log or save snapshot behind.
+const BOOT_TEST_KEY_FILE = path.join(DATA, "boot-test.key");
+const BOOT_TEST_REPORT = path.join(DATA, "boot-test.json");
+let BOOT_TEST_KEY = "";
+try { BOOT_TEST_KEY = fs.readFileSync(BOOT_TEST_KEY_FILE, "utf8").trim(); } catch { /* create below */ }
+if (!/^[a-f0-9]{48}$/.test(BOOT_TEST_KEY)) {
+  BOOT_TEST_KEY = crypto.randomBytes(24).toString("hex");
+  try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(BOOT_TEST_KEY_FILE, BOOT_TEST_KEY, { mode: 0o600 }); } catch { BOOT_TEST_KEY = ""; }
+}
+function bootTestRequest(req) {
+  const got = Buffer.from(String(req.headers["x-ssw-boottest"] || ""));
+  const want = Buffer.from(BOOT_TEST_KEY);
+  return !!BOOT_TEST_KEY && got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+function bootTestReport(res) {
+  fs.readFile(BOOT_TEST_REPORT, "utf8", (err, txt) => {
+    if (err) { jsonRes(res, 200, { report: null }); return; }
+    try { jsonRes(res, 200, { report: JSON.parse(txt) }); } catch { jsonRes(res, 200, { report: null }); }
+  });
+}
+
 // ---- RV-26: screenshots ------------------------------------------------------
 // A private gallery per account: DATA/shots/<uid>/<id>.(jpg|png) plus index.json.
 // Sharing is opt-in per picture (a random token, removable); delete unlinks.
@@ -3043,6 +3075,40 @@ function getBanner(req, res) {
   jsonRes(res, 200, (b && (!b.until || b.until > now())) ? b : null);
 }
 
+// ---- RV-28: health ---------------------------------------------------------
+const execText = (cmd, args, timeout = 8000) => new Promise((resolve) => execFile(cmd, args, { timeout, maxBuffer: 256 * 1024 },
+  (error, stdout) => resolve(error ? null : String(stdout || ""))));
+function diskInfo(p) {
+  try { const st = fs.statfsSync(p); return { freeGB: Math.round(st.bavail * st.bsize / 1e8) / 10, totalGB: Math.round(st.blocks * st.bsize / 1e8) / 10 }; }
+  catch { return null; }
+}
+async function adminHealth() {
+  const gpuTxt = await execText("nvidia-smi", ["--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"]);
+  const gpus = (gpuTxt || "").trim().split("\n").filter(Boolean).map((l) => {
+    const [name, temp, util, used, total] = l.split(",").map((x) => x.trim());
+    return { name, tempC: Math.round(+temp), util: Math.round(+util), usedMB: +used, totalMB: +total };
+  });
+  // The ROM folder is a symlink farm onto the NTFS drive; it is mounted when
+  // a console folder inside it resolves and can be listed.
+  let romMount = { ok: false, where: null, fs: null };
+  try {
+    const real = fs.realpathSync(path.join(ROMS, "snes"));
+    fs.readdirSync(real).slice(0, 1);
+    let where = null, fstype = null;
+    try { const fm = JSON.parse(await execText("findmnt", ["-J", "-o", "TARGET,FSTYPE", "-T", real]) || "{}").filesystems?.[0]; where = fm?.target || null; fstype = fm?.fstype || null; } catch { /* */ }
+    romMount = { ok: true, where: where || null, fs: fstype || null, disk: where ? diskInfo(where) : null };
+  } catch { /* not mounted */ }
+  const ps = await execText("docker", ["ps", "--filter", "name=selkies-", "--format", "{{.Names}}|{{.Status}}"]);
+  const running = new Map((ps || "").trim().split("\n").filter(Boolean).map((l) => l.split("|")));
+  const containers = [...new Set(Object.values(STREAM_SYSTEMS).map((x) => x.container))].sort().map((c) => {
+    const job = latestStreamJob.get(c);
+    const playing = streamNowPlaying[c];
+    return { container: c, running: running.has(c), status: running.get(c) || "stopped",
+      playing: playing ? { name: job?.name || null, who: job?.who || "guest", since: job?.updated || null, sys: job?.sys || null } : null };
+  });
+  return { at: now(), gpus, saves: diskInfo(DATA), roms: romMount, containers, uptimeS: Math.round(process.uptime()) };
+}
+
 // ---- admin ---------------------------------------------------------
 async function admin(req, res, action, u0) {
   const u = userByToken(req);
@@ -3060,7 +3126,18 @@ async function admin(req, res, action, u0) {
       diskMB: dirSizeMB(DATA),
     });
   }
+  // RV-28: what the PC is doing, for the admin page.
+  if (action === "health" && req.method === "GET") return jsonRes(res, 200, await adminHealth());
   const body = await readBody(req, 8192).then((b) => { try { return JSON.parse(b.toString() || "{}"); } catch { return {}; } });
+  if (action === "streamstop" && req.method === "POST") {
+    // RV-28: stop one console's stream from the admin page (same path as the idle stop).
+    const c = String(body.container || "");
+    const cfg = Object.values(STREAM_SYSTEMS).find((x) => x.container === c);
+    if (!cfg) return jsonRes(res, 404, { error: "Unknown stream container." });
+    if (!streamNowPlaying[c] && !latestStreamJob.get(c)) return jsonRes(res, 409, { error: "Nothing is playing there." });
+    stopStreamEmulator(cfg, `stopped from the admin page by ${u.name}`);
+    return jsonRes(res, 200, { ok: true });
+  }
   if (action === "resolve" && req.method === "POST") {
     if (body.request != null && s.requests[body.request]) s.requests[body.request].done = true;
     if (body.report && s.reports[body.report]) s.reports[body.report].done = true;
@@ -3679,6 +3756,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(405, CORS).end("no"); return;
     }
     // POST/GET dynamic endpoints
+    if (P === "/status/boot-test" && req.method === "GET") { bootTestReport(res); return; }
     if (P === "/shots" || P.startsWith("/shots/") || P.startsWith("/shot/")) {
       if (req.method === "POST" && rateLimited(req, res, 30, 60000, "shots")) return;
       if (req.method !== "GET" && req.method !== "POST") { jsonRes(res, 405, { error: "Method not allowed." }); return; }

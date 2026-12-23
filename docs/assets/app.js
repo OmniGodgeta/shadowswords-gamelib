@@ -8066,6 +8066,26 @@ async function routeStatus() {
   await check("Cloud saves", `${STATE_BASE}list`, (d) => `${Array.isArray(d) ? d.length : 0} saved games`, authHdr());
   await check("Music index", `${MUSIC_BASE}index.json`, (d) => `${d.albums?.length || 0} albums`);
   await check("IPTV catalog", "assets/live-tv.json", (d) => `${Array.isArray(d) ? d.length : 0} curated channels`);
+  await getSystems().catch(() => {});
+  if (view.contains(body)) view.append(el("section", { className: "pane" }, await bootTestPanel()));
+}
+// RV-27: the latest nightly boot test (tools/boot-test.mjs) as a compact panel.
+async function bootTestPanel() {
+  const d = await fetch(`${API}/status/boot-test`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+  const r = d?.report;
+  const box = el("div", { className: "boot-test" }, el("h2", { textContent: "Console boot test" }));
+  if (!r) { box.append(el("p", { className: "hint", textContent: "No boot test has run yet. It runs node tools/boot-test.mjs on the PC (or its opt-in nightly timer)." })); return box; }
+  const sm = r.summary || {};
+  const when = new Date(r.finished || r.started);
+  box.append(el("p", { className: "hint", textContent: `${r.finished ? "Ran" : "Running since"} ${when.toLocaleString()} · ${sm.ok || 0} OK · ${sm.fail || 0} failed · ${sm.skipped || 0} skipped${r.aborted ? ` · stopped early: ${r.aborted}` : ""}` }));
+  const order = { fail: 0, skipped: 1, ok: 2 };
+  const rows = [...r.results].sort((a, b) => order[a.status] - order[b.status] || a.sys.localeCompare(b.sys));
+  box.append(el("div", { className: "boot-grid" }, ...rows.map((x) => el("div", { className: `boot-row ${x.status}`, title: [x.game, x.reason, x.cleanup].filter(Boolean).join(" · ") },
+    el("span", { className: "boot-dot", ariaHidden: "true" }),
+    el("strong", { textContent: sysName(x.sys) || x.sys }),
+    el("span", { className: "hint", textContent: x.kind === "stream" ? "stream" : "browser" }),
+    el("span", { className: "boot-why", textContent: x.status === "ok" ? `${x.game || ""}${x.secs ? ` · ${x.secs}s` : ""}` : `${x.status === "fail" ? "Failed" : "Skipped"}: ${x.reason || ""}` })))));
+  return box;
 }
 async function routeStats() {
   ++state.render; spinner();
@@ -8923,6 +8943,48 @@ async function routePublicProfile(name) {
   view.replaceChildren(frag);
 }
 
+// RV-28: GPU, disks, ROM drive and streams, with a Stop button per stream.
+function adminHealthCard() {
+  const card = el("div", { className: "adm-card health" }, el("h3", { textContent: "PC health" }));
+  const body = el("div", {}, el("p", { className: "hint", textContent: "Checking…" }));
+  const refresh = el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Refresh" });
+  const status = el("p", { className: "hint", role: "status" });
+  card.append(body, el("div", { className: "night-acts" }, refresh), status);
+  const gb = (d) => d ? `${d.freeGB} GB free of ${d.totalGB} GB` : "unknown";
+  const load = async () => {
+    refresh.disabled = true;
+    try {
+      const r = await fetch(`${API}/admin/health`, { headers: authHdr(), cache: "no-store" });
+      if (!r.ok) throw new Error("Couldn't read the PC's health.");
+      const h = await r.json();
+      const line = (label, value, bad) => el("div", { className: "health-row" + (bad ? " bad" : "") }, el("span", { textContent: label }), el("strong", { textContent: value }));
+      const rows = [
+        ...h.gpus.map((g) => line(g.name.replace(/^NVIDIA (GeForce )?/, ""), `${g.tempC} °C · ${g.util}% busy · ${(g.usedMB / 1024).toFixed(1)} of ${(g.totalMB / 1024).toFixed(1)} GB VRAM`,
+          g.tempC >= 85 || g.totalMB - g.usedMB < 2048)),
+        line("Saves disk", gb(h.saves), h.saves && h.saves.freeGB < 10),
+        line("ROM drive", h.roms.ok ? `mounted · ${gb(h.roms.disk)}` : "NOT MOUNTED (streams and ROMs will fail)", !h.roms.ok),
+        line("Arcade server", `up ${Math.round(h.uptimeS / 360) / 10} h`),
+      ];
+      const streams = h.containers.map((c) => {
+        const stop = c.playing ? el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Stop",
+          onclick: async (e) => {
+            e.currentTarget.disabled = true;
+            const rr = await fetch(`${API}/admin/streamstop`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify({ container: c.container }) });
+            const d = await rr.json().catch(() => ({}));
+            status.textContent = rr.ok ? `Stopping ${c.container}…` : (d.error || "Couldn't stop it.");
+            setTimeout(load, 4000);
+          } }) : null;
+        return el("div", { className: "health-row" }, el("span", { textContent: c.container.replace("selkies-", "") }),
+          el("strong", { textContent: c.playing ? `▶ ${c.playing.name || "a game"} · ${c.playing.who}` : c.running ? "on, idle" : "off" }), stop);
+      });
+      body.replaceChildren(...rows, el("h4", { textContent: "Streams" }), ...streams);
+      status.textContent = `Checked ${new Date(h.at).toLocaleTimeString()}`;
+    } catch (e) { status.textContent = e.message; } finally { refresh.disabled = false; }
+  };
+  refresh.onclick = load;
+  load();
+  return card;
+}
 async function routeAdmin() {
   ++state.render; spinner();
   document.title = "Admin — RetroVerse";
@@ -8938,6 +9000,7 @@ async function routeAdmin() {
     el("div", { className: "shelf-head" }, el("h2", { textContent: "Admin" }),
       el("span", { className: "hint", textContent: `${d.users.length} accounts · ${d.diskMB} MB on disk` }))));
   const wrap = el("div", { className: "wrap", style: "display:flex;flex-direction:column;gap:24px;padding-bottom:50px" });
+  wrap.append(adminHealthCard());
 
   // banner
   const bText = el("input", { type: "text", placeholder: "Site-wide banner message (blank = none)",
@@ -8976,6 +9039,7 @@ async function routeAdmin() {
         onclick: async (e) => { await post("resolve", { report: r.key }); e.target.closest(".adm-row").remove(); } }))))
       : el("p", { className: "hint", textContent: "None pending." })));
 
+  wrap.append(el("div", { className: "adm-card" }, await bootTestPanel()));
   frag.append(wrap);
   view.replaceChildren(frag);
 }

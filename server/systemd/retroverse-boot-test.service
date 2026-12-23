@@ -1,0 +1,16 @@
+# RV-27: nightly console boot test (opt-in; see tools/boot-test.mjs).
+# Install:  cp server/systemd/retroverse-boot-test.* ~/.config/systemd/user/
+#           systemctl --user daemon-reload
+#           systemctl --user enable --now retroverse-boot-test.timer
+# The script exits at once when arcade-server is off (RetroVerse is off at
+# boot on purpose) or when anyone is playing.
+[Unit]
+Description=RetroVerse console boot test
+After=arcade-server.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Work/shadowswords-gamelib
+ExecStart=/usr/bin/node tools/boot-test.mjs
+Nice=10
+TimeoutStartSec=2h

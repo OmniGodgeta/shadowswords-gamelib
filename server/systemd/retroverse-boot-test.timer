@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the RetroVerse console boot test at 4 am
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=10m
+Persistent=false
+
+[Install]
+WantedBy=timers.target
