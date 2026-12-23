@@ -2768,8 +2768,28 @@ async function becauseYouPlayed(token) {
     tiles: picks.map((g) => gameTile({ ...g, _sys: last.sys, name: catalogDisplayName(g) })) });
 }
 
+// RV-19: the header logo plays a short light sweep the first time Home shows
+// in a visit. The logo is already painted; only a glow/sheen animates.
+let logoPlayed = false;
+function playHomeLogo() {
+  if (logoPlayed) return;
+  logoPlayed = true;
+  const brand = document.querySelector(".brand");
+  if (!brand || document.body.classList.contains("lite") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  requestAnimationFrame(() => {
+    const img = brand.querySelector(".logo");
+    if (!img?.complete || !img.offsetWidth) return;
+    // The sheen sits exactly over the image (the header box is taller).
+    const sheen = el("span", { className: "logo-sheen", ariaHidden: "true" });
+    Object.assign(sheen.style, { left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px` });
+    brand.append(sheen);
+    brand.classList.add("logo-play");
+    setTimeout(() => { brand.classList.remove("logo-play"); sheen.remove(); }, 2000);
+  });
+}
 async function routeHome() {
   const token = ++state.render;
+  playHomeLogo();
   spinner();
   await getSystems().catch(() => {});
   if (token !== state.render) return;

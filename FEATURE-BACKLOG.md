@@ -414,6 +414,8 @@ with a fresh animation style tried for it.
   setting to turn the intro sound off. Original audio only.
 - App changes ship in an APK, so they need the owner's OK to release.
 
+**Site half done (3.156):** one-time pop + sheen on the Home header logo;
+reduced motion / Lite skip it; checked at 390 px.
 **Done when:** the owner picks an intro style on the phone and the Home logo
 animates without slowing first paint.
 

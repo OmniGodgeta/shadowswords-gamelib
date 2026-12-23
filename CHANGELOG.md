@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.156 — Home logo animates once per visit (RV-19, site half) (2026-12-22)
+- The first time Home shows in a visit, the header logo pops slightly with a
+  warm glow and a light sheen sweeps across the letters (masked to the
+  logo's own shape, positioned over the image). About one second. The logo is
+  painted first and never hidden, so first paint is unchanged. Skipped with
+  reduced motion or Lite mode, and not replayed on later Home visits.
+
 ## Dreamcast save restore (2026-12-18, server only)
 - Dreamcast passed the save → quit → load check (Crazy Taxi loads its VMU
   file on a fresh launch), so its stream page offers the owner Restore a

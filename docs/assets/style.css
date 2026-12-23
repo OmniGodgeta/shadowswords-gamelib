@@ -128,6 +128,24 @@ h1, h2, h3 { letter-spacing: -.01em; }
 .bar-link.active { color: #fff; text-shadow: var(--glow-pink); }
 .brand { justify-self: center; display: flex; align-items: center; }
 .brand .logo { height: 52px; width: auto; filter: drop-shadow(0 0 12px rgba(228,177,90,.35)); }
+/* RV-19: one-time logo sheen on Home (masked to the logo's own shape). */
+.brand { position: relative; }
+.brand.logo-play .logo { animation: logo-pop 1.2s cubic-bezier(.2,.8,.2,1); }
+.logo-sheen {
+  position: absolute; pointer-events: none;
+  -webkit-mask: url(img/logo.webp) 0 0 / 100% 100% no-repeat; mask: url(img/logo.webp) 0 0 / 100% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.7) 50%, transparent 62%) -150% 0 / 250% 100% no-repeat;
+  animation: logo-sheen 1.1s ease-out .25s forwards; mix-blend-mode: screen;
+}
+@keyframes logo-pop {
+  0% { transform: scale(.92); filter: drop-shadow(0 0 0 rgba(228,177,90,0)); }
+  45% { transform: scale(1.04); filter: drop-shadow(0 0 22px rgba(228,177,90,.8)); }
+  100% { transform: none; filter: drop-shadow(0 0 12px rgba(228,177,90,.35)); }
+}
+@keyframes logo-sheen { to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .brand.logo-play .logo { animation: none; } .logo-sheen { display: none; } }
+body.lite .brand.logo-play .logo { animation: none; }
+body.lite .logo-sheen { display: none; }
 .bar-btn {
   flex: 0 0 auto;
   width: 56px; height: 56px; border-radius: 14px;
