@@ -4,6 +4,7 @@
     python3 -I stream-saves.py backup <sys|all>   # snapshot (skipped if unchanged)
     python3 -I stream-saves.py list [sys]          # JSON: snapshots per system
     python3 -I stream-saves.py restore <sys> <id> [--yes]
+    python3 -I stream-saves.py profile <sys> <account> [--owner <id>]   # RV-20, before a launch
 
 Snapshots live in ~/.local/share/ssw-arcade/stream-saves/<sys>/<id>/ as
 saves.tar.gz + manifest.json (path, size, sha256 per file). Container saves are
@@ -48,6 +49,13 @@ SYSTEMS = {
     # the next launch chowns them, so restore chowns first (chown=).
     "switch": dict(container=None, proc="/opt/lichii/AppRun", chown=f"{U}/.local/share/lichii/nand/user/save", paths=[(str(HOME / ".local/share/lichii/nand/user/save"), "save")], desktop="lichii", guard="selkies-citron"),
     "bigscreen": dict(container=None, hostproc="retroverse-bigscreen-session", paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves"), "saves")], guard="selkies-esde"),
+}
+# RV-20: consoles where each account has its own saves. Only these files are
+# swapped (relative to the snapshot layout); everything else stays shared.
+# GameCube: one .gci per game in each region's GCI folder. Wii saves sit next
+# to system titles, so they stay shared for now.
+PROFILE_FILES = {
+    "gc": ["GC/*/Card */*.gci"],
 }
 # Big Screen shares selkies-esde with PC games; PC games keep their own saves.
 CONTAINER_OF = {c.get("container") or c.get("guard"): s for s, c in SYSTEMS.items() if c.get("container") or c.get("guard")}
@@ -212,7 +220,110 @@ def restore(sysid, sid, yes=False, online=False):
     return {"sys": sysid, "status": "restored", "id": sid, "safety": safety}
 
 
+def _profile_files(sysid, files):
+    return [f for f in files if any(fnmatch.fnmatch(f["path"], g) for g in PROFILE_FILES[sysid])]
+
+
+def _live_path(cfg, rel):
+    name, _, rest = rel.partition("/")
+    src = {n: p for p, n in cfg["paths"]}[name]
+    return f"{src}/{rest}" if rest else src
+
+
+def profile_switch(sysid, account, owner=None):
+    """RV-20: make the live saves `account`'s before a game starts.
+
+    profile.json says whose saves are live (missing: the owner's, since the
+    owner was the only player before profiles). The live set is filed under
+    users/<that account>/, the live files are cleared, then `account`'s own
+    set is copied in (none yet: a blank card, never someone else's save).
+    The emulator must not be running. Nothing is marked switched unless all
+    of it worked; the previous set is already filed by then.
+    """
+    import re
+    cfg = SYSTEMS[sysid]
+    if sysid not in PROFILE_FILES:
+        return {"sys": sysid, "status": "refused", "error": "per-account saves are not enabled for this console"}
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", account or "") or (owner and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", owner)):
+        return {"sys": sysid, "status": "refused", "error": "bad account id"}
+    where = cfg["container"] or cfg.get("guard")
+    if not (where and container_running(where)):
+        return {"sys": sysid, "status": "refused", "error": "the console container is not running"}
+    if cfg.get("proc") and emulator_running(where, cfg["proc"]):
+        return {"sys": sysid, "status": "refused", "error": "the game is still running"}
+    base = ROOT / sysid
+    base.mkdir(parents=True, exist_ok=True)
+    state_f = base / "profile.json"
+    try:
+        live = json.loads(state_f.read_text()).get("live")
+    except (OSError, ValueError):
+        live = None
+    live = live or owner or "owner"
+    if live == account:
+        return {"sys": sysid, "status": "same", "account": account}
+    users = base / "users"
+    users.mkdir(exist_ok=True)
+    safety = backup(sysid, reason=f"before switching saves: {live} -> {account}")
+    with tempfile.TemporaryDirectory(dir=base, prefix=".tmp-profile-") as t:
+        t = Path(t)
+        data = t / "data"
+        data.mkdir()
+        mine = _profile_files(sysid, stage(sysid, cfg, data))
+        # 1. file the live set under its owner (replace that owner's last set)
+        new = t / "set"
+        new.mkdir()
+        with tarfile.open(new / "saves.tar.gz", "w:gz") as tar:
+            for f in mine:
+                tar.add(data / f["path"], arcname=f["path"])
+        (new / "manifest.json").write_text(json.dumps({"sys": sysid, "account": live, "at": int(time.time() * 1000), "files": mine}, indent=1))
+        dest, old = users / live, t / "old"
+        if dest.exists():
+            dest.rename(old)
+        new.rename(dest)
+        # 2. clear the live files
+        paths = [_live_path(cfg, f["path"]) for f in mine]
+        if paths:
+            if cfg["container"]:
+                r = sh("docker", "exec", cfg["container"], "rm", "-f", "--", *paths, text=True)
+                if r.returncode != 0:
+                    return {"sys": sysid, "status": "failed", "error": "could not clear the live saves: " + r.stderr.strip()[:160], "safety": safety}
+            else:
+                for p in paths:
+                    Path(p).unlink(missing_ok=True)
+        # 3. load the account's own set
+        loaded = 0
+        theirs = users / account
+        if (theirs / "manifest.json").is_file():
+            m = json.loads((theirs / "manifest.json").read_text())
+            got = t / "load"
+            got.mkdir()
+            with tarfile.open(theirs / "saves.tar.gz") as tar:
+                tar.extractall(got, filter="data")
+            for f in m["files"]:
+                if hashlib.sha256((got / f["path"]).read_bytes()).hexdigest() != f["sha256"]:
+                    return {"sys": sysid, "status": "failed", "error": f"checksum mismatch: {f['path']}", "safety": safety}
+            for f in m["files"]:
+                target = _live_path(cfg, f["path"])
+                if cfg["container"]:
+                    sh("docker", "exec", cfg["container"], "mkdir", "-p", "--", str(Path(target).parent))
+                    r = sh("docker", "cp", str(got / f["path"]), f"{cfg['container']}:{target}", text=True)
+                    if r.returncode != 0:
+                        return {"sys": sysid, "status": "failed", "error": r.stderr.strip()[:200], "safety": safety}
+                else:
+                    Path(target).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(got / f["path"], target)
+                loaded += 1
+            if cfg["container"]:
+                sh("docker", "exec", cfg["container"], "chown", "-R", "1000:1000", "--", *sorted({str(Path(_live_path(cfg, f["path"])).parent) for f in m["files"]}))
+    state_f.write_text(json.dumps({"live": account, "since": int(time.time() * 1000), "from": live}))
+    return {"sys": sysid, "status": "switched", "from": live, "to": account, "filed": len(mine), "loaded": loaded, "safety": safety}
+
+
 def main(argv):
+    if len(argv) > 3 and argv[1] == "profile" and argv[2] in SYSTEMS:
+        owner = argv[argv.index("--owner") + 1] if "--owner" in argv[:-1] else None
+        print(json.dumps(profile_switch(argv[2], argv[3], owner)))
+        return 0
     if len(argv) < 2 or argv[1] not in ("backup", "list", "restore"):
         print(__doc__)
         return 2

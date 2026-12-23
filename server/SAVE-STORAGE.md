@@ -365,3 +365,37 @@ booted. Round trip identical. Nine consoles; Xbox 360 remains.
   `STREAM_RESTORE_OK = {gc, dreamcast, xbox, wiiu, n3ds, switch, bigscreen,
   ps2, ps3, xbox360}`. Wii (shares Dolphin) and Naomi/Atomiswave (share
   Flycast's snapshot) have no page of their own for it.
+
+## Per-account saves, GameCube first (RV-20, 3.159, 2026-12-23)
+Built from the design above. `stream-saves.py profile <sys> <account> --owner <id>`
+runs in the launch, after the previous game is closed and before the emulator
+starts (`STREAM_PROFILE_OK` in arcade-server, `PROFILE_FILES` in the tool).
+- `stream-saves/<sys>/profile.json` says whose saves are live. When it is
+  missing, they belong to the owner (the first account), since the owner was
+  the only player before profiles.
+- On a launch by someone else, the live set is filed under
+  `stream-saves/<sys>/users/<that account>/` (tar.gz + manifest with sha256).
+  Then the live files are cleared and the launcher's own set is copied in
+  (checksums verified). A new account gets a blank card, never another
+  account's saves. A normal snapshot ("before switching saves: A -> B") is
+  taken first, so a switch can be undone from the Restore list.
+- Signed-out players use the shared set `guest`.
+- profile.json changes only after everything worked. If loading fails, the
+  launch fails ("nobody's save was mixed up") and no game starts.
+- **GameCube:** only `GC/*/Card */*.gci` (one file per game per region, GCI
+  folder mode). Wii saves sit next to the system titles in `Wii/title`, so
+  they stay shared.
+- Seats 2–4 play in the host's session, on the host's saves.
+- The owner's Restore writes into the saves that are live at that moment;
+  the stream page says whose they are.
+- Check: tool round trip owner → test account (blank) → owner, byte-identical.
+  Live as a guest: the server log said `profile u_12f… -> guest (filed 2,
+  loaded 0)`. Mario Kart: Double Dash!! asked "Would you like to create data
+  … on the Memory Card in Slot A?" (the owner's save was not visible). Made a
+  guest save and exited. Then owner (the owner's original two .gci files,
+  identical), guest (only the guest's file came back) and owner again
+  (identical). The test guest set was deleted afterwards. The live set is
+  the owner's.
+- Next consoles: Dreamcast (VMU files), PS2 (host memory cards; whole-card
+  files, so one card image per account), then the rest. Each one needs its
+  own `PROFILE_FILES` and the same check.

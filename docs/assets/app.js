@@ -3133,9 +3133,14 @@ function streamSavesPanel(sys) {
   const box = el("section", { className: "pane stream-saves" }, el("h2", { textContent: "Save backups" }),
     el("p", { textContent: "The saves this console makes (memory cards, game saves) are copied on this PC each time a game stops, if they changed, with the game and who started it. Recent copies are kept, and older ones are removed." }),
     status, btn);
+  // RV-20: on per-account consoles, say whose saves the next game gets.
+  const acct = el("p", { className: "hint stream-acct", hidden: true });
+  box.insertBefore(acct, status);
   const load = async () => {
     const d = await fetch(`${API}/stream/saves?sys=${encodeURIComponent(sys)}`, { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null);
     if (!d) { status.textContent = "Save backups are unavailable right now."; btn.hidden = true; return; }
+    acct.hidden = !d.perAccount;
+    if (d.perAccount) acct.textContent = `Each account has its own saves on this console. ${AUTH.user ? `Your games load yours (${AUTH.user.display || AUTH.user.name}).` : "Sign in before you start a game to play on your own saves; guests share one guest set."}${d.live ? ` Loaded right now: ${d.live} saves.` : ""}`;
     const last = d.snapshots[0];
     status.textContent = last
       ? `Last backup ${new Date(last.at).toLocaleString()}${/^after .+ · /.test(last.reason || "") ? ` (${last.reason})` : ""} · ${last.files} file${last.files === 1 ? "" : "s"} · ${d.snapshots.length} cop${d.snapshots.length === 1 ? "y" : "ies"} kept.`
@@ -3145,7 +3150,7 @@ function streamSavesPanel(sys) {
     list.replaceChildren();
     if (d.restore && AUTH.user?.admin && d.snapshots.length) {
       list.append(el("summary", { textContent: "Restore a backup" }),
-        el("p", { className: "hint", textContent: "Puts a backup's save files back. Your current saves are backed up first, so this can be undone. Saves for games that are not in the backup are kept. Exit the game first." }),
+        el("p", { className: "hint", textContent: (d.perAccount ? `Goes into the saves loaded right now${d.live ? ` (${d.live})` : ""}. ` : "") + "Puts a backup's save files back. Your current saves are backed up first, so this can be undone. Saves for games that are not in the backup are kept. Exit the game first." }),
         el("ol", { className: "hist-list" }, ...d.snapshots.map((x) => {
           const b = el("button", { className: "btn btn-ghost sm", type: "button", textContent: "Restore" });
           b.onclick = () => restore(x, b);

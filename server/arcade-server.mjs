@@ -1921,6 +1921,23 @@ const streamSavesBusy = new Set();
 // Consoles whose site Restore button is enabled (each passed an in-game
 // save -> quit -> load check; see server/SAVE-STORAGE.md).
 const STREAM_RESTORE_OK = new Set(["gc", "dreamcast", "xbox", "wiiu", "n3ds", "switch", "bigscreen", "ps2", "ps3", "xbox360"]);
+// RV-20: consoles where each account plays on its own saves (PROFILE_FILES in
+// stream-saves.py). Guests share one "guest" set; nobody starts on another's.
+const STREAM_PROFILE_OK = new Set(["gc"]);
+const STREAM_SAVES_DIR = path.join(DATA, "stream-saves");
+// The first account is the owner; before profiles, the live saves were theirs.
+function ownerAccountId() {
+  const first = Object.values(accts().users).sort((a, b) => a.created - b.created)[0];
+  return first ? first.id : null;
+}
+function liveSavesLabel(sys) {
+  try {
+    const live = JSON.parse(fs.readFileSync(path.join(STREAM_SAVES_DIR, sys, "profile.json"), "utf8")).live;
+    if (live === "guest") return "guests'";
+    const u = Object.values(accts().users).find((x) => x.id === live);
+    return u ? `${u.display || u.name}'s` : null;
+  } catch { const o = Object.values(accts().users).find((x) => x.id === ownerAccountId()); return o ? `${o.display || o.name}'s` : null; }
+}
 const streamSavesTool = (args, timeout = 600000) => new Promise((resolve) => execFile("python3", ["-I", STREAM_SAVES_TOOL, ...args],
   { timeout, maxBuffer: 4 << 20 }, (error, stdout) => { let data = null; try { data = JSON.parse(stdout); } catch { /* */ } resolve({ error, data }); }));
 // Snapshot label after a game: which game and which account launched it, so
@@ -2163,6 +2180,24 @@ async function launchStreamGame(req, res, sys, body) {
     await streamTerminate(cfg, true);
     await streamDelay(1200);
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
+    if (STREAM_PROFILE_OK.has(sys) && fs.existsSync(STREAM_SAVES_TOOL)) {
+      // RV-20: swap in the launcher's own saves while no emulator runs.
+      jobState(job, "starting", launcher ? "Loading your saves…" : "Loading guest saves…");
+      for (let i = 0; i < 120 && streamSavesBusy.has(cfg.container); i++) await streamDelay(500);
+      if (streamSavesBusy.has(cfg.container)) { fail("Saves for this console are still being backed up. Try again in a moment.", 409); return; }
+      streamSavesBusy.add(cfg.container);
+      let swap;
+      try { swap = await streamSavesTool(["profile", sys, launcher ? launcher.id : "guest", "--owner", ownerAccountId() || "owner"], 120000); }
+      finally { streamSavesBusy.delete(cfg.container); }
+      const st = swap.data?.status;
+      if (st !== "switched" && st !== "same") {
+        console.log(`stream saves: ${cfg.container} profile ${st || "error"} ${String(swap.data?.error || swap.error?.message || "").slice(0, 160)}`);
+        fail("Your saves could not be loaded, so the game was not started (nobody's save was mixed up). Try again in a moment."); return;
+      }
+      if (st === "switched") console.log(`stream saves: ${cfg.container} profile ${swap.data.from} -> ${swap.data.to} (filed ${swap.data.filed}, loaded ${swap.data.loaded})`);
+      job.saves = launcher ? "yours" : "guest";
+      if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
+    }
     jobState(job, "starting", "Starting the emulator…");
     const shellPath = containerPath.replace(/'/g, `'\\''`);
     const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
@@ -3364,7 +3399,8 @@ const server = http.createServer(async (req, res) => {
       if (!cfg || cfg.container === "selkies-esde" && u0.searchParams.get("sys") === "pc") { jsonRes(res, 404, { error: "No save backups for this console." }); return; }
       const r = await streamSavesTool(["list", cfg.container], 30000);
       const list = r.data ? Object.values(r.data)[0] || [] : null;
-      jsonRes(res, list ? 200 : 500, list ? { snapshots: list, busy: streamSavesBusy.has(cfg.container), restore: STREAM_RESTORE_OK.has(u0.searchParams.get("sys")) } : { error: "Backup list unavailable." }); return;
+      jsonRes(res, list ? 200 : 500, list ? { snapshots: list, busy: streamSavesBusy.has(cfg.container), restore: STREAM_RESTORE_OK.has(u0.searchParams.get("sys")),
+        perAccount: STREAM_PROFILE_OK.has(u0.searchParams.get("sys")), live: STREAM_PROFILE_OK.has(u0.searchParams.get("sys")) ? liveSavesLabel(u0.searchParams.get("sys")) : null } : { error: "Backup list unavailable." }); return;
     }
     if (P === "/stream/saves/backup" && req.method === "POST") {
       if (rateLimited(req, res, 6, 60000, "saves")) return;

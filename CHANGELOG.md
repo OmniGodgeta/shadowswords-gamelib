@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.159 — Separate saves per account on streamed GameCube (RV-20) (2026-12-23)
+- Each account now plays streamed GameCube games on its own memory card
+  saves. The launch swaps them in before Dolphin starts. A new account
+  starts on a blank card, and signed-out players share a guest set. If the
+  swap fails, the game doesn't start. Every switch is snapshotted first.
+  Details and checks: `server/SAVE-STORAGE.md`.
+- The stream page's Save backups panel says saves are per account and whose
+  are loaded right now. On those consoles, the owner's Restore hint says it
+  goes into the loaded saves.
+- Server: `STREAM_PROFILE_OK`, `ownerAccountId()`, `/stream/saves` returns
+  `perAccount` and `live`. Tool: `stream-saves.py profile`.
+
 ## Big Screen wave 1, and emulator fixes on this PC (2026-12-23, server + PC)
 - **Big Screen: 28 systems.** Added Amstrad GX4000 (cap32), Atari 800, MSX
   (all three folders: msx, msx1, msx2, blueMSX), Sharp X68000 (px68k) and
