@@ -31,10 +31,10 @@ SYSTEMS = {
     # Restore button; a console needs a passed save/quit/load check first).
     "gc": dict(container="selkies-dolphin", proc="/bin/dolphin-emu", paths=[(f"{U}/.local/share/dolphin-emu/GC", "GC"),
                                                    (f"{U}/.local/share/dolphin-emu/Wii/title", "Wii-title")]),
-    "wiiu": dict(container="selkies-cemu", paths=[(f"{U}/.local/share/Cemu/mlc01/usr/save", "save")]),
+    "wiiu": dict(container="selkies-cemu", proc="/opt/cemu-extracted/AppRun", paths=[(f"{U}/.local/share/Cemu/mlc01/usr/save", "save")]),
     # The container runs Azahar now (saves + extdata on its virtual SD card);
     # the Panda3DS (Alber) folder is kept for its older saves.
-    "n3ds": dict(container="selkies-panda3ds", paths=[(f"{U}/.local/share/azahar-emu/sdmc", "azahar-sdmc"),
+    "n3ds": dict(container="selkies-panda3ds", proc="/opt/azahar-extracted/AppRun", paths=[(f"{U}/.local/share/azahar-emu/sdmc", "azahar-sdmc"),
                                                      (f"{U}/.local/share/Alber", "Alber")],
                  exclude=["Alber/sysdata", "Alber/sysdata/*"]),
     "dreamcast": dict(container="selkies-flycast", proc="/usr/bin/flycast", paths=[(f"{U}/.local/share/flycast", "flycast")],
@@ -42,9 +42,11 @@ SYSTEMS = {
     "xbox360": dict(container="selkies-xenia", paths=[(f"{U}/.local/share/Xenia", "Xenia")],
                     include=["Xenia/content/*", "Xenia/cache1/savegame*.bin"]),
     "ps3": dict(container="selkies-rpcs3", paths=[(f"{U}/.config/rpcs3/dev_hdd0/home/00000001/savedata", "savedata")]),
-    "xbox": dict(container="selkies-xemu", paths=[(f"{U}/xbox-bios/xbox_hdd.qcow2", "xbox_hdd.qcow2")], keep=3),
+    "xbox": dict(container="selkies-xemu", proc="/opt/xemu-extracted/AppRun", paths=[(f"{U}/xbox-bios/xbox_hdd.qcow2", "xbox_hdd.qcow2")], keep=3),
     "ps2": dict(container=None, paths=[(str(HOME / ".config/PCSX2/memcards"), "memcards")], desktop="pcsx2", guard="selkies-ps2"),
-    "switch": dict(container=None, paths=[(str(HOME / ".local/share/lichii/nand/user/save"), "save")], desktop="lichii", guard="selkies-citron"),
+    # Lichii runs as root in its container: files it made stay root-owned until
+    # the next launch chowns them, so restore chowns first (chown=).
+    "switch": dict(container=None, proc="/opt/lichii/AppRun", chown=f"{U}/.local/share/lichii/nand/user/save", paths=[(str(HOME / ".local/share/lichii/nand/user/save"), "save")], desktop="lichii", guard="selkies-citron"),
     "bigscreen": dict(container=None, paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves"), "saves")], guard="selkies-esde"),
 }
 # Big Screen shares selkies-esde with PC games; PC games keep their own saves.
@@ -159,18 +161,22 @@ def restore(sysid, sid, yes=False, online=False):
         return {"sys": sysid, "status": "refused", "error": "unknown backup"}
     manifest = json.loads((snap / "manifest.json").read_text())
     if online:
-        if not (cfg["container"] and cfg.get("proc")):
+        # Host-path consoles (Switch) run their emulator in the guard container.
+        where = cfg["container"] or cfg.get("guard")
+        if not (where and cfg.get("proc")):
             return {"sys": sysid, "status": "refused", "error": "online restore is not enabled for this console"}
-        if emulator_running(cfg["container"], cfg["proc"]):
+        if emulator_running(where, cfg["proc"]):
             return {"sys": sysid, "status": "refused", "error": "the game is still running; exit it first"}
     elif cfg["container"] and container_running(cfg["container"]):
         return {"sys": sysid, "status": "refused", "error": f"{cfg['container']} is running; stop it first"}
-    if cfg.get("guard") and container_running(cfg["guard"]):
+    if cfg.get("guard") and not online and container_running(cfg["guard"]):
         return {"sys": sysid, "status": "refused", "error": f"{cfg['guard']} is running; stop it first"}
     if cfg.get("desktop") and desktop_running(cfg["desktop"]):
         return {"sys": sysid, "status": "refused", "error": f"{cfg['desktop']} is running on the desktop"}
     if not yes:
         return {"sys": sysid, "status": "dry-run", "files": [f["path"] for f in manifest["files"]]}
+    if cfg.get("chown") and cfg.get("guard") and container_running(cfg["guard"]):
+        sh("docker", "exec", cfg["guard"], "chown", "-R", "1000:1000", cfg["chown"])
     safety = backup(sysid, reason=f"before restoring {sid}")
     with tempfile.TemporaryDirectory(prefix="ssw-restore-") as t:
         t = Path(t)

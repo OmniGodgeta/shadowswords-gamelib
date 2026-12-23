@@ -274,3 +274,37 @@ streamed consoles on their own):**
    saves; that is by design and labelled with the host's account.
 Only worth building once someone other than the owner launches streamed
 games regularly; today the owner is the only launcher.
+
+## Xbox, Wii U, 3DS and Switch pass; site Restore on (2026-12-23)
+Driven through the stream with the relayed test pad, after a PC reboot and a
+fresh container start (so every save below was read back from disk):
+- **Xbox (xemu):** Halo: Combat Evolved → Campaign lists the owner's profile
+  "Shad" (Current level: The Pillar of Autumn), made in an earlier session.
+  Guard `pgrep -f /opt/xemu-extracted/AppRun`. Snapshot = whole
+  `xbox_hdd.qcow2` (1.25 GB; Halo touches it every boot, so every session
+  makes one; keep=3). Round trip byte-identical.
+- **Wii U (Cemu):** Mario Kart 8 main menu shows 38 coins from the 12-16
+  session (`00050000/1010ec00/.../userdata.dat`). Guard
+  `/opt/cemu-extracted/AppRun`. Round trip identical.
+- **3DS (Azahar):** Super Mario 3D Land (`0004000000053F00`) file select has
+  file A "World 1" from 12-16; B and C are New Game. Guard
+  `/opt/azahar-extracted/AppRun`. Round trip identical.
+- **Switch (Lichii in `selkies-citron`, saves on the host):** Mario Kart 8
+  Deluxe under profile 2 "ShadowSwords" (`2351B713…`). The save had no Mii
+  chosen, so the game asked "Select a Mii"; picked "Player" (Switch A is
+  the right face button = standard button 1), reached the menu, quit,
+  relaunched: straight to the main menu with that Mii. Online restore uses
+  the guard container for the emulator check and chowns the save tree there
+  first (Lichii runs as root; its new files stay root-owned until the next
+  launch chowns them). Round trip identical.
+  Gotcha: the desktop check is `pgrep -if lichii`, so any host process whose
+  command line mentions "lichii" (even a shell with a path) refuses restore.
+  Fails safe.
+- **Lichii update dialog (live, outside git):** the container's
+  `~/.config/lichii/qt-config.ini` had `check_for_updates=true`, so streams
+  opened on an "Update Available" dialog over the game. Set to false
+  (backup `qt-config.ini.bak-updates-20261223`).
+- **Still host-side only:** PS2 (blank cards), PS3 (only LittleBigPlanet's
+  save; the owner paused booting it), Xbox 360 (no game saves yet), Big
+  Screen (needs a RetroVerse-Exit check).
+`STREAM_RESTORE_OK = {gc, dreamcast, xbox, wiiu, n3ds, switch}`.

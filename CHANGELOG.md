@@ -1,5 +1,15 @@
 # Changelog
 
+## Save restore on Xbox, Wii U, 3DS and Switch (2026-12-23, server only)
+- Each passed the save → quit → load check after a reboot (Halo profile,
+  Mario Kart 8 coins, Super Mario 3D Land file, Mario Kart 8 Deluxe Mii), so
+  their stream pages offer the owner Restore a backup. Six consoles now.
+- Switch saves live on the host: online restore checks the emulator in its
+  container and fixes root-owned files there first.
+- Switch streams opened on Lichii's "Update Available" dialog; its update
+  check is off in the container (live config, outside git).
+- See `server/SAVE-STORAGE.md`.
+
 ## 3.157 — save backups say whose game changed them (RV-05) (2026-12-23)
 - Server (live): the snapshot after a streamed game is labelled with the
   game and the account that launched it (`after Halo · Eric`, or `guest`).
