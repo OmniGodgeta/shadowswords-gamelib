@@ -2624,6 +2624,43 @@ function saveStats() {
   try { fs.writeFileSync(STATS_FILE, JSON.stringify(stats())); } catch { /* rw */ }
 }
 setInterval(saveStats, 15000).unref?.();
+// ---- RV-34: your progress -------------------------------------------------------
+// Per account: status (playing / beaten / complete / dropped), a 1-5 rating
+// and a private note per game. DATA/progress/<uid>.json, never shared.
+const PROGRESS_DIR = path.join(DATA, "progress");
+const PROGRESS_STATUS = new Set(["playing", "beaten", "complete", "dropped"]);
+const progressFile = (uid) => path.join(PROGRESS_DIR, String(uid).replace(/[^A-Za-z0-9_-]/g, "") + ".json");
+function progressRead(uid) { try { return JSON.parse(fs.readFileSync(progressFile(uid), "utf8")); } catch { return {}; } }
+function progressWrite(uid, data) {
+  fs.mkdirSync(PROGRESS_DIR, { recursive: true });
+  const f = progressFile(uid);
+  fs.writeFileSync(f + ".tmp", JSON.stringify(data)); fs.renameSync(f + ".tmp", f);
+}
+async function progressApi(req, res) {
+  const u = userByToken(req);
+  if (!u) { jsonRes(res, 401, { error: "Sign in to keep track of your games." }); return; }
+  if (req.method === "GET") { jsonRes(res, 200, { games: progressRead(u.id) }); return; }
+  let b = {};
+  try { b = JSON.parse((await readBody(req, 8192)).toString() || "{}"); } catch { jsonRes(res, 400, { error: "Bad request." }); return; }
+  const sys = String(b.sys || "").slice(0, 30), file = String(b.file || "").slice(0, 300);
+  if (!sys || !file || !/^[a-z0-9_-]+$/i.test(sys)) { jsonRes(res, 400, { error: "Pick a game first." }); return; }
+  const all = progressRead(u.id);
+  const key = `${sys}/${file}`;
+  const cur = all[key] || { sys, file, name: "", status: "", rating: 0, note: "" };
+  if ("status" in b) { const st = String(b.status || ""); if (st && !PROGRESS_STATUS.has(st)) { jsonRes(res, 400, { error: "Unknown status." }); return; } if (st !== cur.status) cur.statusAt = now(); cur.status = st; }
+  if ("rating" in b) { const r = Math.round(+b.rating || 0); cur.rating = r >= 1 && r <= 5 ? r : 0; }
+  if ("note" in b) cur.note = String(b.note || "").slice(0, 2000);
+  if (b.name) cur.name = String(b.name).slice(0, 120);
+  cur.at = now();
+  if (!cur.status && !cur.rating && !cur.note) delete all[key];
+  else {
+    if (!all[key] && Object.keys(all).length >= 5000) { jsonRes(res, 507, { error: "That's 5000 games tracked already." }); return; }
+    all[key] = cur;
+  }
+  progressWrite(u.id, all);
+  jsonRes(res, 200, { ok: true, game: all[key] || null });
+}
+
 // ---- RV-27: nightly boot test ---------------------------------------------------
 // tools/boot-test.mjs runs on this PC. Its stream launches carry the key from
 // DATA/boot-test.key (created here, readable only by this user) so they leave
@@ -3757,6 +3794,11 @@ const server = http.createServer(async (req, res) => {
     }
     // POST/GET dynamic endpoints
     if (P === "/status/boot-test" && req.method === "GET") { bootTestReport(res); return; }
+    if (P === "/progress" && (req.method === "GET" || req.method === "POST")) {
+      if (req.method === "POST" && rateLimited(req, res, 120, 60000, "progress")) return;
+      progressApi(req, res).catch(() => jsonRes(res, 500, { error: "Progress is unavailable." }));
+      return;
+    }
     if (P === "/shots" || P.startsWith("/shots/") || P.startsWith("/shot/")) {
       if (req.method === "POST" && rateLimited(req, res, 30, 60000, "shots")) return;
       if (req.method !== "GET" && req.method !== "POST") { jsonRes(res, 405, { error: "Method not allowed." }); return; }

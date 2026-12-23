@@ -4,6 +4,22 @@
 
 
 
+## 3.168 — your progress, your notes, your year (RV-34) (2026-12-23)
+- Every game page has **Your progress**: Playing / Beaten / 100% / Dropped,
+  a 1–5 star rating and a private note (saved as you type). Signed-in only,
+  kept per account on the PC: `GET/POST /progress`, `DATA/progress/<uid>.json`,
+  up to 5000 games, notes up to 2000 characters, 120 saves a minute.
+- **Your games** (`#/mygames`, Profile hub): shelves for Playing, Beaten, 100%,
+  Dropped, and games you only rated or noted.
+- **Your year** (`#/year`, Profile hub): hours played, games, days played,
+  games finished, biggest day, top consoles, most played, finished this year.
+  Play time comes from the device's own play history; nothing new leaves the PC.
+- Not done: "longest session" and "most played with friends". Play history
+  keeps daily totals only, not single sessions or who you played with.
+- Tested: 10 API checks on a sandbox server (privacy between accounts,
+  limits, clearing). Browser test on a phone-sized screen: status, stars,
+  note survive a reload; both pages render.
+
 ## Tools — boot test check runs (RV-32) (2026-12-23)
 - `tools/boot-test.mjs --streams-only --only=<sys> --games=all --report=<name>`
   boots every game of one stream console. It writes `<name>.json` plus the

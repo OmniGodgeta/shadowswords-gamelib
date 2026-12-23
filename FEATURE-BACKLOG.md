@@ -415,6 +415,9 @@ default. Mark achievements "hardcore off" while a cheat is on.
 - A "Your year in RetroVerse" page in December from play history (hours,
   top consoles, longest session, most played with friends). No data leaves
   the PC.
+**Status (2026-12-23, 3.168):** done except "longest session" and "most played
+with friends", which play history doesn't record. Year page is always
+available (`#/year`), not only in December.
 
 ### RV-35: how to play
 Manuals and quick control references where permitted material exists, plus a

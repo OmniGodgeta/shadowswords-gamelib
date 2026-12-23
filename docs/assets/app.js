@@ -5263,6 +5263,7 @@ async function routeGame(sysId, gid) {
         : sysArt(m)),
     actions,
   }));
+  view.append(progressPanel(sysId, offer === "stream" ? launchFile : g.file, catalogDisplayName(g)));
   // RV-16: other regions/revisions of an arcade game, folded into this entry.
   if (offer === "browser" && g.versions?.length) {
     view.append(el("details", { className: "pane versions" },
@@ -9157,6 +9158,14 @@ async function routeProfile() {
           el("span", { className: "hub-k", textContent: "☁" }),
           el("span", {}, el("span", { className: "hub-t", textContent: "Cloud saves" }),
             el("span", { className: "hub-s", textContent: saves ? `${saves.length} game${saves.length === 1 ? "" : "s"} with saves` : "Check your connection" }))),
+        el("a", { href: "#/mygames" },
+          el("span", { className: "hub-k", textContent: "🏁" }),
+          el("span", {}, el("span", { className: "hub-t", textContent: "Your games" }),
+            el("span", { className: "hub-s", textContent: "Playing, beaten, ratings and notes" }))),
+        el("a", { href: "#/year" },
+          el("span", { className: "hub-k", textContent: "📅" }),
+          el("span", {}, el("span", { className: "hub-t", textContent: `Your ${new Date().getFullYear()}` }),
+            el("span", { className: "hub-s", textContent: "Hours, top games and consoles" }))),
         el("a", { href: "#/shots" },
           el("span", { className: "hub-k", textContent: "📷" }),
           el("span", {}, el("span", { className: "hub-t", textContent: "Screenshots" }),
@@ -9571,6 +9580,8 @@ async function router() {
   if (a === "list") { setNav(null); return routeSharedList(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "shots") { setNav(null); return routeShots(); }
+  if (a === "mygames") { setNav(null); return routeMyGames(); }
+  if (a === "year") { setNav(null); return routeYear(); }
   if (a === "shot" && b) { setNav(null); return routeSharedShot(b); }
   if (a === "history") { setNav(null); return routeHistory(); }
   if (a === "achievements") { setNav(null); return routeAchievements(); }
@@ -9812,6 +9823,141 @@ async function routeSharedShot(tok) {
     el("img", { src: `${API}/shot/${t}`, alt: `${info.name || "Game"} screenshot` }),
     el("h2", { textContent: info.name || "Screenshot" }),
     el("p", { className: "hint", textContent: `${info.sys ? sysName(info.sys) + " · " : ""}shared by ${info.owner || "someone"} · ${new Date(info.at).toLocaleDateString()}` })));
+}
+/* ---- RV-34: your progress, your notes, your year --------------------------
+   Status, 1-5 rating and a private note per game, kept per account on the PC
+   (GET/POST /progress). The year page reads this device's play history too. */
+const PROGRESS_STATUS = [["playing", "Playing", "▶"], ["beaten", "Beaten", "🏁"], ["complete", "100%", "💯"], ["dropped", "Dropped", "⏸"]];
+let progressCache = null;
+async function progressAll(fresh = false) {
+  if (!AUTH.user) return {};
+  if (progressCache && !fresh) return progressCache;
+  try {
+    const r = await fetch(`${API}/progress`, { headers: authHdr(), cache: "no-store" });
+    progressCache = r.ok ? (await r.json()).games || {} : {};
+  } catch { progressCache = progressCache || {}; }
+  return progressCache;
+}
+async function progressSave(sys, file, name, patch) {
+  const r = await fetch(`${API}/progress`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
+    body: JSON.stringify({ sys, file, name, ...patch }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Couldn't save that.");
+  if (progressCache) { const k = `${sys}/${file}`; if (d.game) progressCache[k] = d.game; else delete progressCache[k]; }
+  return d.game;
+}
+function progressPanel(sys, file, name) {
+  const box = el("section", { className: "pane progress-pane" });
+  if (!AUTH.user) {
+    box.append(el("p", { className: "hint" }, el("a", { href: "#/login", textContent: "Sign in" }), document.createTextNode(" to mark this game Playing / Beaten, rate it and keep a private note.")));
+    return box;
+  }
+  const status = el("p", { className: "hint", role: "status" });
+  const chips = el("div", { className: "progress-chips", role: "group", ariaLabel: "Your status for this game" });
+  const stars = el("div", { className: "progress-stars", role: "group", ariaLabel: "Your rating" });
+  const note = el("textarea", { className: "progress-note", rows: 3, maxLength: 2000, placeholder: "Private note: where you got to, a password, a tip…", ariaLabel: "Private note" });
+  let cur = { status: "", rating: 0, note: "" };
+  const paint = () => {
+    chips.replaceChildren(...PROGRESS_STATUS.map(([id, label, icon]) => el("button", { type: "button", className: "chip" + (cur.status === id ? " on" : ""),
+      ariaPressed: String(cur.status === id), textContent: `${icon} ${label}`,
+      onclick: () => save({ status: cur.status === id ? "" : id }, cur.status === id ? "Status cleared" : `Marked ${label}`) })));
+    stars.replaceChildren(...[1, 2, 3, 4, 5].map((n) => el("button", { type: "button", className: "star" + (n <= cur.rating ? " on" : ""),
+      ariaLabel: `${n} star${n > 1 ? "s" : ""}`, ariaPressed: String(n === cur.rating), textContent: n <= cur.rating ? "★" : "☆",
+      onclick: () => save({ rating: cur.rating === n ? 0 : n }, cur.rating === n ? "Rating cleared" : `Rated ${n}/5`) })));
+    if (document.activeElement !== note) note.value = cur.note || "";
+  };
+  const save = async (patch, msg) => {
+    try { const g = await progressSave(sys, file, name, patch); cur = g || { status: "", rating: 0, note: "" }; paint(); status.textContent = msg; }
+    catch (e) { status.textContent = e.message; }
+  };
+  let noteT;
+  note.oninput = () => { clearTimeout(noteT); status.textContent = "…"; noteT = setTimeout(() => save({ note: note.value }, "Note saved"), 900); };
+  note.onblur = () => { if (note.value !== (cur.note || "")) { clearTimeout(noteT); save({ note: note.value }, "Note saved"); } };
+  box.append(el("h2", { textContent: "Your progress" }), chips, stars, note, status,
+    el("p", { className: "hint" }, document.createTextNode("Only you can see this. "), el("a", { href: "#/mygames", textContent: "All your games ›" })));
+  paint();
+  progressAll().then((all) => { const g = all[`${sys}/${file}`]; if (g) { cur = g; paint(); } });
+  return box;
+}
+async function routeMyGames() {
+  const token = ++state.render;
+  document.title = "Your games — RetroVerse";
+  await authSettled();
+  if (token !== state.render) return;
+  if (!AUTH.user) {
+    view.replaceChildren(el("section", { className: "pane center" }, el("h1", { textContent: "Your games" }),
+      el("p", { textContent: "Sign in to track what you're playing, what you've beaten and what you dropped." }),
+      el("a", { className: "btn btn-primary", href: "#/login", textContent: "Sign in" })));
+    return;
+  }
+  spinner();
+  await getSystems().catch(() => {});
+  const all = Object.values(await progressAll(true));
+  if (token !== state.render) return;
+  const frag = document.createDocumentFragment();
+  frag.append(el("section", { className: "shelf", style: "padding:22px var(--pad) 0" },
+    el("div", { className: "shelf-head" }, el("h2", { textContent: "Your games" }), el("span", { className: "count", textContent: String(all.length) })),
+    el("p", { className: "hint", style: "padding:0 var(--pad)", textContent: "Mark games from their page: Playing, Beaten, 100% or Dropped, with a rating and a private note. Only you can see this." })));
+  if (!all.length) frag.append(el("div", { className: "wrap" }, el("div", { className: "empty-state", textContent: "Nothing tracked yet. Open any game and use Your progress." })));
+  const row = (g) => {
+    const gid = (state.cache[g.sys] || []).find((x) => x.file === g.file)?.id;
+    return el("a", { className: "mygame", href: gid ? `#/g/${encodeURIComponent(g.sys)}/${encodeURIComponent(gid)}` : `#/s/${encodeURIComponent(g.sys)}` },
+      el("strong", { textContent: g.name || g.file }),
+      el("span", { className: "hint", textContent: `${sysName(g.sys)}${g.rating ? " · " + "★".repeat(g.rating) + "☆".repeat(5 - g.rating) : ""}` }),
+      g.note ? el("span", { className: "mygame-note", textContent: g.note }) : null);
+  };
+  for (const [id, label, icon] of [...PROGRESS_STATUS, ["", "Rated or noted", "📝"]]) {
+    const list = all.filter((g) => (g.status || "") === id).sort((a, b) => (b.statusAt || b.at) - (a.statusAt || a.at));
+    if (!list.length) continue;
+    frag.append(el("section", { className: "shelf", style: "padding:10px var(--pad) 0" },
+      el("div", { className: "shelf-head" }, el("h3", { textContent: `${icon} ${label}` }), el("span", { className: "count", textContent: String(list.length) })),
+      el("div", { className: "mygame-list" }, ...list.map(row))));
+  }
+  frag.append(el("div", { className: "wrap mygames-foot", style: "padding-bottom:40px" }, el("a", { className: "btn btn-ghost", href: "#/year", textContent: `📅 Your ${new Date().getFullYear()} in RetroVerse` })));
+  view.replaceChildren(frag);
+}
+// "Your year": play time from this device's history, finished games from progress.
+async function routeYear() {
+  const token = ++state.render;
+  const year = new Date().getFullYear();
+  document.title = `Your ${year} — RetroVerse`;
+  spinner();
+  await getSystems().catch(() => {});
+  await authSettled();
+  const prog = Object.values(await progressAll(true));
+  if (token !== state.render) return;
+  const pt = LS.get("playtime", {}), pm = LS.get("playmeta", {}), log = LS.get("playlog", {});
+  const days = Object.entries(log).filter(([d]) => d.startsWith(String(year)));
+  const secs = days.reduce((n, [, s]) => n + s, 0);
+  const best = days.sort((a, b) => b[1] - a[1])[0];
+  // Games played this year (last played this year), by total time.
+  const games = Object.entries(pt).filter(([k]) => new Date(pm[k]?.last || 0).getFullYear() === year)
+    .map(([k, s]) => ({ k, s, sys: k.split("/")[0], name: pm[k]?.name || k.split("/").slice(1).join("/") })).sort((a, b) => b.s - a.s);
+  const bySys = {};
+  for (const g of games) bySys[g.sys] = (bySys[g.sys] || 0) + g.s;
+  const topSys = Object.entries(bySys).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const finished = prog.filter((g) => (g.status === "beaten" || g.status === "complete") && new Date(g.statusAt || g.at).getFullYear() === year);
+  const hrs = (s) => s >= 3600 ? `${(s / 3600).toFixed(s >= 36000 ? 0 : 1)} h` : `${Math.round(s / 60)} min`;
+  const stat = (big, label) => el("div", { className: "year-stat" }, el("strong", { textContent: big }), el("span", { textContent: label }));
+  const frag = document.createDocumentFragment();
+  frag.append(el("section", { className: "pane year" },
+    el("div", { className: "big-emoji", textContent: "📅" }),
+    el("h1", { textContent: `Your ${year} in RetroVerse` }),
+    secs || finished.length ? el("div", { className: "year-stats" },
+      stat(hrs(secs), "played"),
+      stat(String(games.length), games.length === 1 ? "game" : "games"),
+      stat(String(days.filter(([, s]) => s > 0).length), "days you played"),
+      stat(String(finished.length), finished.length === 1 ? "game finished" : "games finished"))
+      : el("p", { className: "hint", textContent: "No play time recorded on this device this year yet. Play something and come back!" }),
+    best ? el("p", { textContent: `Biggest day: ${new Date(best[0] + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, ${hrs(best[1])}.` }) : null,
+    topSys.length ? el("p", { textContent: `Top consoles: ${topSys.map(([s, n]) => `${sysName(s)} (${hrs(n)})`).join(", ")}.` }) : null,
+    games.length ? el("div", {}, el("h2", { textContent: "Most played" }),
+      el("ol", { className: "year-top" }, ...games.slice(0, 10).map((g) => el("li", {}, el("strong", { textContent: g.name }), el("span", { className: "hint", textContent: ` ${sysName(g.sys)} · ${hrs(g.s)}` }))))) : null,
+    finished.length ? el("div", {}, el("h2", { textContent: "Finished this year" }),
+      el("ul", { className: "year-top" }, ...finished.map((g) => el("li", {}, el("strong", { textContent: g.name || g.file }),
+        el("span", { className: "hint", textContent: ` ${sysName(g.sys)}${g.status === "complete" ? " · 100%" : ""}${g.rating ? " · " + "★".repeat(g.rating) : ""}` }))))) : null,
+    el("p", { className: "hint", textContent: "Play time comes from this device's history (browser and streamed games). Finished games come from Your progress. Nothing here leaves the PC." })));
+  view.replaceChildren(frag);
 }
 function route404() {
   ++state.render;
