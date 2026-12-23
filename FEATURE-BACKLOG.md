@@ -28,8 +28,8 @@ Nothing below can be finished by an agent alone.
 - **App 1.6.22 release OK.** It adds the opening style picker (Ember / Pixel)
   and "Sound with the opening". Then pick a style on the phone and confirm
   the sound plays only when the ringer is on.
-- **Relay server:** run `sudo bash tools/setup-turn.sh` once, then check that
-  `/np/ice` lists `turn:`. Without it, netplay over mobile data may not connect.
+- ~~Relay server~~: already in place (checked 2026-12-23: coturn active,
+  `/np/ice` lists `turn:` on :3478). Still to prove: netplay over mobile data.
 - **Phone checks:**
   - ~~Big Screen launcher → game → launcher → leave (RV-02)~~ done on the phone
     2026-12-23 (CHANGELOG 3.174);
