@@ -104,6 +104,11 @@ config_save_on_exit = "false"
 lines = cfg.read_text()
 if 'joypad_autoconfig_dir' not in lines:
     cfg.write_text(lines + 'joypad_autoconfig_dir = "/usr/share/libretro/autoconfig"\n')
+# RV-05: RetroVerse Exit ends the bwrap session, which can kill RetroArch
+# before it writes battery saves on close. Flush changed SRAM every 10 s.
+lines = cfg.read_text()
+if 'autosave_interval' not in lines:
+    cfg.write_text(lines + 'autosave_interval = "10"\n')
 for name in ['saves', 'states']:
     (profile / '.local/share/retroarch' / name).mkdir(parents=True, exist_ok=True)
 for name in ['selkies_input_interposer.so', 'libudev.so.1.0.0-fake']:

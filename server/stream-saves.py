@@ -47,7 +47,7 @@ SYSTEMS = {
     # Lichii runs as root in its container: files it made stay root-owned until
     # the next launch chowns them, so restore chowns first (chown=).
     "switch": dict(container=None, proc="/opt/lichii/AppRun", chown=f"{U}/.local/share/lichii/nand/user/save", paths=[(str(HOME / ".local/share/lichii/nand/user/save"), "save")], desktop="lichii", guard="selkies-citron"),
-    "bigscreen": dict(container=None, paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves"), "saves")], guard="selkies-esde"),
+    "bigscreen": dict(container=None, hostproc="retroverse-bigscreen-session", paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves"), "saves")], guard="selkies-esde"),
 }
 # Big Screen shares selkies-esde with PC games; PC games keep their own saves.
 CONTAINER_OF = {c.get("container") or c.get("guard"): s for s, c in SYSTEMS.items() if c.get("container") or c.get("guard")}
@@ -147,6 +147,10 @@ def backup(sysid, reason="manual"):
     return {"sys": sysid, "status": "saved", "id": sid, "files": len(files)}
 
 
+def host_running(pattern):
+    return sh("pgrep", "-f", pattern).returncode != 1
+
+
 def emulator_running(container, proc):
     r = sh("docker", "exec", container, "pgrep", "-f", proc, text=True)
     return r.returncode != 1  # 0 = running; anything but "no match" counts as unsafe
@@ -162,10 +166,14 @@ def restore(sysid, sid, yes=False, online=False):
     manifest = json.loads((snap / "manifest.json").read_text())
     if online:
         # Host-path consoles (Switch) run their emulator in the guard container.
+        # Big Screen runs on the host (bwrap session), so it has hostproc.
         where = cfg["container"] or cfg.get("guard")
-        if not (where and cfg.get("proc")):
+        if cfg.get("hostproc"):
+            if host_running(cfg["hostproc"]):
+                return {"sys": sysid, "status": "refused", "error": "the Big Screen session is still running; exit it first"}
+        elif not (where and cfg.get("proc")):
             return {"sys": sysid, "status": "refused", "error": "online restore is not enabled for this console"}
-        if emulator_running(where, cfg["proc"]):
+        elif emulator_running(where, cfg["proc"]):
             return {"sys": sysid, "status": "refused", "error": "the game is still running; exit it first"}
     elif cfg["container"] and container_running(cfg["container"]):
         return {"sys": sysid, "status": "refused", "error": f"{cfg['container']} is running; stop it first"}

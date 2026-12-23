@@ -308,3 +308,21 @@ fresh container start (so every save below was read back from disk):
   save; the owner paused booting it), Xbox 360 (no game saves yet), Big
   Screen (needs a RetroVerse-Exit check).
 `STREAM_RESTORE_OK = {gc, dreamcast, xbox, wiiu, n3ds, switch}`.
+
+## Big Screen passes with RetroVerse Exit; SRAM autosave (2026-12-23)
+- Big Screen's RetroArch runs on the host inside bwrap (its profile is bound
+  over `$HOME`, so `savefile_directory = "/home/shadowswords/.local/…"` in
+  its config is the Big Screen profile, not the desktop one).
+- Battery saves were written only when content closed cleanly; Exit ends the
+  bwrap session (`--die-with-parent`), which can kill RetroArch first. Now
+  `autosave_interval = "10"` (setup.py + live config, backup
+  `retroarch.cfg.bak-autosave-20261223`).
+- Check: A Link to the Past (NA), Snes9x. Copy Player 1 → 2 at 00:43:34; the
+  `.srm` was written at 00:43:40 with RetroArch still running (autosave).
+  Ended with the site's Exit (`POST /stream/stop`), new session, same game:
+  slot 2 is there. Slot 2 is left as that copy of file 1.
+- Online restore guard: `hostproc = retroverse-bigscreen-session` (host
+  `pgrep -f`; the whole session must be gone). Round trip identical.
+- ES-DE navigation for tests: in a game list, Back opens Gamelist options
+  with "Jump to…" a letter (the shoulders switch consoles). No-Intro "The …"
+  names sort under T.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Big Screen save restore + battery-save autosave (2026-12-23, server/live)
+- Big Screen passed the save → quit → load check with RetroVerse Exit (Zelda:
+  A Link to the Past), so its page offers the owner Restore too (seven).
+- Its RetroArch now writes changed battery saves every 10 s
+  (`autosave_interval`), so Exit can no longer lose the last save.
+- See `server/SAVE-STORAGE.md`.
+
 ## Save restore on Xbox, Wii U, 3DS and Switch (2026-12-23, server only)
 - Each passed the save → quit → load check after a reboot (Halo profile,
   Mario Kart 8 coins, Super Mario 3D Land file, Mario Kart 8 Deluxe Mii), so

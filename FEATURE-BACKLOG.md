@@ -660,8 +660,9 @@ host-side restore until each passes its own check.
 Dreamcast passed too (Crazy Taxi VMU). PS2's memory cards are blank: it needs
 one real save made in a game first.
 **2026-12-23:** Xbox, Wii U, 3DS and Switch passed too (six consoles with site
-Restore). Left host-side: PS2 (blank cards), PS3 (LittleBigPlanet paused),
-Xbox 360 (no saves yet), Big Screen.
+Restore). Big Screen passed with RetroVerse Exit (10 s SRAM autosave added).
+Left host-side: PS2 (blank cards), PS3 (LittleBigPlanet paused), Xbox 360
+(no saves yet).
 **Play history (3.150):** `#/history` shows browser play time per game,
 7/30-day and all-time totals, streamed games by last opened, Remove, Clear
 all and an off switch. Device-local only. **3.151:** streamed games count
