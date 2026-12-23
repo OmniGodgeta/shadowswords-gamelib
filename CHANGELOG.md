@@ -2,6 +2,20 @@
 
 
 
+
+## Checks — stream tests that waited for the GPU (2026-12-23)
+- The GPU was free (Ollama's runner had exited), so the held stream checks
+  ran as the guest test client. PS2, Wii and Big Screen Quick resume all
+  came back to the exact screen left; Big Screen per-account states kept
+  the guest's separate; the owner's PS2 cards and Big Screen saves/states
+  are byte-identical afterwards. Details in FEATURE-BACKLOG.
+- The new stream overlay (Arrange touch) is installed in all 10 containers
+  (`install.py`, each started only for the install where it was stopped)
+  and was checked on a live PS2 stream at phone size.
+- Note: a stream launch fails with "Could not secure the stream session"
+  when its container is stopped (the token table is posted to the
+  container's Selkies); start the container first.
+
 ## 3.162 — PS1: a PlayStation pad's buttons match (2026-12-23)
 - Owner decision: PlayStation games use matching positions on a controller.
   EmulatorJS binds by name (the core's B, which is PS1 ✕, came from the

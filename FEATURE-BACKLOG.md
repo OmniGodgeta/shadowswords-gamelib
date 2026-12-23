@@ -43,21 +43,22 @@ Nothing below can be finished by an agent alone.
 
 ---
 
-## On hold until the GPU is free (owner, 2026-12-23)
-Ollama's runner is holding ~16 GB VRAM and stays; these checks need console
-streams and wait until it is stopped. Run them then:
-- **RV-21 PS2:** full stream run: launch Burnout 3, pick 60Hz, Exit, launch
-  again, choose Resume, expect the 60Hz screen.
-- **RV-21 Wii:** one Wii game through Resume (same Dolphin path as GameCube).
-- **RV-21 Big Screen:** one live session: play, Return, start the game again
-  (resumes), check it is per account.
-- **RV-20 Big Screen:** live guest session (only the tool round trip so far).
-- **RV-20/21 phone:** two real signed-in accounts on the phone.
-- **RV-23 streams:** install the new overlay into the containers
-  (`python3 server/stream-client/install.py`, needs them running), then on
-  the phone: Touch controls → Arrange touch, move a group, play, rotate.
-- **RV-22** (stream fps/lag meter) and **RV-27** (nightly boot test) need
-  streams for any testing.
+## Stream checks run once the GPU was free (2026-12-23)
+All passed, as the guest test client, owner saves byte-identical afterwards:
+- **RV-21 PS2:** Burnout 3, 60Hz highlighted, Exit; Resume put it back on
+  that screen with 60Hz highlighted ~13 s after launch.
+- **RV-21 Wii:** Donkey Kong Country Returns on Select Game; Resume came back
+  there (15 s) instead of the title.
+- **RV-21 Big Screen:** 1941 Counter Attack (SuperGrafx) mid-play, Library,
+  start it again: back mid-flight (RetroArch `.state.auto` in the per-core
+  folder).
+- **RV-20 Big Screen:** the guest's states stayed separate; the owner's 269
+  saves and states are identical after the round trip.
+- **RV-23 streams:** overlay installed in all 10 containers; on a live PS2
+  stream in a phone-sized browser, Arrange touch found every pad group, and
+  a moved A still pressed A.
+- Still open: two real signed-in accounts on the owner's phone (needs the
+  owner's hands).
 
 ## Theme 1 — Saves per player
 
@@ -140,9 +141,8 @@ headless browser; not yet on the S24 Ultra.
   and per orientation on the device (`ssw:padArrange`).
 - Streams: an Arrange touch button next to Touch controls moves, sizes or
   hides Selkies' pad pieces (whole groups, since a button only hears touches
-  inside its group). Checked against the real Selkies pad file: a moved Y
-  still pressed gamepad button 3. **Not installed into the containers yet**
-  (the installer needs them running; see On hold).
+  inside its group). Checked against the real Selkies pad file and on a
+  live PS2 stream; installed in all 10 containers (2026-12-23).
 - Button card: Input settings → Button card… for browser games, from
   EmulatorJS's own pad table and the bindings in use; a "buttons on a PS5
   pad" pane on the streamed console pages (GC, Wii, PS2, Dreamcast, Naomi
