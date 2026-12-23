@@ -79,7 +79,7 @@
     if (e.origin === location.origin && e.source === window && ['serverSettings', 'pipelineStatusUpdate'].includes(e.data?.type)) early.set(e.data.type, e.data);
   };
   window.addEventListener('message', capture);
-  const {mountStreamControls, streamContext, mountTouchArrange} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
+  const {mountStreamControls, streamContext, mountTouchArrange, captureStreamFrame} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
   const context = streamContext(location.href);
   if (!context) { window.removeEventListener('message', capture); return; } // Direct desktops have no managed session.
   const {job, sys, token, returnPath} = context;
@@ -129,6 +129,16 @@
     bar.append(b);
   };
   if (sys === 'bigscreen' && owner) button('Library', async () => { await request('bigscreen/return'); });
+  // RV-26: save what's on screen to the host's RetroVerse screenshots.
+  if (owner && token) button('📷 Screenshot', async () => {
+    const shotBtn = [...bar.children].find((n) => n.textContent.includes('Screenshot'));
+    const blob = await captureStreamFrame();
+    const response = await fetch(`${origin}/stream/shot?sys=${encodeURIComponent(sys)}&job=${encodeURIComponent(job)}`, {
+      method: 'POST', headers: {'content-type': 'image/jpeg', authorization: `Bearer ${token}`}, body: blob});
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'Could not save the screenshot.');
+    if (shotBtn) { shotBtn.textContent = '✓ Saved'; setTimeout(() => { shotBtn.textContent = '📷 Screenshot'; }, 1800); }
+  });
   let touch = false;
   if (owner || player) button('Touch controls', async () => {
     touch = !touch;

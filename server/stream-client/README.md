@@ -24,6 +24,12 @@ python3 server/stream-client/install.py
 python3 server/stream-client/install.py selkies-rpcs3
 ```
 
+**Wait about 20 seconds after `docker start` before installing.** Selkies
+unpacks its web files at startup; installing during that moment leaves it
+unable to serve the page (stream shows "404: Not Found", log says "Failed to
+extract packaged web files: Permission denied"). `docker restart` the
+container to recover.
+
 The installer copies `overlay.js` and `stream-controls.mjs` to the installed
 Selkies source and current working web roots. Both are content-versioned; an
 original-index backup is kept. Existing open pages need reconnect/reload to

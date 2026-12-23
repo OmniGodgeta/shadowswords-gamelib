@@ -102,6 +102,38 @@ export function applyStreamPad(command, {nodes, active}) {
   return {action: 'focus', target: nextStreamControl(nodes, active, command)};
 }
 
+// RV-26: grab the picture being shown (the largest visible <video> or
+// <canvas>) as a JPEG blob. A WebGL canvas without a preserved buffer reads
+// back black; that is checked, so the caller can say it didn't work.
+export function streamFrameSource(doc = document) {
+  const shown = [...doc.querySelectorAll('video, canvas')].filter((n) => {
+    if (n.closest?.('#rv-touch-arrange, #universal-touch-gamepad-controls-overlay, #retroverse-stream-hud')) return false;
+    const w = n.tagName === 'VIDEO' ? n.videoWidth : n.width, h = n.tagName === 'VIDEO' ? n.videoHeight : n.height;
+    const r = n.getBoundingClientRect?.() || {width: 0, height: 0};
+    return w >= 64 && h >= 64 && r.width > 0 && r.height > 0;
+  });
+  const area = (n) => (n.tagName === 'VIDEO' ? n.videoWidth * n.videoHeight : n.width * n.height);
+  return shown.sort((a, b) => area(b) - area(a))[0] || null;
+}
+export function looksBlank(data) {
+  // data: RGBA bytes of a small sample. Blank = every pixel the same colour.
+  for (let i = 4; i < data.length; i += 4) {
+    if (Math.abs(data[i] - data[0]) > 6 || Math.abs(data[i + 1] - data[1]) > 6 || Math.abs(data[i + 2] - data[2]) > 6) return false;
+  }
+  return true;
+}
+export async function captureStreamFrame(doc = document) {
+  const src = streamFrameSource(doc);
+  if (!src) throw new Error('No picture to capture yet.');
+  const w = src.tagName === 'VIDEO' ? src.videoWidth : src.width, h = src.tagName === 'VIDEO' ? src.videoHeight : src.height;
+  const c = doc.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0, w, h);
+  const probe = doc.createElement('canvas'); probe.width = 16; probe.height = 16;
+  const pg = probe.getContext('2d', {willReadFrequently: true}); pg.drawImage(c, 0, 0, 16, 16);
+  if (looksBlank(pg.getImageData(0, 0, 16, 16).data)) throw new Error('The picture came out blank. Try again in a moment.');
+  return await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not save the picture.'))), 'image/jpeg', 0.9));
+}
+
 export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragment = '', token = '', owner = true}) {
   const make = (tag, text) => { const node = document.createElement(tag); if (text) node.textContent = text; return node; };
   const trigger = make('button', 'Stream');

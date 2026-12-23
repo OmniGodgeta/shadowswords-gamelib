@@ -2328,6 +2328,15 @@ function signOut() {
   window.dispatchEvent(new Event("ssw-auth"));
   toast("Signed out");
 }
+// Resolves once the saved sign-in has been checked (or after 5 s), so pages
+// opened directly don't treat a signed-in visitor as signed out.
+function authSettled() {
+  if (!AUTH.token || AUTH.user) return Promise.resolve();
+  return new Promise((done) => {
+    const t = setTimeout(done, 5000);
+    window.addEventListener("ssw-auth", () => { clearTimeout(t); done(); }, { once: true });
+  });
+}
 async function hydrateAuth() {
   if (!AUTH.token) { applyPrefs(); return; }
   try { const { user } = await apiAuth("me"); setSession(null, user); }
@@ -2932,7 +2941,7 @@ async function routeHome() {
   // RV-25: planned game nights for this account (only when signed in).
   const nightsAnchor = el("div");
   frag.append(nightsAnchor);
-  if (AUTH.user) nightsShelf().then((n) => { if (n) nightsAnchor.replaceWith(n); }).catch(() => {});
+  authSettled().then(() => AUTH.user && nightsShelf()).then((n) => { if (n) nightsAnchor.replaceWith(n); }).catch(() => {});
   const streamShelf = streamedHistoryShelf();
   if (streamShelf) frag.append(streamShelf);
   const listsAnchor = el("div"), likeAnchor = el("div");
@@ -5842,6 +5851,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   const saveMenuBtn = el("button", { className: "pbtn save-menu-btn", textContent: "☁ Saves", title: "Save and load cloud states" });
   const saveMenu = el("div", { className: "save-menu", hidden: true }, saveBtn, saveAsBtn, loadBtn);
   const saveGroup = el("div", { className: "player-control-group save-group", role: "group", ariaLabel: "Save controls" }, saveMenuBtn, saveMenu);
+  const shotBtn = el("button", { className: "pbtn", id: "shot-btn", textContent: "📷 Screenshot", title: "Save what's on screen to your screenshots", hidden: true });
   const flagBtn = el("button", { className: "pbtn", id: "flag-btn", textContent: "⚑ Report", title: "Report a problem with this game" });
   // EJS's native fullscreen button is a dead no-op in-app (see EJS_Buttons
   // above) — this is the working replacement, always reachable here even
@@ -5849,7 +5859,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   const rotateBtn = el("button", { className: "pbtn", id: "rotate-btn", textContent: "🔄 Rotate screen", title: "Switch between landscape and portrait", hidden: !IN_APP,
     onclick: () => { moreMenu.hidden = true; setLandscape(!landNow()); } });
   const moreBtn = el("button", { className: "pbtn more-menu-btn", textContent: "⋯", title: "More controls" });
-  const moreMenu = el("div", { className: "more-menu", hidden: true }, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
+  const moreMenu = el("div", { className: "more-menu", hidden: true }, shotBtn, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
   const moreGroup = el("div", { className: "player-control-group more-group" }, moreBtn, moreMenu);
   if (sys !== "upload") flagBtn.onclick = () => reportGame(sys, file, romName);
   else flagBtn.hidden = true;
@@ -6368,6 +6378,10 @@ async function routePlayGame(sys, romParam, resume = false) {
     raPrepare(sys, file);
     gfxBtn.hidden = false;
     gfxBtn.onclick = () => { moreMenu.hidden = true; gfxPanel(sys); };
+    if (sys !== "upload") {
+      shotBtn.hidden = false;
+      shotBtn.onclick = () => { moreMenu.hidden = true; saveGameShot(sys, file, romName); };
+    }
     chatBtn.hidden = false;
     chatBtn.onclick = () => { moreMenu.hidden = true; openPartyChat(); };
     rememberSession({ sys, file, name: romName });
@@ -9045,6 +9059,10 @@ async function routeProfile() {
           el("span", { className: "hub-k", textContent: "☁" }),
           el("span", {}, el("span", { className: "hub-t", textContent: "Cloud saves" }),
             el("span", { className: "hub-s", textContent: saves ? `${saves.length} game${saves.length === 1 ? "" : "s"} with saves` : "Check your connection" }))),
+        el("a", { href: "#/shots" },
+          el("span", { className: "hub-k", textContent: "📷" }),
+          el("span", {}, el("span", { className: "hub-t", textContent: "Screenshots" }),
+            el("span", { className: "hub-s", textContent: "Private unless you share one" }))),
         el("a", { href: "#/history" },
           el("span", { className: "hub-k", textContent: "⏱" }),
           el("span", {}, el("span", { className: "hub-t", textContent: "Play history" }),
@@ -9454,6 +9472,8 @@ async function router() {
   if (a === "play-next") { setNav(null); return routePlayNext(b); }
   if (a === "list") { setNav(null); return routeSharedList(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
+  if (a === "shots") { setNav(null); return routeShots(); }
+  if (a === "shot" && b) { setNav(null); return routeSharedShot(b); }
   if (a === "history") { setNav(null); return routeHistory(); }
   if (a === "achievements") { setNav(null); return routeAchievements(); }
   if (a === "cache") { setNav(null); return routeCache(); }
@@ -9576,6 +9596,124 @@ async function planNightDialog(g) {
     el("div", { style: "display:flex;gap:8px;margin-top:10px" }, save,
       el("button", { type: "button", className: "btn btn-ghost", textContent: "Cancel", onclick: () => o.remove() }))));
   uiRoot().append(o);
+}
+/* ---- RV-26: screenshots ----------------------------------------------------
+   A private gallery per account on the server. Sharing is opt-in per picture
+   (a link anyone on the tailnet can open) and can be turned off; Delete removes
+   the file from the PC. */
+const shotsFetch = (path, opts = {}) => fetch(`${API}${path}`, { ...opts, headers: { ...(opts.headers || {}), ...authHdr() }, cache: "no-store" })
+  .then(async (r) => { if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || "Screenshots are unavailable."); } return r; });
+async function saveGameShot(sys, file, name) {
+  if (!AUTH.user) { toast("Sign in to keep screenshots"); return; }
+  const gm = window.EJS_emulator?.gameManager;
+  let png = null;
+  try {
+    png = typeof gm?.screenshot === "function"
+      ? await Promise.race([gm.screenshot(), new Promise((r) => setTimeout(() => r(null), 2000))]) : null;
+  } catch { /* fall back */ }
+  let body = png && png.length ? new Blob([png], { type: "image/png" }) : null;
+  if (!body) {
+    const canvas = document.querySelector("#game canvas");
+    body = canvas?.toBlob ? await new Promise((r) => canvas.toBlob(r, "image/png")) : null;
+  }
+  if (!body) { toast("Couldn't capture the screen"); return; }
+  const q = new URLSearchParams({ sys, file, name: name || file });
+  try {
+    await shotsFetch(`/shots?${q}`, { method: "POST", headers: { "content-type": body.type }, body });
+    toast("📷 Screenshot saved to your gallery");
+  } catch (e) { toast(e.message); }
+}
+const shotShareUrl = (tok) => `${TS}/#/shot/${tok}`;
+async function routeShots() {
+  const token = ++state.render;
+  document.title = "Screenshots — RetroVerse";
+  await authSettled();
+  if (token !== state.render) return;
+  if (!AUTH.user) {
+    view.replaceChildren(el("section", { className: "pane center" }, el("h1", { textContent: "Screenshots" }),
+      el("p", { textContent: "Sign in to keep a private gallery of screenshots." }),
+      el("a", { className: "btn btn-primary", href: "#/login", textContent: "Sign in" })));
+    return;
+  }
+  spinner();
+  let d;
+  await getSystems().catch(() => {});
+  try { d = await (await shotsFetch("/shots")).json(); } catch (e) {
+    if (token !== state.render) return;
+    view.replaceChildren(el("section", { className: "pane center" }, el("h1", { textContent: "Screenshots" }), el("p", { textContent: e.message })));
+    return;
+  }
+  if (token !== state.render) return;
+  const urls = [];
+  const grid = el("div", { className: "shot-grid" });
+  const usage = el("p", { className: "hint" });
+  const showUsage = () => { usage.textContent = `${d.shots.length} picture${d.shots.length === 1 ? "" : "s"} · ${fmtBytes(d.used)} of ${fmtBytes(d.quota)} used. Only you can see them unless you share one.`; };
+  showUsage();
+  const card = (x) => {
+    const img = el("img", { alt: `${x.name || x.file} screenshot`, loading: "lazy" });
+    shotsFetch(`/shots/img/${x.id}`).then((r) => r.blob()).then((b) => { const u = URL.createObjectURL(b); urls.push(u); img.src = u; }).catch(() => { img.alt = "Couldn't load"; });
+    const status = el("p", { className: "hint", role: "status" });
+    const shareBtn = el("button", { type: "button", className: "btn btn-ghost sm" });
+    const linkRow = el("div", { className: "shot-link" });
+    const paint = () => {
+      shareBtn.textContent = x.share ? "Stop sharing" : "Share link";
+      linkRow.replaceChildren(...(x.share ? [
+        el("input", { type: "text", readOnly: true, value: shotShareUrl(x.share), ariaLabel: "Share link", onfocus: (e) => e.target.select() }),
+        el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Copy", onclick: () => navigator.clipboard?.writeText(shotShareUrl(x.share)).then(() => toast("Link copied"), () => {}) })] : []));
+    };
+    paint();
+    shareBtn.onclick = async () => {
+      shareBtn.disabled = true;
+      try {
+        const r = await (await shotsFetch("/shots/share", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id, on: !x.share }) })).json();
+        x.share = r.shot.share; paint();
+        status.textContent = x.share ? "Anyone on your tailnet with the link can see this picture." : "Sharing stopped. The old link no longer works.";
+      } catch (e) { status.textContent = e.message; } finally { shareBtn.disabled = false; }
+    };
+    const delBtn = el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Delete" });
+    const art = el("article", { className: "shot-card" });
+    delBtn.onclick = async () => {
+      if (delBtn.dataset.confirm !== "1") { delBtn.dataset.confirm = "1"; delBtn.textContent = "Delete for good?"; setTimeout(() => { delBtn.dataset.confirm = ""; delBtn.textContent = "Delete"; }, 4000); return; }
+      delBtn.disabled = true;
+      try {
+        await shotsFetch("/shots/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x.id }) });
+        d.shots = d.shots.filter((y) => y.id !== x.id); d.used -= x.size; showUsage(); art.remove();
+        if (!d.shots.length) grid.append(emptyMsg());
+      } catch (e) { status.textContent = e.message; delBtn.disabled = false; }
+    };
+    const dl = el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Download",
+      onclick: () => { if (!img.src) return; const a = el("a", { href: img.src, download: `${(x.name || "screenshot").replace(/[^\w .()-]+/g, "")} ${new Date(x.at).toISOString().slice(0, 10)}.${x.type}` }); document.body.append(a); a.click(); a.remove(); } });
+    art.append(
+      el("a", { className: "shot-img", href: "#", onclick: (e) => { e.preventDefault(); if (img.src) window.open(img.src, "_blank"); } }, img),
+      el("div", { className: "shot-meta" },
+        el("strong", { textContent: x.name || x.file || "Screenshot" }),
+        el("span", { className: "hint", textContent: `${x.sys ? sysName(x.sys) + " · " : ""}${new Date(x.at).toLocaleString()}${x.from === "stream" ? " · stream" : ""}` })),
+      el("div", { className: "night-acts" }, dl, shareBtn, delBtn), linkRow, status);
+    return art;
+  };
+  const emptyMsg = () => el("div", { className: "empty-state", textContent: "No screenshots yet. In a browser game open ⋯ → Screenshot, or on a stream use 📷 Screenshot." });
+  if (d.shots.length) grid.append(...d.shots.map(card)); else grid.append(emptyMsg());
+  view.replaceChildren(el("section", { className: "shelf", style: "padding:22px var(--pad)" },
+    el("div", { className: "shelf-head" }, el("h2", { textContent: "Screenshots" })), usage, grid));
+  const watch = setInterval(() => { if (token !== state.render) { clearInterval(watch); urls.forEach((u) => URL.revokeObjectURL(u)); } }, 5000);
+}
+async function routeSharedShot(tok) {
+  ++state.render;
+  document.title = "Screenshot — RetroVerse";
+  const t = encodeURIComponent(tok);
+  let info = null;
+  await getSystems().catch(() => {});
+  try { const r = await fetch(`${API}/shot/${t}?info=1`, { cache: "no-store" }); if (r.ok) info = await r.json(); } catch { /* */ }
+  if (!info) {
+    view.replaceChildren(el("section", { className: "pane center" }, el("h1", { textContent: "Picture not available" }),
+      el("p", { textContent: "This screenshot isn't shared any more, or it was deleted." }),
+      el("a", { className: "btn btn-primary", href: "#/", textContent: "Back to the arcade" })));
+    return;
+  }
+  view.replaceChildren(el("section", { className: "pane shot-shared" },
+    el("img", { src: `${API}/shot/${t}`, alt: `${info.name || "Game"} screenshot` }),
+    el("h2", { textContent: info.name || "Screenshot" }),
+    el("p", { className: "hint", textContent: `${info.sys ? sysName(info.sys) + " · " : ""}shared by ${info.owner || "someone"} · ${new Date(info.at).toLocaleDateString()}` })));
 }
 function route404() {
   ++state.render;

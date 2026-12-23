@@ -213,6 +213,19 @@ a private per-account gallery on the server, with a storage limit. Clips
 (last 30 seconds) for streamed consoles come next, from the encoder side.
 **Done when:** captures are private by default. Sharing is opt-in per item and
 revocable, tailnet only, like the list share links. Delete really deletes.
+**Status (2026-12-23, site 3.164 + server + stream overlay):** screenshots
+built; clips not started. Browser games: ⋯ → **📷 Screenshot** saves the core's
+own full-size PNG. Streams: the overlay's **📷 Screenshot** button (host only)
+grabs the shown video frame as JPEG and posts it with the session token to
+`/stream/shot`; it is saved to the account that launched the game, and refused
+for guest launches. Gallery at `#/shots` (Profile → Screenshots): 300 MB / 1000
+pictures per account, Download, Share link (tailnet `#/shot/<token>`, Stop
+sharing kills the link), Delete (two taps; unlinks the file). Server:
+`/shots`, `/shots/img/<id>`, `/shots/share`, `/shots/delete`, `/shot/<token>`,
+files in `shots/<uid>/`. Tested: sandbox API (privacy, share/revoke, delete
+removes the file), browser SNES capture through the gallery and share flow,
+live PS2 stream capture (real 1280×720 frame) and the guest refusal. Clips
+(last 30 s from the encoder) still to do.
 
 ---
 

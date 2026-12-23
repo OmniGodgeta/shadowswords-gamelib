@@ -2616,6 +2616,135 @@ function saveStats() {
   try { fs.writeFileSync(STATS_FILE, JSON.stringify(stats())); } catch { /* rw */ }
 }
 setInterval(saveStats, 15000).unref?.();
+// ---- RV-26: screenshots ------------------------------------------------------
+// A private gallery per account: DATA/shots/<uid>/<id>.(jpg|png) plus index.json.
+// Sharing is opt-in per picture (a random token, removable); delete unlinks.
+const SHOTS_DIR = path.join(DATA, "shots");
+const SHOT_MAX_BYTES = 4 * 1024 * 1024, SHOT_QUOTA = 300 * 1024 * 1024, SHOT_MAX_COUNT = 1000;
+const shotDir = (uid) => path.join(SHOTS_DIR, String(uid).replace(/[^A-Za-z0-9_-]/g, ""));
+function shotIndex(uid) { try { return JSON.parse(fs.readFileSync(path.join(shotDir(uid), "index.json"), "utf8")); } catch { return []; } }
+function shotIndexSave(uid, list) {
+  fs.mkdirSync(shotDir(uid), { recursive: true });
+  const f = path.join(shotDir(uid), "index.json");
+  fs.writeFileSync(f + ".tmp", JSON.stringify(list)); fs.renameSync(f + ".tmp", f);
+}
+const shotView = (x) => ({ id: x.id, sys: x.sys, file: x.file, name: x.name, at: x.at, size: x.size, type: x.type, w: x.w || null, h: x.h || null, share: x.share || null, from: x.from });
+function imageKind(buf) {
+  if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "png";
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+  return null;
+}
+// Adds a capture for uid. Returns { shot } or { error, code }.
+function shotAdd(uid, buf, meta) {
+  const kind = imageKind(buf);
+  if (!kind) return { code: 415, error: "Only PNG or JPEG pictures." };
+  const list = shotIndex(uid);
+  const used = list.reduce((n, x) => n + (x.size || 0), 0);
+  if (used + buf.length > SHOT_QUOTA || list.length >= SHOT_MAX_COUNT) {
+    return { code: 507, error: `Your screenshot space is full (${Math.round(SHOT_QUOTA / 1048576)} MB). Delete some to make room.` };
+  }
+  const id = crypto.randomBytes(8).toString("hex");
+  fs.mkdirSync(shotDir(uid), { recursive: true });
+  fs.writeFileSync(path.join(shotDir(uid), `${id}.${kind}`), buf);
+  const x = { id, type: kind, size: buf.length, at: now(), from: meta.from,
+    sys: String(meta.sys || "").slice(0, 30), file: String(meta.file || "").slice(0, 300), name: String(meta.name || "").slice(0, 120) };
+  list.unshift(x); shotIndexSave(uid, list);
+  return { shot: shotView(x) };
+}
+function shotFind(token) {
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
+  let dirs = [];
+  try { dirs = fs.readdirSync(SHOTS_DIR); } catch { return null; }
+  for (const d of dirs) {
+    const x = shotIndex(d).find((y) => y.share === token);
+    if (x) return { uid: d, x };
+  }
+  return null;
+}
+function sendShot(res, uid, x, cache) {
+  const f = path.join(shotDir(uid), `${x.id}.${x.type}`);
+  fs.readFile(f, (err, buf) => {
+    if (err) { jsonRes(res, 404, { error: "Picture not found." }); return; }
+    res.writeHead(200, { "content-type": x.type === "png" ? "image/png" : "image/jpeg", "content-length": buf.length,
+      "cache-control": cache, "x-content-type-options": "nosniff" });
+    res.end(buf);
+  });
+}
+async function shotsApi(req, res, P, url) {
+  // Shared pictures: anyone on the tailnet with the link.
+  if (P.startsWith("/shot/") && req.method === "GET") {
+    const tok = P.slice(6).replace(/\.(jpg|png)$/, "");
+    const hit = shotFind(tok);
+    if (!hit) { jsonRes(res, 404, { error: "This picture isn't shared (or was deleted)." }); return; }
+    if (url.searchParams.get("info") === "1") {
+      const owner = Object.values(accts().users).find((u) => u.id === hit.uid);
+      jsonRes(res, 200, { name: hit.x.name, sys: hit.x.sys, at: hit.x.at, owner: owner ? (owner.display || owner.name) : "" }); return;
+    }
+    sendShot(res, hit.uid, hit.x, "private, max-age=60"); return;
+  }
+  const u = userByToken(req);
+  if (!u) { jsonRes(res, 401, { error: "Sign in to keep screenshots." }); return; }
+  if (P === "/shots" && req.method === "GET") {
+    const list = shotIndex(u.id);
+    jsonRes(res, 200, { shots: list.map(shotView), used: list.reduce((n, x) => n + (x.size || 0), 0), quota: SHOT_QUOTA }); return;
+  }
+  if (P === "/shots" && req.method === "POST") {
+    let buf;
+    try { buf = await readBody(req, SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: "That picture is too big (4 MB max)." }); return; }
+    const sys = url.searchParams.get("sys") || "";
+    if (sys && !(PLAYABLE.has(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Unknown console." }); return; }
+    const r = shotAdd(u.id, buf, { sys, file: url.searchParams.get("file"), name: url.searchParams.get("name"), from: "browser" });
+    jsonRes(res, r.code || 200, r.error ? { error: r.error } : { ok: true, shot: r.shot }); return;
+  }
+  const m = P.match(/^\/shots\/img\/([a-f0-9]{16})$/);
+  if (m && req.method === "GET") {
+    const x = shotIndex(u.id).find((y) => y.id === m[1]);
+    if (!x) { jsonRes(res, 404, { error: "Picture not found." }); return; }
+    sendShot(res, u.id, x, "private, max-age=3600"); return;
+  }
+  if ((P === "/shots/delete" || P === "/shots/share") && req.method === "POST") {
+    let b = {};
+    try { b = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { jsonRes(res, 400, { error: "Bad request." }); return; }
+    const ids = new Set((Array.isArray(b.ids) ? b.ids : [b.id]).map(String));
+    const list = shotIndex(u.id);
+    if (P === "/shots/delete") {
+      const keep = [];
+      let n = 0;
+      for (const x of list) {
+        if (!ids.has(x.id)) { keep.push(x); continue; }
+        try { fs.unlinkSync(path.join(shotDir(u.id), `${x.id}.${x.type}`)); } catch { /* already gone */ }
+        n++;
+      }
+      shotIndexSave(u.id, keep);
+      jsonRes(res, 200, { ok: true, deleted: n }); return;
+    }
+    const x = list.find((y) => ids.has(y.id));
+    if (!x) { jsonRes(res, 404, { error: "Picture not found." }); return; }
+    x.share = b.on ? (x.share || crypto.randomBytes(18).toString("base64url")) : null;
+    shotIndexSave(u.id, list);
+    jsonRes(res, 200, { ok: true, shot: shotView(x) }); return;
+  }
+  jsonRes(res, 404, { error: "Not found." });
+}
+// The stream overlay posts a frame with its stream session token. Only the
+// session owner can capture, and only when an account launched the game.
+async function streamShot(req, res, url) {
+  const sys = url.searchParams.get("sys") || "";
+  const cfg = STREAM_SYSTEMS[sys];
+  const job = cfg && latestStreamJob.get(cfg.container);
+  if (!job || job.id !== url.searchParams.get("job") || job.stopped) { jsonRes(res, 409, { error: "No such running session." }); return; }
+  if (!job.secure) { jsonRes(res, 403, { error: "Screenshots need a secure stream session." }); return; }
+  const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+  if (!access || access.session.job !== job.id || access.session.sys !== sys || !access.member.owner) {
+    jsonRes(res, 403, { error: "Only the person who started the game can save screenshots." }); return;
+  }
+  const acct = Object.values(accts().users).find((u) => u.id === job.account);
+  if (!acct) { jsonRes(res, 403, { error: "Sign in to RetroVerse before starting the game to keep screenshots." }); return; }
+  let buf;
+  try { buf = await readBody(req, SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: "That picture is too big (4 MB max)." }); return; }
+  const r = shotAdd(acct.id, buf, { sys, file: job.file, name: job.name, from: "stream" });
+  jsonRes(res, r.code || 200, r.error ? { error: r.error } : { ok: true, shot: { id: r.shot.id } });
+}
 // ---- RV-25: game nights ------------------------------------------------------
 // A planned session (game, time, seats) shared with chosen accounts. Stored in
 // DATA/game-nights.json; visible only to its host and invited accounts.
@@ -3550,6 +3679,17 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(405, CORS).end("no"); return;
     }
     // POST/GET dynamic endpoints
+    if (P === "/shots" || P.startsWith("/shots/") || P.startsWith("/shot/")) {
+      if (req.method === "POST" && rateLimited(req, res, 30, 60000, "shots")) return;
+      if (req.method !== "GET" && req.method !== "POST") { jsonRes(res, 405, { error: "Method not allowed." }); return; }
+      shotsApi(req, res, P, u0).catch(() => jsonRes(res, 500, { error: "Screenshots are unavailable." }));
+      return;
+    }
+    if (P === "/stream/shot" && req.method === "POST") {
+      if (rateLimited(req, res, 20, 60000, "streamshot")) return;
+      streamShot(req, res, u0).catch(() => jsonRes(res, 500, { error: "Screenshots are unavailable." }));
+      return;
+    }
     if (P === "/nights" || P === "/nights/rsvp" || P === "/nights/cancel") {
       if (req.method === "POST" && rateLimited(req, res, 30, 60000, "nights")) return;
       if (req.method === "GET" && P !== "/nights") { jsonRes(res, 405, { error: "POST only." }); return; }

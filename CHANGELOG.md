@@ -4,6 +4,20 @@
 
 
 
+## 3.164 + server + stream overlay — screenshots (RV-26) (2026-12-23)
+- Browser games: ⋯ → **📷 Screenshot** saves a full-size picture to your
+  private gallery (signed in).
+- Streams: **📷 Screenshot** in the stream toolbar (host only) saves the
+  current frame to the account that started the game. Guest launches get
+  "Sign in to RetroVerse before starting the game to keep screenshots."
+- **Screenshots** page (`#/shots`, linked from Profile): download, share link
+  (tailnet only, can be stopped), delete for good. 300 MB per account.
+- Server (live copy updated): `/shots*`, `/shot/<token>`, `/stream/shot`;
+  files in `shots/<uid>/`. Overlay reinstalled in all 10 containers (wait
+  ~20 s after starting a container before running `install.py`).
+- Home's game nights and the Screenshots page now wait for the saved sign-in
+  check before deciding you are signed out (`authSettled`).
+
 ## 3.163 + server — game nights (RV-25) (2026-12-23)
 - Game page → **Plan a game night**: pick a time, 2–8 seats, which accounts
   to invite, and an optional note.
