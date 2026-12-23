@@ -16,8 +16,14 @@
 - `STREAM_RESUME` "auto" emulators now describe their file (`find`/`clean`/
   `load`) instead of assuming Flycast's `<game>.state`.
 - Checked live: the state was kept on stop (12.7 MB) and the stream's
-  states folder was emptied. The resume load with the `.p2s` name:
-  see the next entry, or FEATURE-BACKLOG if not yet run.
+  states folder was emptied. The load was checked by hand in the PS2
+  container while Ollama held ~16 GB VRAM: PCSX2 with the software
+  renderer, a test settings folder with its own blank memory cards (the
+  shared cards were not linked). After an idle-watcher stop, PCSX2 wrote
+  `SLES-52585 (CE49B0DE).resume.p2s`; `-statefile` on it put Burnout 3
+  back on its 50/60 Hz screen 5 s after launch (a fresh boot shows
+  "CHARGEMENT" at 15 s and reaches that screen at about 45 s). The desktop
+  `PCSX2.ini` and the shared memory cards are byte-identical to before.
 
 ## 3.160 — Quick resume (RV-21) (2026-12-23)
 - **Browser games:** Exit now writes the resume state (with a thumbnail)

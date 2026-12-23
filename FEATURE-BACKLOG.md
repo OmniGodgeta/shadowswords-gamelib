@@ -83,13 +83,13 @@ account), streamed GameCube/Wii and Dreamcast (kept per account, asked on
 launch). Live-checked on browser, GameCube and Dreamcast; Big Screen checked
 in a sandbox. That makes two streamed emulators, short of the three in "Done
 when". Wii shares Dolphin with GameCube; it is wired but was not run.
-**PS2 (2026-12-23):** streamed PCSX2 has its own settings folder now, and
-the spot is kept on stop (checked live). The `-statefile` load with a
-`.p2s` name is deployed but **not yet checked live**: the first try used a
-`.state` name, which PCSX2 ignored, and the retry was blocked by a stuck
-Ollama runner holding ~16 GB VRAM. Check: launch Burnout 3, pick 60Hz on
-the first screen, Exit, launch again with Resume.
-**Left:** that PS2 check, a live
+**PS2 (2026-12-23):** done. Streamed PCSX2 has its own settings folder;
+the spot is kept on stop and loads with `-statefile` (checked: live keep;
+the load was checked by hand in the container with the software renderer
+while Ollama held the VRAM; Burnout 3 was back on its 50/60 Hz screen 5 s
+after launch, where a fresh boot is still loading at 15 s). That makes three
+streamed emulators (Dolphin, Flycast, PCSX2).
+**Left:** a full PS2 stream run of Resume when the GPU is free, a live
 Big Screen run, and labels on the phone app's device names.
 
 ---
