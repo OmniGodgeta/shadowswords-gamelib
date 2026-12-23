@@ -2106,3 +2106,6 @@ body.lite .bar::after { animation: none; }
 .year-top { padding-left: 1.4em; }
 .mygame-list + * { margin-top: 12px; }
 .mygames-foot { margin-top: 18px; }
+.howto-pane { max-width: 760px; }
+.howto-pane h2 { margin: 0 0 6px; font-size: 18px; }
+.howto-pane p { margin: 0; max-width: none; }

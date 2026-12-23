@@ -5263,6 +5263,10 @@ async function routeGame(sysId, gid) {
         : sysArt(m)),
     actions,
   }));
+  if (offer === "browser" && ARCADE_CORES.has(m.core)) {
+    view.append(el("section", { className: "pane howto-pane" }, el("h2", { textContent: "🪙 How to start" }),
+      el("p", { textContent: "Press Coin to add a credit, then Start. Coin is the Select button on a controller and on the touch pad (V on a keyboard unless you changed it). Press Coin again for each extra player." })));
+  }
   view.append(progressPanel(sysId, offer === "stream" ? launchFile : g.file, catalogDisplayName(g)));
   // RV-16: other regions/revisions of an arcade game, folded into this entry.
   if (offer === "browser" && g.versions?.length) {
@@ -6411,6 +6415,11 @@ async function routePlayGame(sys, romParam, resume = false) {
       shotBtn.hidden = false;
       shotBtn.onclick = () => { moreMenu.hidden = true; saveGameShot(sys, file, romName); };
     }
+    // RV-35: how to start an arcade game, for the first few arcade launches.
+    if (ARCADE_CORES.has(core)) {
+      const seen = LS.get("arcadeTip", 0);
+      if (seen < 3) { LS.set("arcadeTip", seen + 1); setTimeout(() => toast(ARCADE_HOWTO + arcadeKeysLine(), 9000), 1500); }
+    }
     // RV-33: opens EmulatorJS's own Cheats list (filled from /cheats at start).
     const ejsCheat = window.EJS_emulator;
     if (ejsCheat?.cheatMenu) {
@@ -7084,6 +7093,17 @@ function padSvg(lbl, showSet) {
 </svg>`;
 }
 
+// RV-35: arcade games need a coin before Start, the most common "it won't
+// start" question. Select is the coin button on every arcade core here.
+const ARCADE_CORES = new Set(["arcade", "mame", "fbneo", "mame2003", "mame2003_plus", "fbalpha2012_cps1", "fbalpha2012_cps2"]);
+const ARCADE_HOWTO = "Arcade game: press Coin (Select) to add a credit, then Start. Press Coin again for each extra player.";
+function arcadeKeysLine() {
+  const emu = window.EJS_emulator, c = emu?.controls?.[0];
+  if (!c || matchMedia("(pointer: coarse)").matches) return "";   // phones: no keyboard to talk about
+  const name = (id) => { const v = c[id]?.value; const n = (emu.keyMap && emu.keyMap[v]) || ""; return n ? n.toUpperCase() : ""; };
+  const coin = name(2), start = name(3);
+  return coin && start ? ` Keyboard: ${coin} = Coin, ${start} = Start.` : "";
+}
 function controlsPanel(core, sys) {
   const emu = window.EJS_emulator;
   if (!emu || !emu.controls) { toast("Emulator still loading…"); return; }
@@ -7097,7 +7117,7 @@ function controlsPanel(core, sys) {
   const face = FACE_LBL[core] || ["B", "A", "Y", "X"];
   const lbl = { du: "Up", dd: "Down", dl: "Left", dr: "Right",
     fd: face[0] || "", fr: face[1] || "", fl: face[2] || "", fu: face[3] || "",
-    lb: "L", rb: "R", lt: "L2", rt: "R2", ls: "L3", rs: "R3", se: "Select", st: "Start",
+    lb: "L", rb: "R", lt: "L2", rt: "R2", ls: "L3", rs: "R3", se: ARCADE_CORES.has(core) ? "Coin" : "Select", st: "Start",
     "lsx+": "X +", "lsx-": "X −", "lsy+": "Y +", "lsy-": "Y −",
     "rsx+": "X +", "rsx-": "X −", "rsy+": "Y +", "rsy-": "Y −" };
 

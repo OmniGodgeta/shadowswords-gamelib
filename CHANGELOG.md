@@ -4,6 +4,14 @@
 
 
 
+## 3.170 — how to start an arcade game (RV-35) (2026-12-23)
+- Arcade game pages (MAME, FBNeo, CPS1/CPS2 in the browser) show **🪙 How to
+  start**: Coin (the Select button; V on a keyboard by default), then Start.
+- The first 3 arcade launches on a device show the same as a toast, with
+  your actual Coin and Start keys on a computer.
+- The Controls panel says "Coin" instead of "Select" on arcade cores.
+- Not done: manuals. They need permission to republish; nothing added.
+
 ## 3.169 — cheats (RV-33) (2026-12-23)
 - Browser games now open with the game's cheat list from the libretro cheat
   database, all off. **⋯ → 🎯 Cheats (n)** opens EmulatorJS's own Cheats list

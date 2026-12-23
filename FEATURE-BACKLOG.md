@@ -427,6 +427,8 @@ available (`#/year`), not only in December.
 Manuals and quick control references where permitted material exists, plus a
 short "how to start" line per arcade game (coin and start buttons, which are
 the most common confusion).
+**Status (2026-12-23, 3.170):** arcade "how to start" done (game page, first
+launches, Coin label in Controls). Manuals not added (permission).
 
 ### RV-36: take a game with you
 Download a browser-playable game plus its save to the phone for offline play
