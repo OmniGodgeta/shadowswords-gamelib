@@ -3159,7 +3159,25 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 // this site's netplay layer) for video/input.
 // RV-30: systems that only run through Big Screen (ES-DE + RetroArch on the
 // PC). Must match server/selkies-esde/setup.py; browser-playable ones omitted.
-const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc"]) : new Set();
+// Consoles whose only play path is Big Screen (server/selkies-esde/setup.py
+// `systems`; the rest of that list also plays in the browser).
+const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc", "gx4000", "atari800", "x68000", "apple2", "msx", "msx1", "msx2"]) : new Set();
+// RV-32: why a console in the library can't be played here. build.py's
+// LIBRARY_ONLY_WHY (systems.json `why`) wins; this covers the rest.
+const SYSTEM_WHY = {
+  bbcmicro: "Standalone MAME runs it on this PC, but not from Big Screen yet",
+  electron: "Standalone MAME runs it on this PC, but not from Big Screen yet",
+  oric: "Standalone MAME runs it on this PC, but not from Big Screen yet",
+  psvita: "No PlayStation Vita emulator (Vita3K) is set up on this PC yet",
+  ps4: "PS4 emulation (shadPS4) is early and isn't set up on this PC",
+  atarijaguarcd: "Needs BigPEmu, which isn't set up on this PC yet",
+  ngage: "Needs EKA2L1, which isn't set up on this PC yet",
+  model2: "No Sega Model 2 emulator is set up on this PC yet",
+  model3: "No Sega Model 3 emulator (Supermodel) is set up on this PC yet",
+  n64dd: "64DD disks need an emulator with 64DD support; none is set up here yet",
+  naomi_extra: "This set doesn't run in the NAOMI stream yet",
+};
+const systemWhy = (id, m = meta(id)) => (m.why || SYSTEM_WHY[id] || "No emulator is set up for it on this PC yet").replace(/\.$/, "");
 const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "bigscreen", name: "Big Screen", icon: "▣" },
   { id: "pc", name: "PC games", icon: "🖥" },
@@ -5170,7 +5188,7 @@ async function routeSystem(id) {
   const frag = document.createDocumentFragment();
   frag.append(hero({
     kicker: "Console", title: m.name,
-    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : m.why ? ` · library only. ${m.why.replace(/\.$/, "")}` : ""}.`,
+    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : ` · library only. ${systemWhy(id, m)}`}.`,
     art: arty.length ? collage(arty) : sysArt(m),
     actions: m.playable
       ? [{ label: "▶ Play these", href: `#/play/${id}`, primary: true }, { label: "🎲 Random", onClick: () => surpriseMe(id) }]
@@ -5250,6 +5268,7 @@ async function routeGame(sysId, gid) {
   if (offer === "browser") actions.push({ label: "▶ Play", primary: true, href: launchHref(sysId, g.file, true, false) });
   else if (offer === "stream") actions.push({ label: "▶ Play via live stream", primary: true, href: launchHref(sysId, launchFile, false, true) });
   else if (offer === "unprepared") actions.push({ label: "Prepared streams", href: `#/stream/${encodeURIComponent(sysId)}` });
+  else if (BIGSCREEN_ONLY.has(sysId)) actions.push({ label: "▶ Play on Big Screen", primary: true, href: "#/stream/bigscreen" });
   actions.push({ label: "+ Add to list", onClick: (e) => { e.preventDefault(); addToShelfDialog({ ...g, sys: sysId }); } });
   if (offer === "browser" || offer === "stream") actions.push({ label: "📅 Plan a game night",
     onClick: (e) => { e.preventDefault(); planNightDialog({ sys: sysId, file: offer === "stream" ? launchFile : g.file, name: catalogDisplayName(g) }); } });
@@ -5263,7 +5282,8 @@ async function routeGame(sysId, gid) {
   }
   const tips = notesFor(sysId, g.file, g.name);
   const desc = [g.desc || "No description scraped for this title.",
-    catalogSupportNote(g.file) || (offer === "unprepared" ? "This catalog copy is not prepared for streaming." : ""),
+    catalogSupportNote(g.file) || (offer === "unprepared" ? "This catalog copy is not prepared for streaming."
+      : !offer ? (BIGSCREEN_ONLY.has(sysId) ? `Play it on Big Screen: open Big Screen and pick ${m.name}.` : `Library only: ${systemWhy(sysId, m)}.`) : ""),
     tips.length ? "Note: " + tips.join(" ") : ""]
     .filter(Boolean).join(" ");
 

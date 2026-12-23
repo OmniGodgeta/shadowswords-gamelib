@@ -4,6 +4,19 @@
 
 
 
+## 3.177 — every console says how it plays (RV-32) (2026-12-23)
+- All 8 Big Screen-only consoles (Amstrad CPC, GX4000, Atari 800, X68000,
+  Apple II, MSX/MSX1/MSX2) now say "playable on Big Screen" and have a
+  **▶ Play on Big Screen** button on the console page and on each game page.
+  Before, only Amstrad CPC did.
+- Every other console that can't be played says "library only" with a reason
+  (51 had no label at all). Specific reasons for BBC Micro/Electron/Oric,
+  Vita, PS4, Jaguar CD, N-Gage, Model 2/3, 64DD, NAOMI Champion Collection
+  (`SYSTEM_WHY` in app.js); the rest say no emulator is set up here yet.
+  build.py's `why` still wins. Game pages show the same note.
+- Checked on the live site in a phone-sized browser: MSX, Vita, Vectrex,
+  PS5, NES console pages and MSX/Vectrex game pages.
+
 ## 3.176 — clips (RV-26) (2026-12-23)
 - **Browser games:** ⋯ → **🎬 Clips** starts keeping the last ~30 s; tap
   again (**Save last 30 s**) to save it to the gallery. Two MediaRecorders 15 s

@@ -425,6 +425,8 @@ needed a second try because of its long black loading screen. "Boots" isn't
 `current` → v0.9.1 (Linux build), full shader prep done 2026-12-15. Not
 launched by an agent (it opens on the desktop and loads the GPU); needs one
 launch with the owner at the PC before it becomes a PC game.
+3.177: every console page now says Play, Stream, Play on Big Screen, or
+"library only" with a reason. **RV-32 done** except VODKA (owner launch).
 
 ---
 
