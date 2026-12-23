@@ -3,6 +3,28 @@
 
 
 
+
+## Server + stream overlay — stream stats and Auto quality (RV-22) (2026-12-23)
+- Stream dialog → **Show stats on screen**: a small top-left bar with stream
+  fps, round trip, PC CPU/GPU load when reported, the preset and the likely
+  cause (`streamCause`: network over 120 ms, or short frames with 70+ ms;
+  host when CPU ≥ 90 % or GPU ≥ 95 %; otherwise the game itself).
+- **Adjust picture automatically** (host only, `autoDecision`): one preset
+  down after 8 s of network trouble, one up after 45 s of calm, 20 s
+  between changes; emulator/host slowness never lowers it. Checked on a
+  live PS2 stream by feeding slow-network readings through the page's
+  stats messages: Sharper → Balanced after ~8 s, sent as a real settings
+  change. (Chrome's network throttling does not reach an open WebSocket.)
+- Server: `POST /stream/stats` takes up to 20 samples from a page in the
+  running session (secure sessions need that session's token); when the
+  session ends, one JSON line goes to `DATA/stream-sessions.jsonl`. Live
+  `~/arcade-server.mjs` updated and restarted with nobody playing. Test
+  lines removed.
+- Selkies' CPU/GPU fields are `cpu.serverCPUUsage` / `gpu.gpuLoad`; both are
+  0 with zero memory totals here (not collected), shown as –.
+- Tests: `tools/stream-stats.test.mjs`; the existing stream-controls tests
+  still pass. Overlay reinstalled in all 10 containers.
+
 ## Checks — stream tests that waited for the GPU (2026-12-23)
 - The GPU was free (Ollama's runner had exited), so the held stream checks
   ran as the guest test client. PS2, Wii and Big Screen Quick resume all

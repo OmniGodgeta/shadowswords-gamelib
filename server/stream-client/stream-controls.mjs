@@ -136,13 +136,34 @@ export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragme
   const close = make('button', 'Done'); close.type = 'button';
   for (const button of [apply, reconnect, close]) button.style.cssText = 'display:block;min-height:44px;width:100%;margin:8px 0;padding:8px;font:inherit;color:#fff6df;background:#32271d;border:1px solid #b88746;border-radius:6px';
   back.style.cssText = 'display:inline-block;padding:12px 0;color:#e5bd78';
-  dialog.append(heading, session, metrics, label, description, apply, result,
+  // RV-22: stats on screen, and Auto (host only). Both remembered in this browser.
+  const toggle = (text, key) => {
+    const box = make('input'); box.type = 'checkbox';
+    try { box.checked = localStorage.getItem(key) === '1'; } catch { /* */ }
+    const row = make('div'), lab = make('label');
+    lab.style.cssText = 'display:flex;gap:10px;align-items:center;min-height:44px';
+    box.style.cssText = 'width:22px;height:22px;accent-color:#b88746';
+    lab.append(box, make('span', text)); row.append(lab);
+    box.onchange = () => { try { localStorage.setItem(key, box.checked ? '1' : '0'); } catch { /* */ } refreshStats(); };
+    return {row, box};
+  };
+  const hudToggle = toggle('Show stats on screen', 'rv:streamHud');
+  const autoToggle = toggle('Adjust picture automatically', 'rv:streamAuto');
+  autoToggle.box.disabled = !owner;
+  if (!owner) autoToggle.row.hidden = true;
+  const hud = make('div');
+  hud.id = 'retroverse-stream-hud';
+  hud.setAttribute('aria-live', 'off');
+  hud.style.cssText = 'position:fixed;z-index:2147483645;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));padding:4px 8px;border-radius:6px;background:rgba(24,21,17,.78);color:#fff6df;font:12px/1.4 system-ui;pointer-events:none;white-space:pre';
+  hud.hidden = true;
+  dialog.append(heading, session, metrics, hudToggle.row, autoToggle.row, label, description, apply, result,
     make('p', 'These presets change the stream, not game speed. Your current picture size stays unchanged. Actual data use varies.'),
     reconnect, back, close);
   const focusStyle = make('style');
   focusStyle.textContent = '#retroverse-stream-controls-trigger:focus-visible,#retroverse-stream-controls-dialog :focus-visible{outline:3px solid #f0c36d;outline-offset:3px}#retroverse-stream-controls-dialog :disabled{opacity:.65}';
   document.head.append(focusStyle);
   document.body.append(dialog);
+  document.body.append(hud);
   for (const root of [dialog, trigger]) for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'keydown', 'keyup']) root.addEventListener(type, e => e.stopPropagation());
   let limits = null, videoActive = false, receivedStats = 0;
   let requested = '', saved = '';
@@ -157,7 +178,7 @@ export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragme
       const settings = presetSettings(select.value, limits);
       if (!videoActive) throw new Error('The picture is paused or disconnected. Reconnect before changing the preset.');
       window.postMessage({type: 'settings', settings}, location.origin);
-      requested = select.value;
+      requested = select.value; current = ''; autoState = null;
       try { localStorage.setItem('retroverse-picture-preset', requested); } catch { /* optional preference */ }
       result.textContent = `Requested ${PRESETS[requested].name.toLowerCase()}. Allow a moment for the picture to settle.`;
     } catch (error) { result.textContent = error.message; }
@@ -217,13 +238,91 @@ export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragme
       if (videoActive && Number.isFinite(latency) && latency > 0) parts.push(`${Math.round(latency)} ms round trip`);
       metrics.textContent = parts.join(' · '); metrics.hidden = !parts.length;
       receivedStats = Date.now(); updateApply();
+      onStats(data);
     }
   });
+  let autoState = null, current = '', samples = [], lastSend = Date.now(), statsTimer = 0;
+  const causeText = {ok: 'OK', network: 'Network is slow', host: 'The PC is at its limit', emulator: 'The game itself runs slow'};
+  const presetNow = () => current || requested || (PRESETS[saved] ? saved : 'balanced');
+  const sendSamples = (keepalive = false) => {
+    if (!samples.length || !job) return;
+    const batch = samples.splice(0, 20); lastSend = Date.now();
+    fetch(`${origin}/stream/stats`, {method: 'POST', keepalive, headers: {'content-type': 'application/json', ...(token ? {authorization: `Bearer ${token}`} : {})},
+      body: JSON.stringify({sys, job, samples: batch})}).catch(() => {});
+  };
+  function onStats(data) {
+    if (!hudToggle.box.checked && !autoToggle.box.checked) return;
+    const x = statsSample(data);
+    const preset = presetNow();
+    const cause = videoActive ? streamCause(x, PRESETS[preset]?.fps || 60) : 'ok';
+    let autoStep = false;
+    if (owner && autoToggle.box.checked && videoActive && limits) {
+      const d = autoDecision(autoState, cause, preset, Date.now());
+      autoState = d.state;
+      if (d.step) {
+        try { window.postMessage({type: 'settings', settings: presetSettings(d.step, limits)}, location.origin); current = d.step; autoStep = true; } catch { /* limits refused it */ }
+      }
+    }
+    if (hudToggle.box.checked) {
+      const f = (v, u) => (v == null ? '–' : `${Math.round(v)}${u}`);
+      hud.textContent = `${f(x.fps, ' fps')} · ${f(x.rtt, ' ms')} · PC ${f(x.cpu, '%')} CPU ${f(x.gpu, '%')} GPU\n${PRESETS[presetNow()]?.name || presetNow()}${autoToggle.box.checked ? ' (auto)' : ''} · ${causeText[cause]}`;
+      hud.hidden = false;
+    }
+    samples.push({fps: x.fps, rtt: x.rtt, cpu: x.cpu, gpu: x.gpu, cause, preset: presetNow(), autoStep});
+    if (Date.now() - lastSend > 15000 || samples.length >= 20) sendSamples();
+  }
+  function refreshStats() {
+    const on = hudToggle.box.checked || autoToggle.box.checked;
+    if (!hudToggle.box.checked) hud.hidden = true;
+    if (on && !statsTimer) statsTimer = setInterval(() => window.postMessage({type: 'getStats'}, location.origin), 2000);
+    if (!on && statsTimer) { clearInterval(statsTimer); statsTimer = 0; sendSamples(); }
+  }
+  window.addEventListener?.('pagehide', () => sendSamples(true));
+  refreshStats();
   const timer = setInterval(() => {
-    if (!bar.isConnected) { clearInterval(timer); dialog.remove(); focusStyle.remove(); return; }
+    if (!bar.isConnected) { clearInterval(timer); clearInterval(statsTimer); hud.remove(); dialog.remove(); focusStyle.remove(); return; }
     if (Date.now() - receivedStats > 6000) metrics.hidden = true;
     if (dialog.open) { window.postMessage({type: 'getStats'}, location.origin); check(); }
   }, 2500);
+}
+
+// RV-22: what a stats sample says, and the Auto preset. Selkies streams over
+// a WebSocket here, so there is no packet loss to read; round trip, stream
+// fps and the host's CPU/GPU load are what it reports.
+export const PRESET_ORDER = ['lighter', 'balanced', 'sharper'];
+export function statsSample(data = {}) {
+  const n = (v) => (Number.isFinite(+v) ? +v : null);
+  const net = data.network || {};
+  // Selkies: cpu.serverCPUUsage / gpu.gpuLoad, all zero (with zero memory
+  // totals) when the host does not report them.
+  const cpu = n(data.cpu?.serverCPUUsage), gpu = n(data.gpu?.gpuLoad);
+  return { fps: n(data.clientFps), rtt: n(net.latency_ms ?? net.latencyMs),
+    cpu: cpu || data.cpu?.serverMemoryTotal ? cpu : null, gpu: gpu || data.gpu?.gpuMemoryTotal ? gpu : null,
+    underruns: n(data.audioUnderrunSamples) };
+}
+// network: slow round trip; host: the PC is at its limit; emulator: frames are
+// short but neither of those (the game itself runs slow); ok otherwise.
+export function streamCause(x, targetFps = 60) {
+  if (x.rtt != null && x.rtt > 120) return 'network';
+  const short = x.fps != null && x.fps > 0 && x.fps < targetFps * 0.85;
+  if (short && ((x.cpu != null && x.cpu >= 90) || (x.gpu != null && x.gpu >= 95))) return 'host';
+  if (short && x.rtt != null && x.rtt > 70) return 'network';
+  if (short) return 'emulator';
+  return 'ok';
+}
+// Auto: step down after 8 s of network trouble, up after 45 s of calm, never
+// within 20 s of the last change. Emulator/host slowness never lowers the picture.
+export function autoDecision(state, cause, preset, now) {
+  const i = PRESET_ORDER.indexOf(preset);
+  if (i < 0) return { state, step: null };
+  const st = { bad: state?.bad || 0, good: state?.good || 0, last: state?.last || 0 };
+  if (cause === 'network') { st.bad = st.bad || now; st.good = 0; }
+  else if (cause === 'ok') { st.good = st.good || now; st.bad = 0; }
+  else { st.bad = 0; st.good = 0; }
+  if (now - st.last < 20000) return { state: st, step: null };
+  if (st.bad && now - st.bad >= 8000 && i > 0) return { state: { bad: 0, good: 0, last: now }, step: PRESET_ORDER[i - 1] };
+  if (st.good && now - st.good >= 45000 && i < PRESET_ORDER.length - 1) return { state: { bad: 0, good: 0, last: now }, step: PRESET_ORDER[i + 1] };
+  return { state: st, step: null };
 }
 
 // RV-23: arrange the stream touch pad. Selkies' pad hit-tests each button

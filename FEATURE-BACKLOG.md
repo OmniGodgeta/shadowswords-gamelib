@@ -124,6 +124,22 @@ when they settle.
 **Done when:** the GC/Xbox lag the owner saw can be measured, and the cause
 named (network, encoder or emulator speed). Auto improves a bad-network
 session on the phone without the owner touching anything.
+**Status (2026-12-23, server + stream overlay):** first slice and Auto built.
+- Stream dialog: "Show stats on screen" (anyone) puts a small bar top-left:
+  stream fps, round trip, PC CPU/GPU load (when Selkies reports it; it
+  reports 0 here, shown as –), preset, and the likely cause (network, PC at
+  its limit, the game itself slow, OK). Remembered per browser.
+- "Adjust picture automatically" (host only): steps down a preset after 8 s
+  of network trouble and back up after 45 s of calm, 20 s apart; emulator or
+  PC slowness never lowers the picture. Checked live: slow-network readings
+  moved Sharper to Balanced after ~8 s through the real apply path.
+- Each session with stats or Auto on writes one line to
+  `DATA/stream-sessions.jsonl` (fps avg/min, round trip, causes, presets,
+  auto steps, device).
+- No packet loss: Selkies streams over a WebSocket here (TCP).
+- Left: measure the GC/Xbox lag the owner saw (turn stats on during a real
+  phone session over Wi-Fi and read the log line); the host's own emulator
+  fps is not read yet.
 
 ### RV-23: touch controls you can arrange, and a button card per console
 **Outcome:** on-screen controls fit each thumb and each game. Nobody has to

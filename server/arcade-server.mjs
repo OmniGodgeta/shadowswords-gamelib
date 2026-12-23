@@ -2135,7 +2135,35 @@ function streamPlayStart(job) {
   streamPlays.set(job.id, { sys: job.sys, start: Date.now(), seen: 0, done: 0 }); saveStreamPlays();
 }
 function streamPlaySeen(job, t) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.seen = t; saveStreamPlays(); } }
-function streamPlayDone(job) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.done = Date.now(); saveStreamPlays(); } }
+function streamPlayDone(job) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.done = Date.now(); saveStreamPlays(); } streamStatsLog(job); }
+// RV-22: one line per stream session in DATA/stream-sessions.jsonl, from the
+// samples the stream page sends while its stats are on (POST /stream/stats).
+const STREAM_SESSIONS_LOG = path.join(DATA, "stream-sessions.jsonl");
+function streamStatsAdd(job, x) {
+  const num = (v, max) => Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : null;
+  const fps = num(x.fps, 240), rtt = num(x.rtt, 10000), cpu = num(x.cpu, 100), gpu = num(x.gpu, 100);
+  const st = job.stats || (job.stats = { n: 0, fps: 0, fpsMin: null, rtt: 0, rttN: 0, rttMax: 0, cpuMax: 0, gpuMax: 0, causes: {}, presets: {}, autoSteps: 0, device: "" });
+  if (st.n >= 2000) return;
+  st.n++;
+  if (fps != null) { st.fps += fps; st.fpsMin = st.fpsMin == null ? fps : Math.min(st.fpsMin, fps); }
+  if (rtt != null && rtt > 0) { st.rtt += rtt; st.rttN++; st.rttMax = Math.max(st.rttMax, rtt); }
+  if (cpu != null) st.cpuMax = Math.max(st.cpuMax, cpu);
+  if (gpu != null) st.gpuMax = Math.max(st.gpuMax, gpu);
+  const word = (v) => String(v || "").replace(/[^a-z-]/gi, "").slice(0, 20);
+  if (word(x.cause)) st.causes[word(x.cause)] = (st.causes[word(x.cause)] || 0) + 1;
+  if (word(x.preset)) st.presets[word(x.preset)] = (st.presets[word(x.preset)] || 0) + 1;
+  if (x.autoStep === true) st.autoSteps++;
+}
+function streamStatsLog(job) {
+  const st = job?.stats;
+  if (!st || !st.n || st.logged) return;
+  st.logged = true;
+  const p = streamPlays.get(job.id);
+  const line = { at: new Date().toISOString(), sys: job.sys, game: job.name || "", secs: p ? streamPlaySecs(p) : null, device: st.device,
+    samples: st.n, fpsAvg: Math.round(st.fps / st.n), fpsMin: st.fpsMin, rttAvg: st.rttN ? Math.round(st.rtt / st.rttN) : null, rttMax: st.rttMax || null,
+    cpuMax: st.cpuMax, gpuMax: st.gpuMax, causes: st.causes, presets: st.presets, autoSteps: st.autoSteps };
+  fs.appendFile(STREAM_SESSIONS_LOG, JSON.stringify(line) + "\n", () => {});
+}
 const streamPlaySecs = (p) => Math.min(43200, Math.max(0, Math.round(((p.seen || p.start) - p.start) / 1000)));
 
 function publicJob(job) { return { id: job.id, sys: job.sys, name: job.name, phase: job.phase, message: job.message, updated: job.updated, stopped: job.stopped === true, stopping: streamSlot(STREAM_SYSTEMS[job.sys].container).stopping }; }
@@ -3708,6 +3736,25 @@ const server = http.createServer(async (req, res) => {
           timeout: 8000, env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` },
         }, error => jsonRes(res, error ? 503 : 200, error ? { error: "Could not return to ES-DE. Try Exit and start again." } : { ok: true }));
       }).catch(() => jsonRes(res, 400, { error: "Invalid request." }));
+      return;
+    }
+    if (P === "/stream/stats" && req.method === "POST") {
+      if (rateLimited(req, res, 30, 60000, "streamstats")) return;
+      readBody(req, 2048).then((buf) => {
+        let body = {};
+        try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
+        const sys = String(body.sys || "");
+        const cfg = STREAM_SYSTEMS[sys];
+        const job = cfg && latestStreamJob.get(cfg.container);
+        if (!job || job.id !== body.job || job.stopped) { jsonRes(res, 409, { error: "No such running session." }); return; }
+        if (job.secure) {
+          const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+          if (!access || access.session.job !== job.id || access.session.sys !== sys) { jsonRes(res, 403, { error: "Not part of this session." }); return; }
+        }
+        for (const x of (Array.isArray(body.samples) ? body.samples : []).slice(0, 20)) if (x && typeof x === "object") streamStatsAdd(job, x);
+        if (job.stats && !job.stats.device) job.stats.device = deviceLabel(req.headers["user-agent"]);
+        jsonRes(res, 200, { ok: true });
+      }).catch(() => jsonRes(res, 400, { error: "Bad request." }));
       return;
     }
     if (P === "/stream/stop" && req.method === "POST") {
