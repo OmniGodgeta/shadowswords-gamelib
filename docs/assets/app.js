@@ -3620,6 +3620,12 @@ async function launchStream(sys, file, url, gameName, sysName, nowPlaying, resum
       resume = pick === "resume";
     }
   }
+  // The page's "now playing" can be stale (the session may have ended since):
+  // ask the server before offering to take over.
+  if (nowPlaying) {
+    const fresh = await streamRequest(`/stream/nowplaying?sys=${encodeURIComponent(sys)}`).catch(() => null);
+    if (fresh && "nowPlaying" in fresh) nowPlaying = fresh.nowPlaying;
+  }
   return launchStreamNow(sys, file, url, gameName, sysName, nowPlaying, !!resume);
 }
 function askStreamResume(gameName, r) {

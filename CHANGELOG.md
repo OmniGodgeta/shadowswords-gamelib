@@ -4,6 +4,21 @@
 
 
 
+## 3.174 — streams start their stopped container; no stale take-over question (2026-12-23)
+- A launch on a console whose container was stopped (RetroVerse started
+  before its containers were up, or a container stopped by hand) failed with
+  "This stream is locked until the previous secure session can be cleared".
+  `ensureStreamSecurityReady` now `docker start`s a stopped `selkies-*`
+  container and waits up to 45 s for its token API. Verified live on Big
+  Screen ("stream security: starting stopped selkies-esde", session ran).
+- The "<who> is currently playing … take over?" question used the page's
+  list data, which could be minutes old (it asked after the session had
+  ended). New `GET /stream/nowplaying?sys=` and the page checks it first.
+- RV-02 on the owner's S24 Ultra in the app: Big Screen → game (ZX Spectrum
+  007) → Library (back in ES-DE ~8 s) → ✕ → page offers Rejoin / Start over;
+  idle stop 45 s later. One earlier "Open game stream" tap showed no frame
+  and could not be reproduced.
+
 ## 3.173 — no second invite box after joining (2026-12-23)
 - Tapping an invite notification in the app joins the room, but the page then
   showed the same invite again ("You're invited / Join room"). Invites for

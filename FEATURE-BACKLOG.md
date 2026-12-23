@@ -31,7 +31,8 @@ Nothing below can be finished by an agent alone.
 - **Relay server:** run `sudo bash tools/setup-turn.sh` once, then check that
   `/np/ice` lists `turn:`. Without it, netplay over mobile data may not connect.
 - **Phone checks:**
-  - Big Screen launcher → game → launcher → leave (RV-02);
+  - ~~Big Screen launcher → game → launcher → leave (RV-02)~~ done on the phone
+    2026-12-23 (CHANGELOG 3.174);
   - GC/Xbox on the Balanced stream preset, and a real network drop (RV-03);
   - a real phone as the seated friend in a shared stream (RV-06);
   - phone netplay on Wi-Fi and mobile data, plus a party call with the

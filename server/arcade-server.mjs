@@ -1505,7 +1505,21 @@ async function initializeStreamSecurity() {
 async function ensureStreamSecurityReady(sys) {
   if (!STREAM_SECURITY_BLOCKED.has(sys)) return true;
   const cfg = STREAM_SYSTEMS[sys];
-  const result = await applySelkiesTokenTable(sys, {});
+  let result = await applySelkiesTokenTable(sys, {});
+  // A stopped container can't take the token table, which used to read as
+  // "locked until the previous session is cleared" until someone restarted
+  // RetroVerse. Start it (only selkies-* names) and wait for it to answer.
+  if (!result.ok && /^selkies-[a-z0-9-]+$/.test(cfg?.container || "")) {
+    const running = await dockerCall(["inspect", "-f", "{{.State.Running}}", cfg.container]);
+    if (!running.error && running.stdout.trim() === "false") {
+      console.log(`stream security: starting stopped ${cfg.container}`);
+      await dockerCall(["start", cfg.container]);
+      for (let i = 0; i < 30 && !result.ok; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        result = await applySelkiesTokenTable(sys, {});
+      }
+    }
+  }
   if (!result.ok) return false;
   for (const [name, config] of Object.entries(STREAM_SYSTEMS)) if (config.container === cfg.container) STREAM_SECURITY_BLOCKED.delete(name);
   return true;
@@ -3961,6 +3975,12 @@ const server = http.createServer(async (req, res) => {
     if (P === "/iptv/play" && (req.method === "GET" || req.method === "HEAD")) { if (rateLimited(req, res, 1200, 60000, "iptvplay")) return; serveIptvPlay(req, res, u0); return; }
     const strList = P.match(/^\/stream\/([^/]+)\/list$/);
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
+    // Fresh "who is playing" for the take-over question (page data can be minutes old).
+    if (P === "/stream/nowplaying" && req.method === "GET") {
+      const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];
+      if (!cfg) { jsonRes(res, 404, { error: "Unknown console." }); return; }
+      jsonRes(res, 200, { nowPlaying: streamNowPlaying[cfg.container] || null }); return;
+    }
     if (P === "/stream/game" && req.method === "GET") {
       const sys = u0.searchParams.get("sys"), cfg = STREAM_SYSTEMS[sys];
       const game = cfg && (!cfg.hostSession || cfg.catalog) && listStreamGames(sys).find(g => g.file === u0.searchParams.get("file"));
