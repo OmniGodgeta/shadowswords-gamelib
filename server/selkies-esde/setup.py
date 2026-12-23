@@ -56,6 +56,11 @@ systems = {
     'fds': ('Famicom Disk System', 'mesen', '.fds .zip .7z'),
     'sg-1000': ('SG-1000', 'genesis_plus_gx', '.sg .zip .7z'),
     'neogeo': ('Neo Geo', 'fbneo', '.zip .7z'),
+    # RV-30 wave 1 (2026-12-23): headless boots of 14 disks (Batman Caped
+    # Crusader, 007 Living Daylights, Super Trolley, Spike in Transylvania,
+    # Orthogus...). Disk games take up to ~2 min to load; key prompts use
+    # Select+Up/Down (Y/N, 1/2), Select+Start for the on-screen keyboard.
+    'amstradcpc': ('Amstrad CPC', 'cap32', '.dsk .cdt .sna .m3u .zip'),
 }
 root = ET.Element('systemList')
 for system, (title, core, extensions) in systems.items():

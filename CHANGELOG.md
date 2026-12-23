@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.158 — Amstrad CPC on Big Screen (RV-30 first slice) (2026-12-23)
+- Big Screen (ES-DE + RetroArch) now has **Amstrad CPC** (cap32 core, already
+  installed): 21 systems. `server/selkies-esde/setup.py` lists it; the live
+  profile was regenerated (`es_systems.xml` + copied gamelist).
+- Headless boots: 14 disks; every one reached its title or menu given time
+  (disk games take up to ~2 minutes to load; early black screens were just
+  loading). Two Renegade dumps stop at "Ready" (autorun picks a bad filename).
+- Live Big Screen test: Amstrad CPC is first in the carousel (11,231 disks in
+  letter folders); B.A.T. and 007 The Living Daylights launched from ES-DE.
+  007 needs F3 for joystick: Select+Start opened cap32's on-screen keyboard,
+  the D-pad moves its pointer, the east face button presses the key →
+  "Joystick Selected"; the same button started the game and the D-pad moved
+  Bond. One first launch after the setup returned to ES-DE at once; the
+  retry worked.
+- The Amstrad CPC console page says "playable on Big Screen" with a
+  **Play on Big Screen** button (`BIGSCREEN_ONLY` in app.js; keep it in step
+  with setup.py).
+- **Fix:** `el()` turned `target: null` into `target="null"`, so every hero
+  button (Play via live stream, Play these…) opened a new tab named "null"
+  in a desktop browser. Unset props are now skipped.
+
 ## Roadmap v2 (2026-12-23, docs only)
 - Old roadmap (RV-01..19) archived to `archive/FEATURE-BACKLOG-v1-2026-12-23.md`.
 - New `FEATURE-BACKLOG.md`: owner's themes (saves per player, phone polish,

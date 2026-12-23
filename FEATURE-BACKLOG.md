@@ -199,6 +199,11 @@ version recorded.
   Casloopy, PV-1000, Studio 2, Adventure Vision, My Vision, Aleck64.
 **First slice:** Amstrad CPC, already installed (cap32): add it to setup.py,
 boot one game headless, and play it on the phone through Big Screen.
+**First slice done (3.158, 2026-12-23):** Amstrad CPC is on Big Screen and its
+console page links there. Played through the stream with a pad (007, B.A.T.).
+Still open: a check on the real phone. Controls: Select+Up/Down/Left/Right
+types Y·1 / N·2 / S·4 / J·3, Select+Start shows the on-screen keyboard, and
+disk games load slowly (up to ~2 min). GX4000 (cartridges, same core) next.
 **Done when:** every system in waves 1–3 is either listed with a dated tested
 game, or recorded as not working with the reason. The playable-system count
 only counts tested systems.

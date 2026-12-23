@@ -11,6 +11,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
+    // Skip unset props: n.target = null makes target="null", which opened
+    // every hero link (Play via live stream…) in a new tab named "null".
+    if (v == null) continue;
     if (k === "dataset") Object.assign(n.dataset, v);
     else if (k === "style" && typeof v === "string") n.setAttribute("style", v);
     else n[k] = v;
@@ -3036,6 +3039,9 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 // game on the shared instance (arcade-server's /stream/launch), and the
 // browser is hooked up to a *different* stream (Selkies' own WebRTC, not
 // this site's netplay layer) for video/input.
+// RV-30: systems that only run through Big Screen (ES-DE + RetroArch on the
+// PC). Must match server/selkies-esde/setup.py; browser-playable ones omitted.
+const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc"]) : new Set();
 const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "bigscreen", name: "Big Screen", icon: "▣" },
   { id: "pc", name: "PC games", icon: "🖥" },
@@ -3196,7 +3202,7 @@ async function routeStream(sys) {
     const own = data.nowPlaying ? await savedStreamAccess(sys) : null;
     if (token !== state.render) return;
     view.replaceChildren(hero({ kicker: "ES-DE · Preview", title: "Your library, one big screen",
-      desc: own ? "Your Big Screen session is still running. Rejoin to pick up where you left off, with the same controller seat." : "Browse ES-DE on this PC from your phone, tablet or controller. 20 consoles through the installed RetroArch cores, with their own settings and saves.",
+      desc: own ? "Your Big Screen session is still running. Rejoin to pick up where you left off, with the same controller seat." : "Browse ES-DE on this PC from your phone, tablet or controller. 21 consoles through the installed RetroArch cores, with their own settings and saves.",
       actions: [
         ...(own ? [{ label: "Rejoin Big Screen", primary: true, onClick: () => rejoinStream(sys, own) }] : []),
         { label: own ? "Start over" : "Start Big Screen", primary: !own, onClick: () => launchStream(sys, "es-de", null, "ES-DE", "Big Screen", data.nowPlaying) },
@@ -4968,13 +4974,13 @@ async function routeSystem(id) {
   const frag = document.createDocumentFragment();
   frag.append(hero({
     kicker: "Console", title: m.name,
-    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : ""}.`,
+    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : ""}.`,
     art: arty.length ? collage(arty) : sysArt(m),
     actions: m.playable
       ? [{ label: "▶ Play these", href: `#/play/${id}`, primary: true }, { label: "🎲 Random", onClick: () => surpriseMe(id) }]
       : STREAM_SYSTEMS.some((s) => s.id === id)
         ? [{ label: "▶ Play via live stream", href: `#/stream/${id}`, primary: true }]
-        : [],
+        : BIGSCREEN_ONLY.has(id) ? [{ label: "▶ Play on Big Screen", href: "#/stream/bigscreen", primary: true }] : [],
   }));
 
   const fText = el("input", { type: "search", placeholder: "Filter titles…" });
