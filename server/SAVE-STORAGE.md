@@ -326,3 +326,15 @@ fresh container start (so every save below was read back from disk):
 - ES-DE navigation for tests: in a game list, Back opens Gamelist options
   with "Jump to…" a letter (the shoulders switch consoles). No-Intro "The …"
   names sort under T.
+
+## PS2 passes (2026-12-23)
+Burnout 3: Takedown (French PAL). Boot asks 50/60 Hz every time (60 Hz,
+then "Oui" to the screen test). Start → New profile → default name
+BURNOUT → OK → save profile: Oui → Profil 1 → "memory card N°1 is not
+formatted, format?" Oui (card 1 was verified all-0xFF first) → "Sauvegarde
+réussie". Ended with the site's Exit; relaunch → Load profile shows
+BURNOUT, saved 23/12/2026, in Profil 1. Card 1 is now formatted with that
+profile; card 2 is still blank. Guard: `/opt/pcsx2-extracted/AppRun` in
+`selkies-ps2`, plus the existing desktop `pgrep -if pcsx2` (case-insensitive:
+any host command line mentioning PCSX2 refuses; fails safe). Round trip
+identical. Eight consoles with site Restore; PS3 and Xbox 360 remain.

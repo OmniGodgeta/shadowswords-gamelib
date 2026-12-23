@@ -43,7 +43,7 @@ SYSTEMS = {
                     include=["Xenia/content/*", "Xenia/cache1/savegame*.bin"]),
     "ps3": dict(container="selkies-rpcs3", paths=[(f"{U}/.config/rpcs3/dev_hdd0/home/00000001/savedata", "savedata")]),
     "xbox": dict(container="selkies-xemu", proc="/opt/xemu-extracted/AppRun", paths=[(f"{U}/xbox-bios/xbox_hdd.qcow2", "xbox_hdd.qcow2")], keep=3),
-    "ps2": dict(container=None, paths=[(str(HOME / ".config/PCSX2/memcards"), "memcards")], desktop="pcsx2", guard="selkies-ps2"),
+    "ps2": dict(container=None, proc="/opt/pcsx2-extracted/AppRun", paths=[(str(HOME / ".config/PCSX2/memcards"), "memcards")], desktop="pcsx2", guard="selkies-ps2"),
     # Lichii runs as root in its container: files it made stay root-owned until
     # the next launch chowns them, so restore chowns first (chown=).
     "switch": dict(container=None, proc="/opt/lichii/AppRun", chown=f"{U}/.local/share/lichii/nand/user/save", paths=[(str(HOME / ".local/share/lichii/nand/user/save"), "save")], desktop="lichii", guard="selkies-citron"),

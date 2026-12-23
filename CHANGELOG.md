@@ -1,5 +1,10 @@
 # Changelog
 
+## PS2 save restore (2026-12-23, server only)
+- PS2 passed the save → quit → load check: Burnout 3 formatted the blank
+  memory card 1, saved a profile, and a relaunch after Exit loaded it. Its
+  stream page offers the owner Restore (eight consoles now).
+
 ## Big Screen save restore + battery-save autosave (2026-12-23, server/live)
 - Big Screen passed the save → quit → load check with RetroVerse Exit (Zelda:
   A Link to the Past), so its page offers the owner Restore too (seven).
