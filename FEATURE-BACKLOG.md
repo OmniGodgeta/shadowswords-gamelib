@@ -83,8 +83,13 @@ account), streamed GameCube/Wii and Dreamcast (kept per account, asked on
 launch). Live-checked on browser, GameCube and Dreamcast; Big Screen checked
 in a sandbox. That makes two streamed emulators, short of the three in "Done
 when". Wii shares Dolphin with GameCube; it is wired but was not run.
-**Left:** PS2 (PCSX2 would need its shared desktop settings changed, or a
-separate settings folder for the stream), a third streamed emulator, a live
+**PS2 (2026-12-23):** streamed PCSX2 has its own settings folder now, and
+the spot is kept on stop (checked live). The `-statefile` load with a
+`.p2s` name is deployed but **not yet checked live**: the first try used a
+`.state` name, which PCSX2 ignored, and the retry was blocked by a stuck
+Ollama runner holding ~16 GB VRAM. Check: launch Burnout 3, pick 60Hz on
+the first screen, Exit, launch again with Resume.
+**Left:** that PS2 check, a live
 Big Screen run, and labels on the phone app's device names.
 
 ---
