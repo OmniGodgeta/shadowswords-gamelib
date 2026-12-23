@@ -3455,7 +3455,38 @@ function rejoinStream(sys, own) {
       routeStream(sys);
     });
 }
-function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
+// RV-21: GameCube/Wii/Dreamcast keep where you stopped (per account). Ask
+// before starting when there is a spot to go back to.
+async function launchStream(sys, file, url, gameName, sysName, nowPlaying, resume) {
+  if (resume === undefined && file !== "es-de") {
+    const d = await streamRequest(`/stream/resume?sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(file)}`, { headers: authHdr() }).catch(() => null);
+    if (d?.resume) {
+      const pick = await askStreamResume(gameName, d.resume);
+      if (!pick) return;
+      resume = pick === "resume";
+    }
+  }
+  return launchStreamNow(sys, file, url, gameName, sysName, nowPlaying, !!resume);
+}
+function askStreamResume(gameName, r) {
+  return new Promise((done) => {
+    const d = new Date(r.at), today = new Date().toDateString() === d.toDateString();
+    const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const dlg = el("dialog", { className: "stream-dialog resume-dialog" });
+    const pick = (v) => { dlg.close(); dlg.remove(); done(v); };
+    const yes = el("button", { type: "button", className: "btn", textContent: "▶ Resume", onclick: () => pick("resume") });
+    dlg.append(el("h2", { textContent: gameName }),
+      el("p", { textContent: `Resume where you left off? Saved ${today ? `today at ${t}` : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${t}`}${r.device ? ` · ${r.device}` : ""}.` }),
+      el("p", { className: "hint", textContent: "Start fresh boots the game normally; the spot stays until your next session replaces it. In-game saves are not touched either way." }),
+      el("div", { className: "stream-actions" }, yes,
+        el("button", { type: "button", className: "btn btn-ghost", textContent: "Start fresh", onclick: () => pick("fresh") }),
+        el("button", { type: "button", className: "btn btn-ghost", textContent: "Cancel", onclick: () => pick(null) })));
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); pick(null); });
+    document.body.append(dlg);
+    dlg.showModal(); yes.focus();
+  });
+}
+function launchStreamNow(sys, file, url, gameName, sysName, nowPlaying, resume = false) {
   if (nowPlaying && !confirm(`${nowPlaying.who} is currently playing ${nowPlaying.name}. Launch ${gameName} and take over?`)) return;
   // Preparing stays in this tab. Opening about:blank first can background
   // this page and suspend the poller needed to navigate that empty window.
@@ -3483,7 +3514,7 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
   const quit = el("button", { className: "btn", textContent: "Cancel launch", type: "button" });
   const done = el("button", { className: "btn", textContent: "Close progress", type: "button", hidden: true, onclick: () => dialog.close() });
   const retry = el("button", { className: "btn btn-primary", textContent: "Try again", type: "button", hidden: true,
-    onclick: () => { dialog.close(); launchStream(sys, file, url, gameName, sysName, null); } });
+    onclick: () => { dialog.close(); launchStreamNow(sys, file, url, gameName, sysName, null, resume); } });
   const session = { cancelled: false, opened: false, closed: false, job: null, openUrl: "", streamToken: "" };
   const open = el("button", { className: "btn btn-primary", textContent: "Open game stream", type: "button", disabled: true, hidden: true });
   open.onclick = () => {
@@ -3541,7 +3572,7 @@ function launchStream(sys, file, url, gameName, sysName, nowPlaying) {
     message.setAttribute("role", "alert"); quit.hidden = true; retry.hidden = false; done.hidden = false;
   };
   session.request = streamRequest("/stream/launch", { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ sys, file, party: PARTY.id, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true }) });
+    body: JSON.stringify({ sys, file, party: PARTY.id, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true, resume }) });
   (async () => {
     const result = await session.request;
     if (!result.job) throw new Error("The launch service did not confirm a session. Refresh the page and try again.");
@@ -5897,13 +5928,27 @@ async function routePlayGame(sys, romParam, resume = false) {
     // Thumbnail capture reads the WebGL canvas back to the CPU, which stalls
     // the GPU for a frame. Only do it for an explicit save; a periodic
     // auto-save would be a visible hitch otherwise.
-    const canvas = shot && document.querySelector("#game canvas");
-    if (canvas && canvas.toBlob) {
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        fetch(slotUrl(slot) + "&shot=1", { method: "PUT", keepalive: true,
-          headers: { "content-type": "image/jpeg", ...tokenHdr(), ...authHdr() }, body: blob }).catch(() => {});
-      }, "image/jpeg", 0.72);
+    // Awaited, so Exit (RV-21) doesn't leave before the thumbnail is up.
+    // The core's own screenshot: reading the WebGL canvas back gives black
+    // (its buffer is cleared after each frame). Canvas only as a fallback.
+    if (shot) {
+      let blob = null;
+      try {
+        const png = typeof gm.screenshot === "function"
+          ? await Promise.race([gm.screenshot(), new Promise((r) => setTimeout(() => r(null), 1500))]) : null;
+        if (png && png.length) {
+          const bmp = await createImageBitmap(new Blob([png], { type: "image/png" }));
+          const c = document.createElement("canvas");
+          const sc = Math.min(1, 480 / bmp.width);
+          c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+          c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+          blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+        }
+      } catch { /* fall back below */ }
+      const canvas = !blob && document.querySelector("#game canvas");
+      if (canvas && canvas.toBlob) blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.72));
+      if (blob) await fetch(slotUrl(slot) + "&shot=1", { method: "PUT", keepalive: blob.size < 60000,
+        headers: { "content-type": "image/jpeg", ...tokenHdr(), ...authHdr() }, body: blob }).catch(() => {});
     }
     LS.set("lastCloudSave", { at: lastSaveAt, sys, file, slot });
       return true;
@@ -6058,7 +6103,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   // N64 getState() can block the browser while serializing its large core
   // memory. Never run it in lifecycle/background timers or while netplay is
   // active; N64 saves remain available only through an explicit user action.
-  const autoSave = () => n64 ? false : putSlot("auto", { shot: false });
+  const autoSave = (onExit = false) => n64 ? false : putSlot("auto", { shot: !!onExit });
   window.__emuAutoSave = autoSave;
 
   // play-stats ping + local playtime accounting
@@ -6347,7 +6392,18 @@ async function routePlayGame(sys, romParam, resume = false) {
       // N64 auto-resume is disabled because a stale/partial recovery state can
       // restore into a black screen and getState/loadState can block Chrome.
       if (hasCloudSave && !n64 && !LS.get("joinNp") && !window.__inNetplay) {
-        setTimeout(() => { if (!window.__inNetplay) cloudLoad("auto"); }, 800);
+        // RV-21: "Continue playing" already chose Resume; otherwise ask.
+        if (resume) setTimeout(() => { if (!window.__inNetplay) cloudLoad("auto"); }, 800);
+        else resumePrompt({ meta: slotUrl("auto") + "&meta=1", shot: slotUrl("auto") + "&shot=1",
+          resume: () => cloudLoad("auto"),
+          fresh: async () => {
+            // Keep the old resume point as a named slot before autosave replaces it.
+            try {
+              const buf = await fetch(slotUrl("auto"), { headers: authHdr() }).then((r) => r.ok ? r.arrayBuffer() : null);
+              if (buf) await fetch(slotUrl("before-fresh"), { method: "PUT", headers: { "content-type": "application/octet-stream", ...tokenHdr(), ...authHdr() }, body: buf });
+              toast("Starting fresh. Your old spot is kept as “before-fresh” under Load.");
+            } catch { toast("Starting fresh."); }
+          } });
       }
     }
     // stash this core's binary in the ssw-ejs cache so the native wrapper can
@@ -6412,7 +6468,73 @@ function _exitDest(hash) {
 }
 // Kill the player without touching the WASM core. getState()/pause() can freeze
 // the JS thread (N64/PSX especially), which is why "Exiting…" used to stick.
+// RV-21: "Resume where you left off?" card over a browser game. Resume is
+// focused and is picked by itself after 10 s; gamepad A = Resume, B = fresh.
+function resumePrompt({ meta, shot, resume, fresh }) {
+  const host = document.querySelector(".player");
+  if (!host || document.getElementById("resume-card")) return;
+  let secs = 10, timer = 0, raf = 0, closed = false;
+  const when = el("p", { className: "resume-when", textContent: "Checking your last spot…" });
+  const count = el("p", { className: "hint resume-count" });
+  const yes = el("button", { type: "button", className: "btn", textContent: "▶ Resume" });
+  const no = el("button", { type: "button", className: "btn btn-ghost", textContent: "Start fresh" });
+  const img = el("img", { className: "resume-shot", alt: "", hidden: true });
+  const card = el("div", { id: "resume-card", className: "resume-card", role: "dialog", ariaLabel: "Resume where you left off?" },
+    img, el("div", {}, el("h3", { textContent: "Resume where you left off?" }), when,
+      el("div", { className: "resume-btns" }, yes, no), count));
+  const close = (pick) => {
+    if (closed) return; closed = true;
+    clearInterval(timer); cancelAnimationFrame(raf); card.remove();
+    try { (pick === "fresh" ? fresh : resume)(); } catch { /* */ }
+  };
+  yes.onclick = () => close("resume");
+  no.onclick = () => close("fresh");
+  const stop = () => { clearInterval(timer); count.textContent = ""; };
+  card.addEventListener("pointerdown", stop);
+  card.addEventListener("keydown", (e) => { if (e.key === "Escape") close("fresh"); else stop(); });
+  host.append(card);
+  yes.focus({ preventScroll: true });
+  count.textContent = `Resuming in ${secs}…`;
+  timer = setInterval(() => { secs--; if (secs <= 0) close("resume"); else count.textContent = `Resuming in ${secs}…`; }, 1000);
+  // Gamepad: A resumes, B starts fresh (the game ignores both: it is reset or replaced).
+  const held = new Set([0, 1].filter((i) => [...(navigator.getGamepads?.() || [])].some((g) => g?.buttons[i]?.pressed)));
+  const poll = () => {
+    if (closed) return;
+    for (const g of navigator.getGamepads?.() || []) {
+      if (!g) continue;
+      for (const i of [0, 1]) {
+        const p = g.buttons[i]?.pressed;
+        if (p && !held.has(i)) return close(i === 0 ? "resume" : "fresh");
+        if (!p) held.delete(i);
+      }
+    }
+    raf = requestAnimationFrame(poll);
+  };
+  raf = requestAnimationFrame(poll);
+  fetch(meta, { headers: authHdr(), cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((m) => {
+    if (!m || closed) { when.textContent = ""; return; }
+    const d = new Date(m.at), today = new Date().toDateString() === d.toDateString();
+    const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    when.textContent = `Saved ${today ? `today at ${t}` : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${t}`}${m.device ? ` · ${m.device}` : ""}`;
+    if (m.shot) { img.src = shot + "&t=" + m.at; img.onload = () => { img.hidden = false; }; }
+  }).catch(() => { when.textContent = ""; });
+}
+
+// RV-21: one last resume state (with a thumbnail) before leaving, so Exit
+// loses nothing since the 15-second autosave. Capped at 3 s.
+let _exitSaving = false;
 function exitPlayer() {
+  if (!_exitSaving && window.__emuUp && typeof window.__emuAutoSave === "function" && !window.__pageUnloading) {
+    _exitSaving = true;
+    const b = document.querySelector(".player-bar .exit");
+    if (b) { b.textContent = "Saving…"; b.disabled = true; }
+    let done = false;
+    const go = () => { if (!done) { done = true; exitPlayer(); } };
+    setTimeout(go, 3000);
+    Promise.resolve().then(() => window.__emuAutoSave(true)).catch(() => {}).finally(go);
+    return;
+  }
+  _exitSaving = false;
   window.__emuUp = false;
   document.documentElement.classList.remove("playing");
   forgetSession();

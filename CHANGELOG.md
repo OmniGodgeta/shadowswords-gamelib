@@ -1,5 +1,44 @@
 # Changelog
 
+## 3.160 — Quick resume (RV-21) (2026-12-23)
+- **Browser games:** Exit now writes the resume state (with a thumbnail)
+  before leaving, so nothing since the last 15-second autosave is lost. The
+  next launch shows "Resume where you left off?" with the thumbnail, when
+  and on which device it was saved. Resume is picked by itself after 10 s,
+  gamepad A = Resume, B = Start fresh. Start fresh keeps the old spot as a
+  "before-fresh" slot under Load. "Continue playing" still resumes at once.
+  States now carry a label (`<slot>.json`: time + device).
+  - Fix: the core's own screenshot is used for the thumbnail; reading the
+    WebGL canvas gave a black image.
+  - Fix: a signed-in friend with no state of their own fell back to the
+    `_shared` pool (guests and pre-accounts saves). Now only guests and the
+    owner fall back to it (state load and the saves list).
+- **Big Screen:** RetroArch's resume state is on (`savestate_auto_save` /
+  `auto_load` + thumbnail). Return to ES-DE (SIGINT) and RetroVerse Exit
+  (SIGTERM) both write it. The states folder is swapped per account with
+  the saves, but kept out of the save backups. Start fresh = Restart in
+  RetroArch's menu.
+- **Streamed GameCube/Wii (Dolphin) and Dreamcast (Flycast):** when a game
+  stops, its spot is kept on this PC per account and game
+  (`stream-resume/<account|guest>/<sys>/`). For Dolphin, the server presses
+  Save State Slot 1 just before stopping and loads it with `-s`. Flycast
+  writes its auto state on exit, and the server moves it out after every
+  session, so nobody auto-loads another account's spot. The stream page
+  asks "Resume where you left off? / Start fresh / Cancel" before launching
+  (`GET /stream/resume`, launch body `resume`).
+- Checked:
+  - Browser (Dr. Mario): Exit in game, card with thumbnail, resumed into
+    the same round; Start fresh kept `before-fresh`.
+  - Big Screen: RetroArch in a sandbox on the Big Screen display wrote and
+    loaded the state on SIGINT and SIGTERM; the account swap of states was
+    checked in a sandbox copy.
+  - GameCube (MKDD, back on "How many players?") and Dreamcast (Crazy Taxi,
+    back in the ARCADE menu), live.
+  - The stream-page dialog on a phone-size screen.
+- Not yet: PS2 (PCSX2's settings are shared with the desktop and have no
+  save-state hotkey; left alone), the other streamed emulators, and a live
+  Big Screen run.
+
 ## Server — Separate saves per account on the remaining streamed consoles (RV-20) (2026-12-23)
 - Wii U, 3DS, PS3, Xbox 360, Switch and Big Screen now give each account
   its own saves (guests share one set). With GameCube, Dreamcast and PS2,

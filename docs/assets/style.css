@@ -2001,3 +2001,14 @@ body.lite .bar::after { animation: none; }
 .ra-name { font-size: 1.25rem; font-weight: 700; }
 .ra-badge { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--line); }
 .ra-me a.hint { color: inherit; text-decoration: underline; }
+
+/* RV-21: resume card over a browser game */
+.resume-card { position: absolute; z-index: 5; left: 50%; bottom: 8%; transform: translateX(-50%); width: min(560px, calc(100% - 24px));
+  display: flex; gap: 14px; align-items: center; padding: 14px 16px; background: rgba(16, 14, 12, .94); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); color: var(--text); }
+.resume-card h3 { margin: 0 0 4px; font-size: 17px; }
+.resume-when { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.resume-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.resume-count { margin: 8px 0 0; font-size: 12px; }
+.resume-shot { width: 128px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: #000; }
+@media (max-width: 480px) { .resume-shot { width: 84px; } }

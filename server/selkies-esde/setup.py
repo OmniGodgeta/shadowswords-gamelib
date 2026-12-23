@@ -128,6 +128,14 @@ if 'joypad_autoconfig_dir' not in lines:
 lines = cfg.read_text()
 if 'autosave_interval' not in lines:
     cfg.write_text(lines + 'autosave_interval = "10"\n')
+# RV-21 Quick resume: RetroArch writes <game>.state.auto when a game closes
+# (Return to ES-DE sends SIGINT, RetroVerse Exit SIGTERM; both quit cleanly)
+# and loads it at the next start. Start fresh = Restart in RetroArch's menu.
+lines = cfg.read_text()
+for key, val in [('savestate_auto_save', 'true'), ('savestate_auto_load', 'true'), ('savestate_thumbnail_enable', 'true')]:
+    if f'{key} =' not in lines:
+        lines += f'{key} = "{val}"\n'
+cfg.write_text(lines)
 for name in ['saves', 'states']:
     (profile / '.local/share/retroarch' / name).mkdir(parents=True, exist_ok=True)
 # RV-30: GX4000 cartridges only boot on cap32's Plus model, which needs

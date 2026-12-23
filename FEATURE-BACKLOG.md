@@ -77,6 +77,16 @@ PCSX2, Flycast; RPCS3's states are experimental) through their hotkeys.
 least three streamed consoles. States are per account (after RV-20), never
 replace in-game saves, and are labelled with game, time and device.
 
+**Done (3.160, 2026-12-23):** browser (save on Exit, Resume/Start fresh
+card with thumbnail, time and device), Big Screen (RetroArch auto state, per
+account), streamed GameCube/Wii and Dreamcast (kept per account, asked on
+launch). Live-checked on browser, GameCube and Dreamcast; Big Screen checked
+in a sandbox. That makes two streamed emulators, short of the three in "Done
+when". Wii shares Dolphin with GameCube; it is wired but was not run.
+**Left:** PS2 (PCSX2 would need its shared desktop settings changed, or a
+separate settings folder for the stream), a third streamed emulator, a live
+Big Screen run, and labels on the phone app's device names.
+
 ---
 
 ## Theme 2 — Phone play polish

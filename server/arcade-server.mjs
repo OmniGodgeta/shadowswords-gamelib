@@ -754,6 +754,20 @@ const slotOf = (u0) => (u0.searchParams.get("s") || "auto").replace(/[^a-z0-9_ -
 const stateDir = (ns, sys, rel) => path.join(STATES, ns, sys, Buffer.from(rel).toString("base64url"));
 const stateFile = (ns, sys, rel, slot) => path.join(stateDir(ns, sys, rel), (slot || "auto") + ".state");
 const shotFile = (ns, sys, rel, slot) => path.join(stateDir(ns, sys, rel), (slot || "auto") + ".jpg");
+// RV-21: label next to each state: when and on which device it was made.
+const metaFile = (ns, sys, rel, slot) => path.join(stateDir(ns, sys, rel), (slot || "auto") + ".json");
+function deviceLabel(ua) {
+  ua = String(ua || "");
+  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Windows/.test(ua) ? "Windows"
+    : /Mac OS X/.test(ua) ? "Mac" : /CrOS/.test(ua) ? "Chromebook" : /Linux/.test(ua) ? "Linux" : "";
+  if (/ShadowSwordsApp|RetroVerseApp/.test(ua)) return `RetroVerse app${os ? ` (${os})` : ""}`;
+  const br = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  return os ? `${br} on ${os}` : br;
+}
+// The "_shared" pool holds what was saved before accounts (the owner's) and
+// by guests. Only guests and the owner may fall back to it: a friend's
+// account never resumes someone else's state (RV-20/21).
+const sharedOk = (req) => { const u = userByToken(req); return !u || u.id === ownerAccountId(); };
 const SHOT_MAX = 512 * 1024;
 // RV-05: backups of a game's own save (EmulatorJS battery/memory-card file),
 // kept apart from save states: STATES/<ns>/<sys>/<b64>/game-<ms>.srm, newest 5.
@@ -882,7 +896,7 @@ function nsList(ns, shared) {
 function statesList(req, res) {
   const ns = nsFor(req);
   res.writeHead(200, { ...CORS, "content-type": "application/json", "cache-control": "no-store" })
-    .end(JSON.stringify(nsList(ns, true)));
+    .end(JSON.stringify(nsList(ns, sharedOk(req))));
 }
 
 function stateGet(req, res, sys, rel, u0) {
@@ -890,11 +904,18 @@ function stateGet(req, res, sys, rel, u0) {
   const ns = nsFor(req), slot = slotOf(u0);
   const wantShot = u0.searchParams.get("shot");
   const pick = (nspace) => wantShot ? shotFile(nspace, sys, rel, slot) : stateFile(nspace, sys, rel, slot);
-  let full = pick(ns), st;
+  let full = pick(ns), st, usedNs = ns;
   try { st = fs.statSync(full); }
   catch {
-    if (ns !== "_shared") { full = pick("_shared"); try { st = fs.statSync(full); } catch { /* */ } }
+    if (ns !== "_shared" && sharedOk(req)) { full = pick("_shared"); usedNs = "_shared"; try { st = fs.statSync(full); } catch { /* */ } }
     if (!st) { res.writeHead(404, CORS).end("no save"); return; }
+  }
+  if (u0.searchParams.get("meta")) {
+    let m = {};
+    try { m = JSON.parse(fs.readFileSync(metaFile(usedNs, sys, rel, slot), "utf8")); } catch { /* older state: no label */ }
+    jsonRes(res, 200, { at: m.at || st.mtimeMs, device: m.device || null, size: st.size,
+      shot: fs.existsSync(shotFile(usedNs, sys, rel, slot)) && fs.statSync(shotFile(usedNs, sys, rel, slot)).mtimeMs >= st.mtimeMs - 60000 });
+    return;
   }
   res.writeHead(200, { ...CORS, "content-type": wantShot ? "image/jpeg" : "application/octet-stream",
     "content-length": st.size, "cache-control": "no-store" });
@@ -916,7 +937,11 @@ function statePut(req, res, sys, rel, u0) {
   });
   req.on("end", () => {
     if (res.writableEnded) return;
-    try { fs.writeFileSync(full, Buffer.concat(chunks)); res.writeHead(200, { ...CORS, "content-type": "application/json" }).end('{"ok":true}'); }
+    try {
+      fs.writeFileSync(full, Buffer.concat(chunks));
+      if (!isShot) fs.writeFileSync(metaFile(nsFor(req), sys, rel, slotOf(u0)), JSON.stringify({ at: Date.now(), device: deviceLabel(req.headers["user-agent"]) }));
+      res.writeHead(200, { ...CORS, "content-type": "application/json" }).end('{"ok":true}');
+    }
     catch (e) { res.writeHead(500, CORS).end("write failed"); }
   });
 }
@@ -926,6 +951,7 @@ function stateDelete(req, res, sys, rel, u0) {
   const ns = nsFor(req), slot = slotOf(u0);
   try { fs.unlinkSync(stateFile(ns, sys, rel, slot)); } catch { /* already gone */ }
   try { fs.unlinkSync(shotFile(ns, sys, rel, slot)); } catch { /* */ }
+  try { fs.unlinkSync(metaFile(ns, sys, rel, slot)); } catch { /* */ }
   try { fs.rmdirSync(stateDir(ns, sys, rel)); } catch { /* not empty */ }
   res.writeHead(200, { ...CORS, "content-type": "application/json" }).end('{"ok":true}');
 }
@@ -1607,8 +1633,12 @@ const flycastMappingCmd = (() => {
   }
   return `mkdir -p ${dir} && ${files.join(" && ")} && chown -R 1000:1000 ${dir} 2>/dev/null; `;
 })();
+// RV-21: Flycast writes "<game>.state" on exit and loads it at start; the
+// server moves it per account (STREAM_RESUME). Re-added if the config is new.
+const FLYCAST_RESUME_CFG = "f=/home/ubuntu/.config/flycast/emu.cfg; touch $f; grep -q '^Dreamcast.AutoSaveState' $f || " +
+  "{ grep -q '^\\[config\\]' $f || printf '[config]\\n' >> $f; sed -i 's/^\\[config\\]$/[config]\\nDreamcast.AutoSaveState = yes\\nDreamcast.AutoLoadState = yes/' $f; }; chown 1000:1000 $f; ";
 const flycastLaunch = (p) =>
-  "mkdir -p /home/ubuntu/.local/share/flycast/data /home/ubuntu/.config/flycast && " + flycastMappingCmd +
+  "mkdir -p /home/ubuntu/.local/share/flycast/data /home/ubuntu/.config/flycast && " + FLYCAST_RESUME_CFG + flycastMappingCmd +
   // This Flycast build reads BIOS files from its data home itself, not data/
   // (Naomi failed with "cannot load BIOS naomi"; Dreamcast fell back to HLE).
   "for d in /home/ubuntu/.local/share/flycast/data /home/ubuntu/.local/share/flycast; do cp -n /opt/dc-bios/dc_boot.bin /opt/dc-bios/dc_flash.bin /opt/dc-bios/naomi.zip /opt/dc-bios/naomi2.zip /opt/dc-bios/awbios.zip \"$d/\" 2>/dev/null; done; " +
@@ -1661,7 +1691,7 @@ const STREAM_SYSTEMS = {
     exts: new Set([".iso", ".rvz", ".gcz", ".ciso", ".wbfs"]),
     url: DOLPHIN_URL,
     killPattern: "dolphin-emu",
-    launch: (p) => `DISPLAY=:20 nohup /opt/dolphin-extracted/AppRun -b -e '${p}' >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
+    launch: (p, extra = "") => `DISPLAY=:20 nohup /opt/dolphin-extracted/AppRun -b -e '${p}'${extra} >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
   },
   wii: {
     container: "selkies-dolphin",
@@ -1671,7 +1701,7 @@ const STREAM_SYSTEMS = {
     exts: new Set([".iso", ".rvz", ".gcz", ".ciso", ".wbfs"]),
     url: DOLPHIN_URL,
     killPattern: "dolphin-emu",
-    launch: (p) => `DISPLAY=:20 nohup /opt/dolphin-extracted/AppRun -b -e '${p}' >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
+    launch: (p, extra = "") => `DISPLAY=:20 nohup /opt/dolphin-extracted/AppRun -b -e '${p}'${extra} >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
   },
   xbox: {
     container: "selkies-xemu",
@@ -1928,6 +1958,60 @@ const STREAM_PROFILE_OK = new Set(["gc", "dreamcast", "ps2", "wiiu", "n3ds", "ps
 // streamed session, switch back to the owner's so the desktop sees theirs.
 const STREAM_PROFILE_HOME = new Set(["ps2", "switch"]);
 const STREAM_SAVES_DIR = path.join(DATA, "stream-saves");
+// ---- RV-21 Quick resume on streamed consoles ----
+// When a game stops, its state is kept on this PC per account and game:
+// stream-resume/<account|guest>/<sys>/<sha1(file)>.state (+ .json label).
+// The next launch of that game by that account can load it ("Resume").
+// Dolphin has no save-on-exit: the server presses Save State Slot 1
+// (Shift+F1) just before stopping it and loads the file with -s. Flycast
+// writes "<game>.state" itself on exit (AutoSaveState) and auto-loads it,
+// so that file is moved out after every session and only put back for the
+// account that resumes; nobody starts on another account's state.
+const STREAM_RESUME_DIR = path.join(DATA, "stream-resume");
+const DOLPHIN_RESUME = { kind: "hotkey", key: "shift+F1", dir: "/home/ubuntu/.local/share/dolphin-emu/StateSaves", arg: (f) => ` -s '${f}'` };
+const STREAM_RESUME = { gc: DOLPHIN_RESUME, wii: DOLPHIN_RESUME, dreamcast: { kind: "auto", dir: "/home/ubuntu/.local/share/flycast" } };
+const resumeFile = (acct, sys, file) => path.join(STREAM_RESUME_DIR, String(acct || "guest").replace(/[^A-Za-z0-9_-]/g, ""), sys,
+  crypto.createHash("sha1").update(String(file)).digest("hex") + ".state");
+const gameBase = (file) => path.basename(String(file)).replace(/\.[^.]+$/, "");
+function keepResume(job, src) {
+  const dest = resumeFile(job.account, job.sys, job.file);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  return dockerCall(["cp", `${STREAM_SYSTEMS[job.sys].container}:${src}`, dest + ".tmp"]).then((r) => {
+    if (r.error) { console.log(`stream resume: ${job.sys} copy failed`); return false; }
+    fs.renameSync(dest + ".tmp", dest);
+    fs.writeFileSync(dest.replace(/\.state$/, ".json"), JSON.stringify({ at: Date.now(), name: job.name, device: job.device || null }));
+    console.log(`stream resume: kept ${job.sys} ${job.account} ${String(job.name).slice(0, 60)}`);
+    return true;
+  });
+}
+// Before the emulator is stopped (hotkey emulators).
+async function streamResumeBefore(cfg, job) {
+  const r = job && STREAM_RESUME[job.sys];
+  if (!r || r.kind !== "hotkey" || !job.spawned || job.resumeKept) return;
+  const t0 = Math.floor(Date.now() / 1000);
+  const out = await dockerCall(["exec", cfg.container, "bash", "-c",
+    `DISPLAY=:20 xdotool key ${r.key}; for i in $(seq 1 40); do f=$(ls -t ${r.dir}/*.s01 2>/dev/null | head -1); ` +
+    `if [ -n "$f" ] && [ $(stat -c %Y "$f") -ge ${t0} ]; then a=$(stat -c %s "$f"); sleep 0.6; ` +
+    `if [ "$a" = "$(stat -c %s "$f")" ]; then mv "$f" /tmp/rv-resume-out.state; echo ok; exit 0; fi; fi; sleep 0.3; done; echo none`]);
+  if (String(out.stdout || "").trim() === "ok") job.resumeKept = await keepResume(job, "/tmp/rv-resume-out.state");
+  else console.log(`stream resume: ${job.sys} save-state key gave no file`);
+}
+// After it stopped (emulators that save on exit). Always clears their file.
+async function streamResumeAfter(cfg, job) {
+  const r = job && STREAM_RESUME[job.sys];
+  if (!r || r.kind !== "auto") return;
+  const src = `${r.dir}/${gameBase(job.file)}.state`;
+  if (job.spawned && !job.resumeKept) {
+    const has = await dockerCall(["exec", cfg.container, "test", "-s", src]);
+    if (!has.error) job.resumeKept = await keepResume(job, src);
+  }
+  await dockerCall(["exec", cfg.container, "bash", "-c", `rm -f ${r.dir}/*.state`]);
+}
+function resumeInfo(acct, sys, file) {
+  const f = resumeFile(acct, sys, file);
+  try { const st = fs.statSync(f); let m = {}; try { m = JSON.parse(fs.readFileSync(f.replace(/\.state$/, ".json"), "utf8")); } catch { /* */ }
+    return { at: m.at || st.mtimeMs, device: m.device || null, size: st.size }; } catch { return null; }
+}
 // The first account is the owner; before profiles, the live saves were theirs.
 function ownerAccountId() {
   const first = Object.values(accts().users).sort((a, b) => a.created - b.created)[0];
@@ -2115,7 +2199,8 @@ async function launchStreamGame(req, res, sys, body) {
   const partyId = String(body?.party || "");
   const launcher = userByToken(req);
   const job = { id, sys, name: game.name, phase: "checking", message: "Checking game files and emulator…", updated: Date.now(), cancelled: false, ownerCid, partyId: partyId || null,
-    who: launcher?.name ? String(launcher.name).slice(0, 40) : null };
+    who: launcher?.name ? String(launcher.name).slice(0, 40) : null,
+    account: launcher ? launcher.id : "guest", file: game.file, device: deviceLabel(req.headers["user-agent"]) };
   const asyncResponse = body?.async === true;
   let ownerToken = "";
   // A secured console that was blocked at startup (its container was still
@@ -2184,10 +2269,12 @@ async function launchStreamGame(req, res, sys, body) {
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     streamArmLaunch(cfg.container);
     jobState(job, "stopping", "Closing the previous game and allowing saves to finish…");
+    await streamResumeBefore(cfg, previous).catch(() => {});
     await streamTerminate(cfg);
     await streamDelay(3000);
     await streamTerminate(cfg, true);
     await streamDelay(1200);
+    await streamResumeAfter(cfg, previous).catch(() => {});
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (STREAM_PROFILE_OK.has(sys) && fs.existsSync(STREAM_SAVES_TOOL)) {
       // RV-20: swap in the launcher's own saves while no emulator runs.
@@ -2207,9 +2294,26 @@ async function launchStreamGame(req, res, sys, body) {
       job.saves = launcher ? "yours" : "guest";
       if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     }
+    let resumeArg = "";
+    const rz = STREAM_RESUME[sys];
+    if (rz) {
+      // RV-21: never leave a state for the wrong account to auto-load.
+      if (rz.kind === "auto") await dockerCall(["exec", cfg.container, "bash", "-c", `rm -f ${rz.dir}/*.state`]);
+      const hf = resumeFile(job.account, sys, game.file);
+      if (body?.resume === true && fs.existsSync(hf)) {
+        jobState(job, "starting", "Loading where you left off…");
+        const dest = rz.kind === "auto" ? `${rz.dir}/${gameBase(game.file)}.state` : "/tmp/rv-resume-in.state";
+        const cp = await dockerCall(["cp", hf, `${cfg.container}:${dest}`]);
+        if (!cp.error) {
+          await dockerCall(["exec", cfg.container, "chown", "1000:1000", dest]);
+          if (rz.arg) resumeArg = rz.arg(dest.replace(/'/g, `'\\''`));
+          job.resumed = true;
+        }
+      }
+    }
     jobState(job, "starting", "Starting the emulator…");
     const shellPath = containerPath.replace(/'/g, `'\\''`);
-    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath)]);
+    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath, resumeArg)]);
     if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
     job.spawned = Date.now();
@@ -2293,7 +2397,7 @@ function stopStreamEmulator(cfg, why) {
     if (job.phase !== "failed") jobState(job, "stopping", "Quitting the emulator…");
   }
   console.log(`stream idle: stopping ${cfg.container} (${why})`);
-  streamTerminate(cfg).then(() => {
+  streamResumeBefore(cfg, job).catch(() => {}).then(() => streamTerminate(cfg)).then(() => {
     setTimeout(() => {
       streamTerminate(cfg, true).then(async () => {
         const result = await streamProbe(cfg);
@@ -2304,6 +2408,7 @@ function stopStreamEmulator(cfg, why) {
           return;
         }
         delete streamNowPlaying[cfg.container];
+        await streamResumeAfter(cfg, job).catch(() => {});
         backupStreamSaves(cfg.container, savesStopReason(job), job);
         streamPlayDone(job);
         if (job) {
@@ -2342,6 +2447,7 @@ function watchIdleStreams() {
         if (streamNowPlaying[cfg.container]) {
           streamPlayDone(latestStreamJob.get(cfg.container));
           delete streamNowPlaying[cfg.container];
+          streamResumeAfter(cfg, latestStreamJob.get(cfg.container)).catch(() => {});
           backupStreamSaves(cfg.container, savesStopReason(latestStreamJob.get(cfg.container)), latestStreamJob.get(cfg.container));
         }
         return;
@@ -3402,6 +3508,14 @@ const server = http.createServer(async (req, res) => {
         if (!slot.sawViewer && !slot.quiesced && !slot.stopping) slot.holdUntil = Math.max(slot.holdUntil || 0, until);
       }
       jsonRes(res, 200, publicJob(job)); return;
+    }
+    if (P === "/stream/resume" && req.method === "GET") {
+      // RV-21: the caller's own resume point for one game (guests: the guest one).
+      const sys = u0.searchParams.get("sys") || "", file = u0.searchParams.get("file") || "";
+      if (!STREAM_RESUME[sys] || !file) { jsonRes(res, 200, { supported: false }); return; }
+      const u = userByToken(req);
+      jsonRes(res, 200, { supported: true, resume: resumeInfo(u ? u.id : "guest", sys, file) });
+      return;
     }
     if (P === "/stream/saves" && req.method === "GET") {
       const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];

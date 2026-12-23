@@ -48,7 +48,7 @@ SYSTEMS = {
     # Lichii runs as root in its container: files it made stay root-owned until
     # the next launch chowns them, so restore chowns first (chown=).
     "switch": dict(container=None, proc="/opt/lichii/AppRun", chown=f"{U}/.local/share/lichii/nand/user/save", paths=[(str(HOME / ".local/share/lichii/nand/user/save"), "save")], desktop="lichii", guard="selkies-citron"),
-    "bigscreen": dict(container=None, hostproc="retroverse-bigscreen-session", paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves"), "saves")], guard="selkies-esde"),
+    "bigscreen": dict(container=None, hostproc="retroverse-bigscreen-session", paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/saves"), "saves")], profile_paths=[(str(HOME / ".local/share/ssw-arcade/bigscreen/home/.local/share/retroarch/states"), "states")], guard="selkies-esde"),
 }
 # RV-20: consoles where each account has its own saves. Only these files are
 # swapped (relative to the snapshot layout); everything else stays shared.
@@ -76,7 +76,10 @@ PROFILE_FILES = {
     # Switch user saves (all Switch user ids). System saves stay shared.
     "switch": ["save/0000000000000000/*"],
     # Big Screen RetroArch saves. PPSSPP's system folders stay shared.
-    "bigscreen": ["saves/*"],
+    # + RV-21 resume states (states/<core>/<game>.state.auto); swapped per
+    # account but kept out of the save backups (profile_paths): large, and
+    # they change every session.
+    "bigscreen": ["saves/*", "states/*"],
 }
 PROFILE_SKIP = {
     "n3ds": ["Alber/SharedFiles/*"],
@@ -305,6 +308,7 @@ def profile_switch(sysid, account, owner=None):
     """
     import re
     cfg = SYSTEMS[sysid]
+    cfg = dict(cfg, paths=cfg["paths"] + cfg.get("profile_paths", []))
     if sysid not in PROFILE_FILES:
         return {"sys": sysid, "status": "refused", "error": "per-account saves are not enabled for this console"}
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", account or "") or (owner and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", owner)):
