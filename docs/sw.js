@@ -5,9 +5,9 @@
    ssw-data   : data/*.json, network-first, PERSISTS across version bumps (offline browse)
    ssw-ejs    : /emulatorjs/* core files, cache-first, PERSISTS (offline play)
    Never touched: /roms, /music, /states, search.json, cross-origin CDN, dynamic APIs */
-const VERSION = "ssw-v3.174";
-const SHELL = VERSION, DATA = "ssw-data", EJS_CACHE = "ssw-ejs";
-const KEEP = [SHELL, DATA, EJS_CACHE];
+const VERSION = "ssw-v3.175";
+const SHELL = VERSION, DATA = "ssw-data", EJS_CACHE = "ssw-ejs", CARRY = "ssw-carry";
+const KEEP = [SHELL, DATA, EJS_CACHE, CARRY];
 const SHELL_FILES = [
   "./", "./index.html", "./assets/app.js", "./assets/style.css",
   "./assets/img/logo.webp", "./assets/img/favicon.png", "./manifest.json",
@@ -39,11 +39,18 @@ self.addEventListener("fetch", (e) => {
   // self-hosted EmulatorJS core files — cache-first, refresh in bg
   if (u.pathname.startsWith("/emulatorjs/")) {
     e.respondWith(caches.open(EJS_CACHE).then((c) =>
-      c.match(req).then((hit) => {
+      // ignoreSearch: "Take with you" (RV-36) fetches the files without the
+      // ?v= EmulatorJS adds, and must still be found offline.
+      c.match(req, { ignoreSearch: true }).then((hit) => {
         const net = fetch(req).then((r) => { if (r.ok && r.status === 200) c.put(req, r.clone()); return r; })
           .catch(() => hit || R504());
         return hit || net;
       })));
+    return;
+  }
+  // RV-36: BIOS files of games taken with you: network first, kept copy offline.
+  if (u.pathname.startsWith("/roms/bios/")) {
+    e.respondWith(fetch(req).catch(() => caches.open(CARRY).then((c) => c.match(req)).then((m) => m || R504())));
     return;
   }
   // large / dynamic / API — never cache, let it hit the network (and fail plainly offline)

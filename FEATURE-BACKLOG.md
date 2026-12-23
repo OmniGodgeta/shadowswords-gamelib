@@ -457,6 +457,9 @@ launches, Coin label in Controls). Manuals not added (permission).
 Download a browser-playable game plus its save to the phone for offline play
 (the app already caches EmulatorJS). When back on the tailnet, sync the save
 up, with a conflict prompt when both sides changed.
+**Status (2026-12-23, site 3.175):** done for browser games (see CHANGELOG
+3.175). Not checked on the phone yet (the phone was busy with other agents);
+stream games can't go offline by nature.
 
 ### RV-37: guest and kids profiles
 A profile with a hand-picked or rating-filtered library, with no admin,

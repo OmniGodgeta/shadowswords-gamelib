@@ -2127,3 +2127,7 @@ body.lite .bar::after { animation: none; }
 .kid-game { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 14px; }
 .kid-admin h4 { margin: 12px 0 6px; }
 .kid-lock-card .hint { border: 0; padding: 0; margin: 6px 0 12px; max-width: none; }
+
+/* RV-36: take a game with you */
+.carry-pane { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.carry-pane .hint { margin: 0; }

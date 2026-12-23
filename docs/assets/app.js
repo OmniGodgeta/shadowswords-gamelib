@@ -5284,6 +5284,7 @@ async function routeGame(sysId, gid) {
   }
   if (AUTH.isAdmin) view.append(el("div", { className: "pane" }, kidLibButton(sysId, { ...g, file: offer === "stream" ? launchFile : g.file, name: catalogDisplayName(g) })));
   view.append(progressPanel(sysId, offer === "stream" ? launchFile : g.file, catalogDisplayName(g)));
+  if (offer === "browser" && "indexedDB" in window) view.append(carryPanel(sysId, g));
   // RV-16: other regions/revisions of an arcade game, folded into this entry.
   if (offer === "browser" && g.versions?.length) {
     view.append(el("details", { className: "pane versions" },
@@ -5537,11 +5538,13 @@ async function routePlaySystem(id) {
 //                "romcache" = downloaded catalog ROMs, LRU-capped, so a replay is instant.
 function idb() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open("ssw-arcade", 2);
+    const r = indexedDB.open("ssw-arcade", 3);
     r.onupgradeneeded = () => {
       const db = r.result;
       if (!db.objectStoreNames.contains("rom")) db.createObjectStore("rom");
       if (!db.objectStoreNames.contains("romcache")) db.createObjectStore("romcache");
+      // RV-36: games taken offline (with their game save), keyed "sys/file".
+      if (!db.objectStoreNames.contains("carry")) db.createObjectStore("carry");
     };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
@@ -5559,7 +5562,7 @@ async function romCacheEntries() {
     const out = [];
     os.openCursor().onsuccess = (e) => {
       const c = e.target.result;
-      if (c) { out.push({ key: c.key, size: c.value.size, t: c.value.t }); c.continue(); }
+      if (c) { out.push({ key: c.key, size: c.value.size, t: c.value.t, pin: !!c.value.pin }); c.continue(); }
       else res(out);
     };
   });
@@ -5576,8 +5579,13 @@ async function romCacheBySys() {
   return m;
 }
 async function romCacheClear() {
-  const os = await idbTx("romcache", "readwrite");
-  return new Promise((res) => { const q = os.clear(); q.onsuccess = res; q.onerror = res; });
+  // Games taken with you (RV-36) stay; remove those from their own list.
+  const keep = (await romCacheEntries().catch(() => [])).filter((x) => x.pin).map((x) => x.key);
+  if (!keep.length) {
+    const os = await idbTx("romcache", "readwrite");
+    return new Promise((res) => { const q = os.clear(); q.onsuccess = res; q.onerror = res; });
+  }
+  for (const x of await romCacheEntries().catch(() => [])) if (!x.pin) await idbDelIn("romcache", x.key).catch(() => {});
 }
 // the service worker's EmulatorJS core-file cache (populated as you play)
 async function ejsCacheStats() {
@@ -5641,8 +5649,10 @@ window.sswCores = async () => {
   return [...cores].sort();
 };
 async function romCacheEvict(need) {
-  let items = (await romCacheEntries().catch(() => [])).sort((a, b) => a.t - b.t);
-  let total = items.reduce((n, x) => n + x.size, 0);
+  const all = await romCacheEntries().catch(() => []);
+  let total = all.reduce((n, x) => n + x.size, 0);
+  // RV-36: games taken with you are never evicted (they still count).
+  let items = all.filter((x) => !x.pin).sort((a, b) => a.t - b.t);
   while (total + need > ROM_CACHE_CAP && items.length) {
     const v = items.shift();
     await idbDelIn("romcache", v.key).catch(() => {});
@@ -5716,6 +5726,247 @@ async function offlineDownload(sys, games) {
     bar.firstChild.style.width = (done / list.length * 100).toFixed(1) + "%";
   }
   if (!cancel) { o.remove(); toast(`✅ ${sysName(sys)} saved for offline (${done} games, ${fmtBytes(bytes)})`); }
+}
+// ---- RV-36: take a game with you ------------------------------------------
+// "Take with you" keeps a browser game playable with no connection: the ROM
+// (pinned, never evicted), the emulator files, its BIOS, the console's browse
+// data and the newest game save from the server. Saves made away from home
+// are kept here too and sent back once the server answers; if the server's
+// copy also changed meanwhile, you pick which one wins (the other is kept as
+// a backup under ⟲ Restore game save, the server keeps the last five).
+const carryKeyOf = (sys, file) => sys + "/" + file;
+const carryGet = (sys, file) => idbGetIn("carry", carryKeyOf(sys, file)).catch(() => null);
+const carryPut = (rec) => idbPutIn("carry", carryKeyOf(rec.sys, rec.file), rec);
+async function carryAll() {
+  try {
+    const os = await idbTx("carry", "readonly");
+    return await new Promise((res) => {
+      const out = [];
+      os.openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { out.push(c.value); c.continue(); } else res(out); };
+    });
+  } catch { return []; }
+}
+// An all-0x00 / all-0xFF save is what a core writes before the game ever
+// saved: never treat it as a save to keep or upload.
+const srmBlank = (u8) => { if (!u8?.length) return true; const f = u8[0]; if (f !== 0 && f !== 255) return false; for (let i = 1; i < u8.length; i++) if (u8[i] !== f) return false; return true; };
+const carryHash = (u8) => { let h = 2166136261; for (let i = 0; i < u8.length; i++) h = Math.imul(h ^ u8[i], 16777619); return `${u8.length}:${h >>> 0}`; };
+const carrySrmUrl = (sys, file, v) => stateKey(sys, file) + "?kind=srm" + (v ? "&v=" + v : "");
+// Newest server version of the game save: {v} (0 = none). Throws when offline.
+async function carryNewest(sys, file) {
+  const r = await fetch(carrySrmUrl(sys, file), { method: "HEAD", headers: { ...tokenHdr(), ...authHdr() }, cache: "no-store" });
+  if (r.status === 404) return { v: 0 };
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return { v: Number(r.headers.get("x-srm-version")) || 0 };
+}
+async function carryDownloadSrm(sys, file) {
+  const r = await fetch(carrySrmUrl(sys, file), { headers: { ...tokenHdr(), ...authHdr() }, cache: "no-store" });
+  if (r.status === 404) return { v: 0, bytes: null };
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return { v: Number(r.headers.get("x-srm-version")) || 0, bytes: new Uint8Array(await r.arrayBuffer()) };
+}
+async function carryUploadSrm(sys, file, u8) {
+  const r = await fetch(carrySrmUrl(sys, file), { method: "PUT", headers: { "content-type": "application/octet-stream", ...tokenHdr(), ...authHdr() }, body: u8 });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return (await r.json().catch(() => ({}))).v || 0;
+}
+function carryEmuFiles(core) {
+  const cn = EJS_LIBRETRO[core] || core;
+  return ["loader.js", "emulator.min.js", "emulator.min.css", "localization/en-US.json", "compression/extract7z.js",
+    "compression/extractzip.js", `cores/reports/${cn}.json`, `cores/${cn}-wasm.data`, `cores/${cn}-legacy-wasm.data`]
+    .map((f) => "/emulatorjs/" + f);
+}
+async function takeWithYou(sys, g) {
+  const file = g.file, name = catalogDisplayName(g);
+  let stop = false;
+  const bar = el("div", { className: "dl-bar" }, el("i"));
+  const stat = el("div", { className: "hint", style: "margin:10px 0" }, "Getting ready…");
+  const o = el("div", { id: "help-overlay" }, el("div", { className: "help-card", style: "min-width:300px" },
+    el("h3", { textContent: `Taking ${name} with you` }),
+    el("p", { className: "hint", style: "margin:0 0 8px", textContent: "The game, its emulator and your game save are kept in this browser so it plays with no connection." }),
+    stat, bar, el("button", { className: "btn btn-ghost", style: "margin-top:12px", textContent: "Cancel", onclick: () => { stop = true; o.remove(); } })));
+  uiRoot().append(o);
+  const step = (txt, pct) => { stat.textContent = txt; bar.firstChild.style.width = pct + "%"; };
+  try {
+    try { await navigator.storage?.persist?.(); } catch { /* best effort */ }
+    await getSystems().catch(() => {});
+    const m = meta(sys);
+    let core = m.core || EXT_CORE[file.split(".").pop().toLowerCase()];
+    const gameCore = await gameCoreFor(sys, file).catch(() => null);
+    if (gameCore) core = gameCore;
+    if (!core) throw new Error("this console has no browser emulator");
+    step("Downloading the game…", 5);
+    const key = carryKeyOf(sys, file);
+    const hit = await idbGetIn("romcache", key).catch(() => null);
+    let size = hit?.blob?.size || 0;
+    if (!hit?.blob || hit.blob.size !== (Number(hit.size) || hit.blob.size)) {
+      const resp = await fetch(ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/"));
+      if (!resp.ok) throw new Error("the game download failed (HTTP " + resp.status + ")");
+      const blob = await resp.blob();
+      if (blob.size > ROM_CACHE_MAX_ITEM) throw new Error(`the game is too big to keep (${fmtBytes(blob.size)})`);
+      if (stop) return;
+      await romCacheEvict(blob.size);
+      await idbPutIn("romcache", key, { blob, size: blob.size, t: Date.now(), pin: true });
+      size = blob.size;
+    } else await idbPutIn("romcache", key, { ...hit, t: Date.now(), pin: true });
+    if (stop) return;
+    step("Getting the emulator…", 45);
+    const files = carryEmuFiles(core);
+    for (const [i, u] of files.entries()) {
+      if (stop) return;
+      await fetch(u).catch(() => null);           // through the service worker, which keeps it
+      step("Getting the emulator…", 45 + Math.round((i + 1) / files.length * 30));
+    }
+    if (m.bios && "caches" in window) {
+      const arcade = ARCADE_CORES.has(core);
+      const u = ROM_BASE + "bios/" + encodeURIComponent(m.bios) + (arcade && /\.zip$/i.test(m.bios) ? "?wrap=1" : "");
+      const r = await fetch(u).catch(() => null);
+      if (r?.ok) await (await caches.open("ssw-carry")).put(u, r);
+    }
+    await warmOfflineData(sys);
+    step("Getting your game save…", 85);
+    const old = await carryGet(sys, file);
+    const srv = await carryDownloadSrm(sys, file).catch(() => ({ v: 0, bytes: null }));
+    if (stop) return;
+    await carryPut({ sys, file, name, img: g.img || "", core, size, at: Date.now(),
+      baseV: srv.v, srm: srv.bytes, local: old?.local || null, localHash: old?.localHash || "", localAt: old?.localAt || 0,
+      // The server copy only fills a device with no save of its own (carrySeed);
+      // a save already here may be newer than its last backup.
+      dirty: !!old?.dirty, useServer: false, seeded: false });
+    step("Ready", 100);
+    o.remove();
+    toast(`📥 ${name} is with you${srv.bytes ? " (game save included)" : ""}. It plays with no connection.`);
+  } catch (e) {
+    o.remove();
+    toast(`Couldn't take it with you: ${e?.message || "server unavailable"}`);
+  }
+}
+async function carryRemove(sys, file) {
+  const rec = await carryGet(sys, file);
+  if (rec?.dirty && !(await carrySync({ only: carryKeyOf(sys, file) }))) {
+    if (!confirm("This game's latest save hasn't reached the server yet. Remove it from your offline games anyway? The save stays in this browser's emulator.")) return false;
+  }
+  await idbDelIn("carry", carryKeyOf(sys, file)).catch(() => {});
+  const hit = await idbGetIn("romcache", carryKeyOf(sys, file)).catch(() => null);
+  if (hit) await idbPutIn("romcache", carryKeyOf(sys, file), { ...hit, pin: false }).catch(() => {});
+  return true;
+}
+// Player hooks. Start: a fresh device gets the kept save; "keep the
+// server's" (conflict) replaces the local one once.
+function carrySeed(sys, file) {
+  carryGet(sys, file).then((rec) => {
+    const gm = window.EJS_emulator?.gameManager;
+    if (!rec || !gm?.FS || typeof gm.getSaveFilePath !== "function") return;
+    const path = gm.getSaveFilePath();
+    const exists = gm.FS.analyzePath(path).exists;
+    let blank = true;
+    try { blank = !exists || srmBlank(gm.FS.readFile(path)); } catch { /* unreadable = none */ }
+    const bytes = rec.useServer ? rec.srm : (blank ? (rec.local || rec.srm) : null);
+    if (!bytes || !bytes.length) { if (rec.useServer) { rec.useServer = false; carryPut(rec).catch(() => {}); } return; }
+    let cp = "";
+    for (const part of path.split("/").slice(0, -1)) { if (!part) continue; cp += "/" + part; if (!gm.FS.analyzePath(cp).exists) gm.FS.mkdir(cp); }
+    if (exists) gm.FS.unlink(path);
+    gm.FS.writeFile(path, bytes);
+    gm.loadSaveFiles?.();
+    gm.restart?.();
+    rec.useServer = false; rec.seeded = true;
+    carryPut(rec).catch(() => {});
+    toast("Game save loaded from your offline copy");
+  }).catch(() => {});
+}
+// Every game save EmulatorJS writes (every 30 s) is also kept with the game.
+function carryNote(sys, file, u8) {
+  if (!u8?.length || NP.role === "guest" || srmBlank(u8)) return;
+  carryGet(sys, file).then((rec) => {
+    if (!rec) return;
+    const h = carryHash(u8);
+    if (h === rec.localHash) return;
+    Object.assign(rec, { local: new Uint8Array(u8), localHash: h, localAt: Date.now(), dirty: true });
+    return carryPut(rec);
+  }).catch(() => {});
+}
+// The player's own backup reached the server: that version is now the base.
+function carrySynced(sys, file, v, u8) {
+  if (!v) return;
+  carryGet(sys, file).then((rec) => {
+    if (!rec) return;
+    rec.baseV = v;
+    if (u8 && rec.localHash === carryHash(u8)) rec.dirty = false;
+    return carryPut(rec);
+  }).catch(() => {});
+}
+function carryAsk(rec, serverV) {
+  return new Promise((done) => {
+    const t = (ms) => new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const dlg = el("dialog", { className: "stream-dialog" });
+    const pick = (v) => { dlg.close(); dlg.remove(); done(v); };
+    dlg.append(el("h2", { textContent: rec.name }),
+      el("p", { textContent: `The game save changed on this device (${t(rec.localAt)}) and on the server (${t(serverV)}). Which one do you keep?` }),
+      el("p", { className: "hint", textContent: "The other one is kept as a backup: ⟲ Restore game save in the game's save menu." }),
+      el("div", { className: "stream-actions" },
+        el("button", { type: "button", className: "btn", textContent: "Keep this device's", onclick: () => pick("local") }),
+        el("button", { type: "button", className: "btn btn-ghost", textContent: "Keep the server's", onclick: () => pick("server") }),
+        el("button", { type: "button", className: "btn btn-ghost", textContent: "Later", onclick: () => pick(null) })));
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); pick(null); });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}
+let carrySyncing = null;
+// Send kept saves back and refresh kept server copies. true = all in sync.
+function carrySync({ only } = {}) {
+  if (carrySyncing) return carrySyncing;
+  carrySyncing = (async () => {
+    let clean = true;
+    for (const rec of await carryAll()) {
+      if (only && carryKeyOf(rec.sys, rec.file) !== only) continue;
+      if (window.__emuUp && location.hash.includes(encodeURIComponent(rec.file))) continue;   // the player handles it
+      let newest;
+      try { newest = await carryNewest(rec.sys, rec.file); } catch { return false; }   // offline: try later
+      try {
+        if (rec.dirty && rec.local) {
+          let choice = "local";
+          if (newest.v > (rec.baseV || 0)) choice = await carryAsk(rec, newest.v);
+          if (!choice) { clean = false; continue; }
+          if (choice === "local") rec.baseV = await carryUploadSrm(rec.sys, rec.file, rec.local);
+          else {
+            const srv = await carryDownloadSrm(rec.sys, rec.file);
+            await carryUploadSrm(rec.sys, rec.file, rec.local);           // this device's copy becomes a backup
+            const vv = await carryUploadSrm(rec.sys, rec.file, srv.bytes);   // the server's stays newest
+            Object.assign(rec, { srm: srv.bytes, baseV: vv, useServer: true, local: null, localHash: "" });
+          }
+          rec.dirty = false;
+          await carryPut(rec);
+        } else if (newest.v > (rec.baseV || 0)) {
+          const srv = await carryDownloadSrm(rec.sys, rec.file);       // played elsewhere: keep the newer copy
+          Object.assign(rec, { srm: srv.bytes, baseV: srv.v, useServer: !!srv.bytes });
+          await carryPut(rec);
+        }
+      } catch { clean = false; }
+    }
+    return clean;
+  })().finally(() => { carrySyncing = null; });
+  return carrySyncing;
+}
+addEventListener("online", () => { carrySync().catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && navigator.onLine) carrySync().catch(() => {}); });
+setTimeout(() => { carrySync().catch(() => {}); }, 6000);
+function carryPanel(sys, g) {
+  const box = el("div", { className: "pane carry-pane" });
+  const draw = async () => {
+    const rec = await carryGet(sys, g.file);
+    if (!rec) {
+      box.replaceChildren(el("button", { type: "button", className: "btn btn-ghost", textContent: "📥 Take with you",
+        title: "Keep this game and its save on this device to play with no connection",
+        onclick: async () => { await takeWithYou(sys, g); draw(); } }),
+        el("span", { className: "hint", textContent: " Plays with no connection; the save syncs when you're back." }));
+      return;
+    }
+    const status = rec.dirty ? "save waiting to sync" : "save in sync";
+    box.replaceChildren(el("span", { textContent: `📥 With you · ${status}` }), " ",
+      el("button", { type: "button", className: "btn btn-ghost", textContent: "Remove", onclick: async () => { if (await carryRemove(sys, g.file)) draw(); } }));
+  };
+  draw();
+  return box;
 }
 const fmtBytes = (n) => !n ? "0 KB"
   : n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB"
@@ -6240,7 +6491,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   let srmLastHash = "", srmLastAt = 0, srmBusy = false, srmLastOkAt = 0;
   const srmLabel = () => srmLastOkAt ? `Game save backed up ${new Date(srmLastOkAt).toLocaleTimeString()}` : "Game save not backed up yet this session";
   const srmUpload = async (u8, { force = false, keepalive = false } = {}) => {
-    if (!key || !u8 || !u8.length || NP.role === "guest") return false;
+    if (!key || !u8 || !u8.length || NP.role === "guest" || srmBlank(u8)) return false;   // blank = never saved
     const h = srmHash(u8);
     if (!force && (h === srmLastHash || srmBusy || Date.now() - srmLastAt < 60000)) return false;
     srmBusy = true; srmLastAt = Date.now();
@@ -6248,6 +6499,7 @@ async function routePlayGame(sys, romParam, resume = false) {
       const r = await fetch(srmUrl(), { method: "PUT", keepalive: keepalive && u8.length < 60000,
         headers: { "content-type": "application/octet-stream", ...tokenHdr(), ...authHdr() }, body: u8 });
       if (!r.ok) return false;
+      carrySynced(sys, file, (await r.clone().json().catch(() => ({}))).v, u8);
       srmLastHash = h; srmLastOkAt = Date.now();
       LS.set("lastSrmBackup", { sys, file, at: srmLastOkAt });
       return true;
@@ -6397,7 +6649,8 @@ async function routePlayGame(sys, romParam, resume = false) {
       }
       if (emu && !emu.__sswSrmHook && typeof emu.on === "function") {
         emu.__sswSrmHook = true;
-        emu.on("saveSaveFiles", (u8) => { try { window.__sswSrmAuto?.(u8); } catch { /* */ } });
+        emu.on("saveSaveFiles", (u8) => { try { window.__sswSrmAuto?.(u8); } catch { /* */ } try { carryNote(sys, file, u8); } catch { /* */ } });
+        if (sys !== "upload" && NP.role !== "guest") carrySeed(sys, file);   // RV-36
       }
     } catch { /* */ }
     ptStart = Date.now();
@@ -8601,14 +8854,34 @@ async function routeSaves() {
   if (typeof saveResolve !== "undefined") hydrateCovers(saveResolve);
 }
 
+// RV-36: the games taken with you, with their save status.
+function carryListEl() {
+  const box = el("div", {}, el("p", { className: "hint", style: "margin:0", textContent: "Loading…" }));
+  carryAll().then((recs) => {
+    if (!recs.length) { box.replaceChildren(el("p", { className: "hint", style: "margin:0", textContent: "None yet. On a game's page, tap 📥 Take with you: the game and its save then play with no connection, and the save syncs when you're back." })); return; }
+    const list = el("div", { className: "set-list" }, ...recs.sort((a, b) => b.at - a.at).map((r) => {
+      const rm = el("button", { className: "btn btn-ghost", textContent: "Remove", onclick: async (e) => { e.preventDefault(); if (await carryRemove(r.sys, r.file)) routeCache(); } });
+      return el("div", { className: "set-row" },
+        el("a", { href: launchHref(r.sys, r.file, true, false), style: "flex:1;color:inherit;text-decoration:none" },
+          el("div", { textContent: r.name }),
+          el("div", { className: "hint", textContent: `${sysName(r.sys)} · ${fmtBytes(r.size)} · ${r.dirty ? "save waiting to sync" : (r.srm || r.local) ? "save in sync" : "no save yet"}` })),
+        rm);
+    }));
+    const sync = el("button", { className: "btn btn-ghost", style: "margin-top:10px", textContent: "Sync saves now",
+      onclick: async () => { toast((await carrySync()) ? "Saves are in sync" : "Some saves couldn't sync yet"); routeCache(); } });
+    box.replaceChildren(list, sync);
+  });
+  return box;
+}
 async function routeCache() {
   ++state.render;
   document.title = "Offline & cache — RetroVerse";
+  await getSystems().catch(() => {});   // console names, not ids (works offline from the data cache)
   const [st, ejs, bySys] = await Promise.all([romCacheStats(), ejsCacheStats(), romCacheBySys().catch(() => ({}))]);
   const pct = Math.min(100, st.bytes / ROM_CACHE_CAP * 100);
   const bar = el("div", { className: "dl-bar" }, el("i", { style: `width:${pct.toFixed(1)}%` }));
   const clearBtn = el("button", { className: "btn btn-ghost", textContent: "Clear ROM cache" });
-  clearBtn.onclick = async () => { await romCacheClear(); toast("ROM cache cleared"); routeCache(); };
+  clearBtn.onclick = async () => { await romCacheClear(); toast("ROM cache cleared (games taken with you stay)"); routeCache(); };
   const clearEjs = el("button", { className: "btn btn-ghost", textContent: "Clear emulator files" });
   clearEjs.onclick = async () => { await ejsCacheClear(); toast("Emulator cache cleared"); routeCache(); };
   const tokIn = el("input", { type: "password", placeholder: "access token (only if the site is public)",
@@ -8623,6 +8896,8 @@ async function routeCache() {
     el("p", { className: "hint", style: "margin:0 0 6px", textContent: `${st.count} ROM${st.count === 1 ? "" : "s"} cached · ${fmtBytes(st.bytes)} used` }),
     bar,
     el("div", { style: "margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap" }, clearBtn),
+
+    section("Taken with you", carryListEl()),
 
     section("Saved for offline", (() => {
       const rows = Object.entries(bySys).sort((a, b) => b[1] - a[1]).slice(0, 24)

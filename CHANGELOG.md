@@ -4,6 +4,33 @@
 
 
 
+## 3.175 — take a game with you (RV-36) (2026-12-23)
+- Game pages of browser-playable games have **📥 Take with you**: the ROM
+  (pinned in the ROM cache: never evicted, kept by "Clear ROM cache"), the
+  emulator files for its core, its BIOS (new SW cache `ssw-carry`, served for
+  `/roms/bios/` when the network fails), the console's browse data and the
+  newest game save from the server. Stored in IndexedDB store `carry`
+  (`ssw-arcade` DB v3), keyed `sys/file`.
+- Offline, the game starts with the kept save when this device has none of
+  its own (`carrySeed` on game start). Every game save EmulatorJS writes is
+  kept with the game too (`carryNote`), marked "waiting to sync".
+- Back online (`online` event, page visible, 6 s after load, or "Sync saves
+  now"), waiting saves are uploaded. If the server's copy changed meanwhile
+  you choose: keep this device's (server's stays as a backup) or keep the
+  server's (this device's is uploaded first as a backup, then the server's
+  is re-uploaded so it stays newest, and replaces the local save on the next
+  start). Not dirty but played elsewhere: the newer server save is pulled.
+- Offline & cache page: "Taken with you" list (status, Remove, Sync saves
+  now); console names instead of ids there.
+- SW: EmulatorJS files match with `ignoreSearch`.
+- Fix (older behaviour): an all-zero/all-0xFF game save (what a core writes
+  before the game ever saved) is no longer backed up. Leaving a game on a
+  new device used to make that blank file the server's newest backup.
+- Tested in a browser against the sandbox server (14/14): take with you,
+  ROM pinned, boot offline, kept save loaded, offline save kept, upload when
+  back online, conflict → keep device's, conflict → keep server's (device
+  copy kept as a backup), next start applies the server's copy, offline page.
+
 ## 3.174 — streams start their stopped container; no stale take-over question (2026-12-23)
 - A launch on a console whose container was stopped (RetroVerse started
   before its containers were up, or a container stopped by hand) failed with
