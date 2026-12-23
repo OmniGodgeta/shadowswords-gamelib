@@ -6343,6 +6343,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     // no duplicate Portrait control in the top player menu.
     setLandscape(true);
     applyPadPreset(sys);
+    if (core === "psx") psxPositionalPad(window.EJS_emulator);
     // RV-23: the pad's buttons appear a moment after boot; place them then,
     // and again whenever the phone turns (each orientation has its own layout).
     [300, 1500].forEach((t) => setTimeout(() => applyPadArrange(sys), t));
@@ -6891,6 +6892,23 @@ const PSX_VPAD = [
   { type: "button", text: "Start", id: "start", location: "center", left: 60, fontSize: 15, block: true, input_value: 3 },
   { type: "button", text: "Select", id: "select", location: "center", left: -5, fontSize: 15, block: true, input_value: 2 },
 ];
+// Owner decision 2026-12-23: PlayStation games use matching positions on a
+// controller (✕ is ✕). EmulatorJS binds by name (RetroPad B <- the pad's
+// "B", i.e. ○), which crossed ✕/○ and □/△. Rebind players whose four face
+// buttons are still EmulatorJS's defaults; custom bindings are left alone.
+// The defaults are changed too, so "Reset to defaults" stays positional.
+const EJS_NAMED_FACE = { 0: "BUTTON_2", 1: "BUTTON_4", 8: "BUTTON_1", 9: "BUTTON_3" };
+const PSX_POSITIONAL_FACE = { 0: "BUTTON_1", 1: "BUTTON_3", 8: "BUTTON_2", 9: "BUTTON_4" };
+function psxPositionalPad(emu) {
+  if (!emu || !emu.controls) return 0;
+  const isNamed = (c) => c && Object.entries(EJS_NAMED_FACE).every(([id, v]) => c[id]?.value2 === v);
+  const fix = (c) => { for (const [id, v] of Object.entries(PSX_POSITIONAL_FACE)) c[id] = Object.assign({}, c[id], { value2: v }); };
+  try { if (emu.defaultControllers) { emu.defaultControllers = JSON.parse(JSON.stringify(emu.defaultControllers)); Object.values(emu.defaultControllers).forEach((c) => isNamed(c) && fix(c)); } } catch { /* */ }
+  let n = 0;
+  for (const c of Object.values(emu.controls)) if (isNamed(c)) { fix(c); n++; }
+  if (n) { try { emu.setupKeys?.(); emu.checkGamepadInputs?.(); emu.saveSettings?.(); } catch { /* */ } }
+  return n;
+}
 // Consoles EmulatorJS has its own touch pad for (EJS_controlScheme values).
 const EJS_SCHEMES = new Set(["gba", "gb", "nes", "n64", "nds", "snes", "segaMD", "segaCD", "sega32x", "segaMS", "segaGG",
   "segaSaturn", "atari2600", "atari7800", "lynx", "jaguar", "vb", "3do", "pce", "ngp", "ws", "coleco", "pcfx"]);

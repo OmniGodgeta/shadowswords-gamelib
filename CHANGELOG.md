@@ -1,6 +1,17 @@
 # Changelog
 
 
+
+## 3.162 — PS1: a PlayStation pad's buttons match (2026-12-23)
+- Owner decision: PlayStation games use matching positions on a controller.
+  EmulatorJS binds by name (the core's B, which is PS1 ✕, came from the
+  pad's "B", which is ○ on a PS5 pad), so ✕/○ and □/△ were crossed.
+  `psxPositionalPad()` rebinds, at each PS1 boot, every player whose four
+  face buttons are still EmulatorJS's defaults (custom bindings untouched),
+  saves it, and changes the defaults so "Reset to defaults" stays
+  positional. Checked with a simulated DualSense: ✕ ○ □ △ each reached the
+  core as the same button. Other consoles are unchanged.
+
 ## 3.161 — Arrange the touch pad, button cards, fixed touch pads (RV-23) (2026-12-23)
 - Browser games: Input settings → Pad layout… → **Arrange buttons…** opens
   an edit layer over the game. Drag any button, the D-pad or a whole area;

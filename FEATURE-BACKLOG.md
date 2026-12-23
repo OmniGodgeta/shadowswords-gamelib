@@ -152,9 +152,8 @@ headless browser; not yet on the S24 Ultra.
   System touch pad (2 buttons, no A); PS1's touch face buttons were all in
   the wrong places with Xbox letters and no shoulders; the Input settings
   diagram mislabelled Genesis, N64, NGP, Coleco, Jaguar and 3DO buttons.
-- **Owner question:** EmulatorJS maps a controller by button name, so on a
-  PS5 pad PS1's ✕ is the pad's ○ (and N64 A is ○). Left as is until the
-  owner decides.
+- PS1 controller mapping is positional since 3.162 (owner OK 2026-12-23):
+  ✕ is ✕. Other consoles keep EmulatorJS's by-name mapping (N64 A is ○).
 
 ---
 
