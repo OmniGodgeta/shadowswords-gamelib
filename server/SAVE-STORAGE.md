@@ -346,3 +346,22 @@ PARAM.SFO, ICON0), then the display-area setup (Cross = save). Site Exit,
 relaunch: straight to the collection menu with neither prompt. Guard
 `/opt/AppDir/AppRun.wrapped` (the AppImage's argv[0]). LittleBigPlanet was not
 booted. Round trip identical. Nine consoles; Xbox 360 remains.
+
+## Xbox 360 could not save at all; fixed, passes (2026-12-23)
+- Xenia had **no profile** ("ProfileManager: Found 0 Profiles"), so no 360
+  game could write a save (`content/` did not exist).
+- Made one through Xenia's own menu bar over the stream (Profile → Show
+  Profile Menu → Create Profile; Xenia's ImGui needs a slow press, a quick
+  click only highlights): gamertag **ShadowSwords**, XUID
+  `E03000008A3F29FF`. Xenia does not remember the sign-in, so its config
+  now has `logged_profile_slot_0_xuid = "E03000008A3F29FF"` (live, outside
+  git; backup `xenia-canary.config.toml.bak-profile-20261223`). Log on the
+  next boot: "Found 1 Profiles", signed in.
+- Check: Sonic Generations first boot → "This game saves data
+  automatically… Saving…" wrote `content/E03000008A3F29FF/53450848/…/SYS-DATA`.
+  Site Exit, relaunch: the title now offers New Game **and Continue**.
+- Guard `/opt/xenia-extracted/AppRun`. Round trip identical.
+- **All ten streamed consoles** now pass and have site Restore:
+  `STREAM_RESTORE_OK = {gc, dreamcast, xbox, wiiu, n3ds, switch, bigscreen,
+  ps2, ps3, xbox360}`. Wii (shares Dolphin) and Naomi/Atomiswave (share
+  Flycast's snapshot) have no page of their own for it.

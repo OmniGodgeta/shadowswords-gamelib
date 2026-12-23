@@ -39,7 +39,7 @@ SYSTEMS = {
                  exclude=["Alber/sysdata", "Alber/sysdata/*"]),
     "dreamcast": dict(container="selkies-flycast", proc="/usr/bin/flycast", paths=[(f"{U}/.local/share/flycast", "flycast")],
                       include=["flycast/*vmu_save*.bin", "flycast/*.eeprom", "flycast/*.nvmem", "flycast/dc_nvmem.bin"]),
-    "xbox360": dict(container="selkies-xenia", paths=[(f"{U}/.local/share/Xenia", "Xenia")],
+    "xbox360": dict(container="selkies-xenia", proc="/opt/xenia-extracted/AppRun", paths=[(f"{U}/.local/share/Xenia", "Xenia")],
                     include=["Xenia/content/*", "Xenia/cache1/savegame*.bin"]),
     "ps3": dict(container="selkies-rpcs3", proc="/opt/AppDir/AppRun.wrapped", paths=[(f"{U}/.config/rpcs3/dev_hdd0/home/00000001/savedata", "savedata")]),
     "xbox": dict(container="selkies-xemu", proc="/opt/xemu-extracted/AppRun", paths=[(f"{U}/xbox-bios/xbox_hdd.qcow2", "xbox_hdd.qcow2")], keep=3),

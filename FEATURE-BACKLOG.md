@@ -662,7 +662,12 @@ one real save made in a game first.
 **2026-12-23:** Xbox, Wii U, 3DS and Switch passed too (six consoles with site
 Restore). Big Screen passed with RetroVerse Exit (10 s SRAM autosave added).
 PS2 passed (Burnout 3 profile on a freshly formatted card 1). PS3 passed
-(Kingdom Hearts HD 1.5 system data). Left host-side: Xbox 360.
+(Kingdom Hearts HD 1.5 system data). Xbox 360 passed after creating the
+missing Xenia profile (360 games could not save before).
+**Status 2026-12-23: done.** Progress survives quit/relaunch on every streamed
+console and on browser SNES; every streamed console has owner restore; save
+changes are labelled with game and account, with per-user profiles designed.
+Still unverified: browser cores other than SNES (same EmulatorJS save path).
 **Play history (3.150):** `#/history` shows browser play time per game,
 7/30-day and all-time totals, streamed games by last opened, Remove, Clear
 all and an off switch. Device-local only. **3.151:** streamed games count

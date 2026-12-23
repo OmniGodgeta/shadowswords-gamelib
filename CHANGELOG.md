@@ -1,5 +1,13 @@
 # Changelog
 
+## Xbox 360 saves work; restore on all ten streamed consoles (2026-12-23)
+- Xbox 360 games could not save at all: Xenia had no profile. Created one
+  (ShadowSwords) and set it to sign in on boot (live Xenia config, outside
+  git). Sonic Generations now saves and offers Continue after Exit.
+- Xbox 360 passed the save → quit → load check, so every streamed console
+  now has the owner's Restore a backup. RV-05 is done; see
+  `server/SAVE-STORAGE.md` and FEATURE-BACKLOG.
+
 ## PS3 save restore (2026-12-23, server only)
 - PS3 passed the save → quit → load check with Kingdom Hearts HD 1.5 ReMIX
   (system data created, reloaded after Exit; LittleBigPlanet left alone).
