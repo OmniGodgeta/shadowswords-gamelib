@@ -438,6 +438,10 @@ up, with a conflict prompt when both sides changed.
 ### RV-37: guest and kids profiles
 A profile with a hand-picked or rating-filtered library, with no admin,
 restore or delete actions, and its own saves (builds on RV-20).
+**Status (2026-12-23, 3.171):** done (see CHANGELOG): owner-set kids accounts
+with a console/game library, server checks on stream launch and save
+deletes, and a per-device PIN lock. No age-rating filter: the game data has
+no ratings.
 
 ---
 

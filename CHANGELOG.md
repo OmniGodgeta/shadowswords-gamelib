@@ -4,6 +4,36 @@
 
 
 
+## 3.171 — kids accounts (RV-37) (2026-12-23)
+- The owner can make any non-owner account a **kids account** (admin page →
+  🧸 Kids accounts): whole consoles to allow, plus single games added from any
+  game page (🧸 Kids library, owner only). Stored as `kid` on the account.
+- Signed in as a kids account: a kids home ("Hi <name>!" with its games and
+  consoles); console pages, search (including streamed games) and search
+  suggestions show only the library; movies are left out of search; every
+  other page (movies, TV, music, collections, Big Screen lists, admin…) goes
+  back to the kids home; games outside the library show "Ask a grown-up to
+  add it". Uploading ROMs is blocked.
+- Server: `POST /admin/kid {name, kid|null}` (not for owner accounts;
+  up to 120 consoles and 1000 games). `/stream/launch` refuses games outside
+  the library and deleting save states is refused for kids accounts. Stream save
+  restores were already owner-only.
+- **Device lock**: on a kids account's Profile, a grown-up can lock the device
+  with a 4–8 digit PIN (hashed, kept on that device only). Signing out then
+  needs the PIN; a locked device signed out or on another account shows a
+  lock screen ("Sign in as <kid>" or "Unlock (PIN)"). An expired sign-in shows
+  the lock screen without asking for the PIN.
+- "Guest" is the existing signed-out view; no separate guest profile.
+- Not covered: ROM and save downloads by URL are not limited per account
+  (the site never had per-account access to ROM files); the lock is per
+  device and stops casual switching, not someone who clears the browser data.
+- Tested on a sandbox server: 9 API checks, plus a phone-sized browser run as
+  a kids account (home, console/game/play blocks, search, redirect, lock,
+  wrong PIN, sign-out guard, expired sign-in) and as the owner (admin card,
+  game-page add).
+- Test tooling note: the PC's real DualSense reached headless test browsers
+  and clicked around; test helpers now hide gamepads.
+
 ## 3.170 — how to start an arcade game (RV-35) (2026-12-23)
 - Arcade game pages (MAME, FBNeo, CPS1/CPS2 in the browser) show **🪙 How to
   start**: Coin (the Select button; V on a keyboard by default), then Start.

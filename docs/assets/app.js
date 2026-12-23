@@ -2322,7 +2322,12 @@ function setSession(token, user) {
   window.dispatchEvent(new Event("ssw-auth"));
   applyPrefs();
 }
-function signOut() {
+async function signOut() {
+  if (kidLock() && !(await kidLockClear())) return;   // RV-37: locked device needs the PIN
+  signOutNow();
+}
+// Without the PIN check: an expired sign-in (a locked device then shows its lock screen).
+function signOutNow() {
   AUTH.token = null; AUTH.user = null; AUTH.isAdmin = false;
   try { localStorage.removeItem("ssw:auth"); } catch { /* */ }
   window.dispatchEvent(new Event("ssw-auth"));
@@ -2340,7 +2345,7 @@ function authSettled() {
 async function hydrateAuth() {
   if (!AUTH.token) { applyPrefs(); return; }
   try { const { user } = await apiAuth("me"); setSession(null, user); }
-  catch (e) { if (e.status === 401) signOut(); applyPrefs(); }
+  catch (e) { if (e.status === 401) signOutNow(); applyPrefs(); }
 }
 const ACCENTS = { cyan: "#1fe6ff", pink: "#ff2bd0", green: "#38f5a8", orange: "#ff9d3d", purple: "#b568ff", gold: "#ffd23d" };
 function applyPrefs() {
@@ -2361,18 +2366,18 @@ async function getSystems() {
     $("#footcount").textContent =
       `${state.sys.total.toLocaleString()} games · ${state.sys.systems.length} systems`;
   }
-  return state.sys;
+  return kidLib() ? { ...state.sys, systems: state.sys.systems.filter((s) => kidSysOk(s.id)) } : state.sys;   // RV-37
 }
 async function getSystem(id) {
   if (!state.cache[id]) {
     state.cache[id] = await fetch(`data/${id}.json`).then((r) => r.json());
     for (const g of state.cache[id]) g._sys = id;
   }
-  return state.cache[id];
+  return kidLib() ? state.cache[id].filter((g) => kidGameOk(id, g)) : state.cache[id];   // RV-37
 }
 async function getSearch() {
   if (!state.search) state.search = await fetch("data/search.json").then((r) => r.json());
-  return state.search;
+  return kidLib() ? state.search.filter((r) => kidGameOk(r[1], r[2])) : state.search;   // RV-37
 }
 const meta = (id) => state.systems[id] || { id, name: id };
 const sysName = (id) => meta(id).name;
@@ -5267,6 +5272,7 @@ async function routeGame(sysId, gid) {
     view.append(el("section", { className: "pane howto-pane" }, el("h2", { textContent: "🪙 How to start" }),
       el("p", { textContent: "Press Coin to add a credit, then Start. Coin is the Select button on a controller and on the touch pad (V on a keyboard unless you changed it). Press Coin again for each extra player." })));
   }
+  if (AUTH.isAdmin) view.append(el("div", { className: "pane" }, kidLibButton(sysId, { ...g, file: offer === "stream" ? launchFile : g.file, name: catalogDisplayName(g) })));
   view.append(progressPanel(sysId, offer === "stream" ? launchFile : g.file, catalogDisplayName(g)));
   // RV-16: other regions/revisions of an arcade game, folded into this entry.
   if (offer === "browser" && g.versions?.length) {
@@ -8673,7 +8679,7 @@ function accountCard() {
         saveName,
         AUTH.isAdmin ? el("a", { className: "btn btn-ghost sm", href: "#/admin", textContent: "Admin" }) : null,
         el("button", { className: "btn btn-ghost sm", textContent: "Sign out",
-          onclick: () => { signOut(); routeProfile(); } }))),
+          onclick: async () => { await signOut(); routeProfile(); } }))),
     el("details", { className: "acct-more" },
       el("summary", { textContent: "Avatar & password" }),
       el("div", { style: "padding:12px 2px 4px" },
@@ -9084,6 +9090,8 @@ async function routeAdmin() {
       el("span", { className: "hint", textContent: `${d.users.length} accounts · ${d.diskMB} MB on disk` }))));
   const wrap = el("div", { className: "wrap", style: "display:flex;flex-direction:column;gap:24px;padding-bottom:50px" });
   wrap.append(adminHealthCard());
+  await getSystems().catch(() => {});
+  wrap.append(adminKidsCard(d, post));
 
   // banner
   const bText = el("input", { type: "text", placeholder: "Site-wide banner message (blank = none)",
@@ -9186,6 +9194,7 @@ async function routeProfile() {
     el("div", { className: "shelf-head" }, el("h2", { textContent: "Your profile" }))));
 
   frag.append(el("div", { className: "wrap" }, signedIn() ? accountCard() : signInPrompt()));
+  { const kc = kidLockCard(); if (kc) frag.append(kc); }   // RV-37
 
   frag.append(
     el("div", { className: "wrap" },
@@ -9379,7 +9388,7 @@ function searchTermScore(name, term) {
 async function searchRows(q, limit = 600) {
   if (SELF_HOSTED) {
     const r = await fetch(`${API}/search?q=${encodeURIComponent(q)}&limit=${limit}`).then((x) => x.json()).catch(() => null);
-    if (r) return r;
+    if (r) return kidLib() && Array.isArray(r) ? r.filter((x) => kidGameOk(x[1], x[2])) : r;   // RV-37
   }
   const rows = await getSearch();
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -9407,7 +9416,7 @@ async function routeSearch(qRaw) {
   const need = [...new Set([...hits.slice(0, PAGE).map((r) => r[1]), "wiiu", "switch"])];
   await Promise.all(need.map((id) => getSystem(id).catch(() => [])));
   if (token !== state.render) return;
-  const renamed = displayNameHits(q);
+  const renamed = displayNameHits(q).filter((g) => kidGameOk(g._sys, g));   // RV-37
   const renamedIds = new Set(renamed.map((g) => g._sys + "\0" + g.id));
   hits = hits.filter((r) => {
     if (renamedIds.has(r[1] + "\0" + r[2])) return false;
@@ -9434,6 +9443,7 @@ async function routeSearch(qRaw) {
     streamBox.replaceChildren(el("p", {className:"hint",textContent:"Searching prepared streamed games…"}));
     streamRequest(`/stream/search?q=${encodeURIComponent(q)}`).then(data => {
       if (token !== state.render) return;
+      if (kidLib() && data.games) data.games = data.games.filter((g) => kidGameOk(g.sys, { file: g.file }));   // RV-37
       if (!data.games?.length) { streamBox.replaceChildren(); return; }
       streamBox.replaceChildren(el("section", {className:"shelf"},
         el("div", {className:"shelf-head"}, el("h2", {textContent:`Streamed games — “${qRaw}”`}), el("span", {className:"count",textContent:`${data.games.length}${data.games.length === 60 ? "+" : ""}`})),
@@ -9443,8 +9453,8 @@ async function routeSearch(qRaw) {
     }).catch(() => { if (token === state.render) streamBox.replaceChildren(el("p", {className:"hint",textContent:"Streamed-game search is unavailable. Console shelves can still be opened from Play."})); });
   }
 
-  // also search movies (best-effort)
-  fetch(`${JF}Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=${encodeURIComponent(q)}&Limit=12&Fields=ProductionYear,OfficialRating`)
+  // also search movies (best-effort); not for kids accounts (RV-37)
+  if (!kidLib()) fetch(`${JF}Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=${encodeURIComponent(q)}&Limit=12&Fields=ProductionYear,OfficialRating`)
     .then((r) => r.json()).then((d) => {
       if (token !== state.render || !d.Items || !d.Items.length) return;
       const grid = el("div", { className: "tile-grid" });
@@ -9606,6 +9616,13 @@ async function router() {
   setTimeout(stopStrayMedia, 0); setTimeout(stopStrayMedia, 1500);
   window.scrollTo(0, 0);
   document.title = "RetroVerse";
+  // RV-37: a locked device stays on its kids account; a kids account only
+  // reaches its own library.
+  if (a !== "login" && kidLockScreen()) return;
+  if (!kidRouteOk(a, b)) { location.replace("#/"); return; }
+  if (kidLib() && a === "s" && b && !kidSysOk(b)) { setNav(null); return kidBlocked("This console"); }
+  if (kidLib() && a === "g" && b && parts[2] && !kidGameOk(b, decodeURIComponent(parts[2]))) { setNav(null); return kidBlocked(); }
+  if (kidLib() && (a === "play" || a === "resume" || a === "stream") && b && parts.length > 2 && (b === "upload" || !kidGameOk(b, { file: parts.slice(2).join("/") }))) { setNav(null); return kidBlocked(); }
   if (a === "s" && b) { setNav(null); return routeSystem(b); }
   if (a === "g" && b && parts[2]) { setNav(null); return routeGame(b, parts[2]); }
   if (a === "resume" && b && parts.length > 2) { setNav("play"); return routePlayGame(b, parts.slice(2).join("/"), true); }
@@ -9650,7 +9667,7 @@ async function router() {
   if (a === "browse") { setNav("library"); return routeLibrary(); }
   if (a === "q" && b) { setNav(null); return routeSearch(b); }
   if (a && a !== "") { setNav(null); return route404(); }
-  setNav("home"); $("#q").value = ""; return routeHome();
+  setNav("home"); $("#q").value = ""; return kidLib() ? routeKidHome() : routeHome();
 }
 /* ---- RV-25: game nights ---------------------------------------------------
    Planned sessions (game, time, seats) shared with chosen accounts. The server
@@ -10007,6 +10024,234 @@ async function routeYear() {
     el("p", { className: "hint", textContent: "Play time comes from this device's history (browser and streamed games). Finished games come from Your progress. Nothing here leaves the PC." })));
   view.replaceChildren(frag);
 }
+/* ---- RV-37: kids profiles ---------------------------------------------------
+   An account the owner marks as a kids account (admin page) carries
+   kid = { consoles: [...], games: [{sys,file,id,name}] }. Signed in as it, the
+   site shows only that library: a kids home, the allowed consoles and games,
+   search inside them, and the kid's own pages. Nothing else is reachable.
+   The server refuses stream launches outside the library and save deletes.
+   A device lock (PIN, set by a grown-up) keeps the device on the kids account:
+   signing out or switching needs the PIN. */
+const kidLib = () => AUTH.user?.kid || null;
+function kidSysOk(sys) {
+  const k = kidLib();
+  return !k || (k.consoles || []).includes(sys) || (k.games || []).some((g) => g.sys === sys);
+}
+function kidGameOk(sys, g) {
+  const k = kidLib();
+  if (!k) return true;
+  if ((k.consoles || []).includes(sys)) return true;
+  const id = typeof g === "string" ? g : g?.id, file = typeof g === "string" ? null : g?.file;
+  return (k.games || []).some((x) => x.sys === sys && ((file && x.file === file) || (id && x.id === id)));
+}
+// Routes a kids account may open; everything else goes to the kids home.
+const KID_ROUTES = new Set(["", "s", "g", "play", "resume", "stream", "q", "mygames", "shots", "year", "login", "profile", "favorites", "history", "saves"]);
+function kidRouteOk(a, b) {
+  if (!kidLib()) return true;
+  if (!KID_ROUTES.has(a || "")) return false;
+  if (a === "play" && (b === "random" || !b)) return false;      // surprise picks from everything
+  return true;
+}
+function kidBlocked(what = "This game") {
+  ++state.render;   // so a slower page render can't paint over this
+  view.replaceChildren(el("section", { className: "pane center" },
+    el("div", { className: "big-emoji", textContent: "🧸" }),
+    el("h1", { textContent: `${what} isn't in your library` }),
+    el("p", { textContent: "Ask a grown-up to add it." }),
+    el("a", { className: "btn btn-primary", href: "#/", textContent: "Back to your games" })));
+}
+async function routeKidHome() {
+  const token = ++state.render;
+  const k = kidLib();
+  document.title = "Your games — RetroVerse";
+  spinner();
+  await getSystems().catch(() => {});
+  if (token !== state.render) return;
+  const frag = document.createDocumentFragment();
+  frag.append(el("section", { className: "pane kid-hero" },
+    el("div", { className: "big-emoji", textContent: AUTH.user?.avatar || "🧸" }),
+    el("h1", { textContent: `Hi ${AUTH.user?.display || AUTH.user?.name || ""}!` }),
+    el("p", { textContent: "Pick a game to play." })));
+  const picked = [];
+  for (const g of k.games || []) {
+    const list = await getSystem(g.sys).catch(() => []);
+    const hit = list.find((x) => x.file === g.file || (g.id && x.id === g.id));
+    if (hit) picked.push({ ...hit, _sys: g.sys });
+  }
+  if (token !== state.render) return;
+  if (picked.length) {
+    const wrap = el("section", { className: "shelf", style: "padding:10px var(--pad) 0" },
+      el("div", { className: "shelf-head" }, el("h2", { textContent: "Your games" }), el("span", { className: "count", textContent: String(picked.length) })));
+    tileGrid(wrap, picked, 200);
+    frag.append(wrap);
+  }
+  const cons = (k.consoles || []).filter((id) => state.systems[id]);
+  if (cons.length) {
+    frag.append(el("section", { className: "shelf", style: "padding:10px var(--pad) 0" },
+      el("div", { className: "shelf-head" }, el("h2", { textContent: "Your consoles" })),
+      el("div", { className: "kid-consoles" }, ...cons.map((id) => el("a", { className: "kid-console", href: `#/s/${encodeURIComponent(id)}` },
+        el("strong", { textContent: sysName(id) }), el("span", { className: "hint", textContent: `${(state.systems[id].count || 0).toLocaleString()} games` }))))));
+  }
+  if (!picked.length && !cons.length) frag.append(el("div", { className: "wrap" }, el("div", { className: "empty-state", textContent: "Your library is empty. Ask a grown-up to add games." })));
+  view.replaceChildren(frag);
+}
+// Device lock: a PIN kept (hashed) on this device only.
+const KID_LOCK_KEY = "kidLock";
+async function pinHash(pin) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("rv-kidlock:" + pin));
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+const kidLock = () => LS.get(KID_LOCK_KEY, null);
+// Ask for the PIN in a small in-page dialog. Resolves true when it matches.
+function askPin(title, { setNew = false } = {}) {
+  return new Promise((done) => {
+    const input = el("input", { type: "password", inputMode: "numeric", autocomplete: "off", maxLength: 8, className: "kid-pin", ariaLabel: "PIN" });
+    const msg = el("p", { className: "hint", role: "status" });
+    const close = (v) => { box.remove(); done(v); };
+    const ok = async () => {
+      const pin = input.value.trim();
+      if (!/^\d{4,8}$/.test(pin)) { msg.textContent = "Use 4 to 8 digits."; return; }
+      if (setNew) { close(pin); return; }
+      const lock = kidLock();
+      if (lock && (await pinHash(pin)) === lock.hash) close(true);
+      else { msg.textContent = "That's not the PIN."; input.value = ""; }
+    };
+    input.onkeydown = (e) => { if (e.key === "Enter") ok(); if (e.key === "Escape") close(false); };
+    const box = el("div", { className: "kid-pin-box", role: "dialog", ariaModal: "true", ariaLabel: title },
+      el("div", { className: "kid-pin-card" }, el("h2", { textContent: title }), input, msg,
+        el("div", { className: "night-acts" },
+          el("button", { type: "button", className: "btn btn-primary", textContent: "OK", onclick: ok }),
+          el("button", { type: "button", className: "btn btn-ghost", textContent: "Cancel", onclick: () => close(false) }))));
+    uiRoot().append(box);
+    setTimeout(() => input.focus(), 30);
+  });
+}
+async function kidLockSet() {
+  const pin = await askPin("Choose a grown-up PIN", { setNew: true });
+  if (!pin) return false;
+  const again = await askPin("Type the PIN again", { setNew: true });
+  if (again !== pin) { toast("The PINs didn't match"); return false; }
+  LS.set(KID_LOCK_KEY, { name: AUTH.user?.name, hash: await pinHash(pin), at: Date.now() });
+  toast("This device stays on the kids account");
+  return true;
+}
+async function kidLockClear() {
+  if (!kidLock()) return true;
+  if (!(await askPin("Grown-up PIN"))) return false;
+  LS.set(KID_LOCK_KEY, null);
+  toast("Device unlocked");
+  return true;
+}
+// On a locked device: signed out, or signed in as someone else -> lock screen.
+function kidLockScreen() {
+  const lock = kidLock();
+  if (!lock) return false;
+  if (AUTH.user && AUTH.user.name === lock.name) return false;
+  if (AUTH.token && !AUTH.user) return false;   // sign-in still being checked
+  document.title = "Locked — RetroVerse";
+  view.replaceChildren(el("section", { className: "pane center" },
+    el("div", { className: "big-emoji", textContent: "🔒" }),
+    el("h1", { textContent: "This device is locked to a kids account" }),
+    el("p", { textContent: `Sign in as ${lock.name}, or ask a grown-up to unlock it.` }),
+    el("div", { className: "night-acts", style: "justify-content:center" },
+      el("a", { className: "btn btn-primary", href: "#/login", textContent: `Sign in as ${lock.name}` }),
+      el("button", { type: "button", className: "btn btn-ghost", textContent: "Unlock (PIN)", onclick: async () => { if (await kidLockClear()) router(); } }))));
+  return true;
+}
+// Settings card on the profile page for a kids account.
+function kidLockCard() {
+  if (!kidLib()) return null;
+  const locked = !!kidLock();
+  return el("section", { className: "pane kid-lock-card" },
+    el("h2", { textContent: "🔒 Keep this device on this account" }),
+    el("p", { className: "hint", textContent: locked
+      ? "Locked: signing out or switching accounts on this device needs the grown-up PIN."
+      : "A grown-up can lock this device so it stays on this kids account. The PIN stays on this device." }),
+    el("button", { type: "button", className: "btn btn-ghost", textContent: locked ? "Unlock this device" : "Lock this device",
+      onclick: async () => { if (locked ? await kidLockClear() : await kidLockSet()) router(); } }));
+}
+// Owner: the Kids accounts card on the admin page.
+function adminKidsCard(d, post) {
+  const users = d.users.filter((u) => !u.admin);
+  const card = el("div", { className: "adm-card kid-admin" }, el("h3", { textContent: "🧸 Kids accounts" }));
+  if (!users.length) { card.append(el("p", { className: "hint", textContent: "Make an account for the kid first (Sign up while signed out), then come back here." })); return card; }
+  const pick = el("select", { ariaLabel: "Account" }, ...users.map((u) => el("option", { value: u.name, textContent: `${u.avatar || ""} ${u.display || u.name}${u.kid ? " (kids)" : ""}` })));
+  const body = el("div");
+  const status = el("p", { className: "hint", role: "status" });
+  const show = () => {
+    const u = users.find((x) => x.name === pick.value);
+    let kid = u.kid ? JSON.parse(JSON.stringify(u.kid)) : null;
+    const on = el("input", { type: "checkbox", checked: !!kid });
+    const sysBoxes = (state.sys?.systems || []).filter((s) => s.count > 0 && (s.playable || STREAM_SYSTEMS.some((x) => x.id === s.id)))
+      .map((s) => { const c = el("input", { type: "checkbox", value: s.id, checked: !!kid?.consoles?.includes(s.id) }); return el("label", { className: "kid-sys" }, c, document.createTextNode(` ${s.name}`)); });
+    const gamesBox = el("div", { className: "kid-games" });
+    const paintGames = () => gamesBox.replaceChildren(...((kid?.games || []).length ? kid.games.map((g, i) => el("div", { className: "kid-game" },
+      el("span", { textContent: `${g.name || g.file} · ${sysName(g.sys)}` }),
+      el("button", { type: "button", className: "btn btn-ghost sm", textContent: "Remove", onclick: () => { kid.games.splice(i, 1); paintGames(); } })))
+      : [el("p", { className: "hint", textContent: "No single games yet. Open any game page and use 🧸 Kids library to add it." })]));
+    paintGames();
+    const save = el("button", { type: "button", className: "btn btn-primary sm", textContent: "Save", onclick: async () => {
+      const consoles = sysBoxes.map((l) => l.querySelector("input")).filter((c) => c.checked).map((c) => c.value);
+      const next = on.checked ? { consoles, games: kid?.games || [] } : null;
+      try {
+        const r = await post("kid", { name: u.name, kid: next });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error || "Couldn't save.");
+        u.kid = j.kid; kid = j.kid ? JSON.parse(JSON.stringify(j.kid)) : null; KID_ADMIN = null;
+        status.textContent = j.kid ? `Saved: ${j.kid.consoles.length} consoles, ${j.kid.games.length} games.` : "Saved: a normal account again.";
+        pick.selectedOptions[0].textContent = `${u.avatar || ""} ${u.display || u.name}${u.kid ? " (kids)" : ""}`;
+      } catch (e) { status.textContent = e.message; }
+    } });
+    body.replaceChildren(
+      el("label", { className: "set-row" }, on, el("span", { textContent: " Kids account: sees only the library below, can't delete saves" })),
+      el("h4", { textContent: "Whole consoles" }), el("div", { className: "kid-sys-grid" }, ...sysBoxes),
+      el("h4", { textContent: "Single games" }), gamesBox, save, status);
+  };
+  pick.onchange = show;
+  card.append(pick, body);
+  show();
+  return card;
+}
+// Owner: add or remove the current game in a kids library, from its page.
+let KID_ADMIN = null;   // cached admin summary users (kids only)
+async function kidAdminUsers() {
+  if (!AUTH.isAdmin) return [];
+  if (!KID_ADMIN) {
+    try { const r = await fetch(`${API}/admin/summary`, { headers: authHdr(), cache: "no-store" }); KID_ADMIN = r.ok ? (await r.json()).users.filter((u) => u.kid) : []; }
+    catch { KID_ADMIN = []; }
+  }
+  return KID_ADMIN;
+}
+function kidLibButton(sys, g) {
+  const btn = el("button", { type: "button", className: "btn btn-ghost", textContent: "🧸 Kids library", hidden: true });
+  kidAdminUsers().then((kids) => {
+    if (!kids.length) return;
+    btn.hidden = false;
+    btn.onclick = () => {
+      const close = () => box.remove();
+      const rows = kids.map((u) => {
+        const has = (u.kid.consoles || []).includes(sys) ? "console" : (u.kid.games || []).some((x) => x.sys === sys && x.file === g.file) ? "game" : "";
+        const b = el("button", { type: "button", className: "btn " + (has ? "btn-ghost" : "btn-primary") + " sm",
+          textContent: has === "console" ? `${u.display || u.name}: whole console allowed` : has ? `Remove from ${u.display || u.name}` : `Add for ${u.display || u.name}`,
+          disabled: has === "console",
+          onclick: async () => {
+            const kid = JSON.parse(JSON.stringify(u.kid));
+            kid.games = has ? kid.games.filter((x) => !(x.sys === sys && x.file === g.file)) : [...kid.games, { sys, file: g.file, id: g.id, name: g.name }];
+            const r = await fetch(`${API}/admin/kid`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify({ name: u.name, kid }) });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok) { toast(j.error || "Couldn't save"); return; }
+            u.kid = j.kid; toast(has ? `Removed for ${u.display || u.name}` : `Added for ${u.display || u.name}`); close();
+          } });
+        return b;
+      });
+      const box = el("div", { className: "kid-pin-box", role: "dialog", ariaModal: "true", ariaLabel: "Kids library" },
+        el("div", { className: "kid-pin-card" }, el("h2", { textContent: "🧸 Kids library" }), el("p", { className: "hint", textContent: g.name }),
+          el("div", { className: "kid-rows" }, ...rows),
+          el("button", { type: "button", className: "btn btn-ghost", textContent: "Close", onclick: close })));
+      uiRoot().append(box);
+    };
+  });
+  return btn;
+}
 function route404() {
   ++state.render;
   document.title = "Not found — RetroVerse";
@@ -10063,7 +10308,7 @@ qi.addEventListener("input", debounce(async () => {
   if (v.length < 2) { acBox.hidden = true; acHits = []; if (location.hash.startsWith("#/q/")) location.hash = "#/"; return; }
   await getSystems().catch(() => {});
   await Promise.all(["wiiu", "switch"].map((id) => getSystem(id).catch(() => [])));
-  const renamed = displayNameHits(v).slice(0, 8).map((g) => [g.name, g._sys, g.id, g.year || 0, g.img ? 1 : 0]);
+  const renamed = displayNameHits(v).filter((g) => kidGameOk(g._sys, g)).slice(0, 8).map((g) => [g.name, g._sys, g.id, g.year || 0, g.img ? 1 : 0]);
   const renamedIds = new Set(renamed.map((r) => r[1] + "\0" + r[2]));
   const indexed = (await dropSupportRows((await searchRows(v, 8)) || [])).filter((r) => !renamedIds.has(r[1] + "\0" + r[2]));
   acHits = [...renamed, ...indexed].slice(0, 8); acSel = -1; acRender();
@@ -10119,6 +10364,9 @@ function renderAcctChip() {
   if (prof) prof.textContent = AUTH.user ? "Profile & settings" : "Sign in / Profile";
 }
 addEventListener("ssw-auth", renderAcctChip);
+// RV-37: once the sign-in is known, re-route if it's a kids account or a
+// locked device, so the full library never stays on screen for a kid.
+{ let wasKid = null; addEventListener("ssw-auth", () => { const k = !!kidLib() || !!kidLock(); if (k || wasKid) { if (!window.__emuUp) router(); } wasKid = k; }); }
 addEventListener("ssw-prefs", applyPrefs);
 renderAcctChip();
 hydrateAuth();

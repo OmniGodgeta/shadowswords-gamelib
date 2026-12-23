@@ -87,7 +87,27 @@ function userByToken(req) {
   return Object.values(accts().users).find((u) => u.id === uid) || null;
 }
 const pubUser = (u) => u && ({ id: u.id, name: u.name, display: u.display || u.name,
-  avatar: u.avatar || "🎮", created: u.created, settings: u.settings || {}, admin: isAdmin(u) });
+  avatar: u.avatar || "🎮", created: u.created, settings: u.settings || {}, admin: isAdmin(u), kid: u.kid || null });
+// RV-37: a kids account sees and starts only its library: whole consoles
+// and/or hand-picked games, set by the owner on the admin page.
+function kidAllowed(u, sys, file) {
+  if (!u?.kid) return true;
+  if ((u.kid.consoles || []).includes(sys)) return true;
+  return (u.kid.games || []).some((g) => g.sys === sys && g.file === file);
+}
+function cleanKid(k) {
+  if (!k || typeof k !== "object") return null;
+  const consoles = [...new Set((Array.isArray(k.consoles) ? k.consoles : []).map(String).filter((x) => /^[a-z0-9_-]{1,30}$/i.test(x)))].slice(0, 120);
+  const seen = new Set(), games = [];
+  for (const g of Array.isArray(k.games) ? k.games : []) {
+    if (!g || typeof g !== "object") continue;
+    const sys = String(g.sys || ""), file = String(g.file || "").slice(0, 300), id = String(g.id || "").slice(0, 80);
+    if (!/^[a-z0-9_-]{1,30}$/i.test(sys) || !file || seen.has(sys + "/" + file)) continue;
+    seen.add(sys + "/" + file); games.push({ sys, file, id, name: String(g.name || "").slice(0, 120) });
+    if (games.length >= 1000) break;
+  }
+  return { consoles, games };
+}
 
 // ---- optional config: ~/.config/ssw-arcade/config.json --------------------
 //   { "twitch": "shadowswords",
@@ -948,6 +968,7 @@ function statePut(req, res, sys, rel, u0) {
 
 function stateDelete(req, res, sys, rel, u0) {
   if (!stateSys(sys) || rel.split(/[/\\]/).includes("..")) { res.writeHead(400, CORS).end("bad"); return; }
+  if (userByToken(req)?.kid) { jsonRes(res, 403, { error: "Ask a grown-up to delete saves." }); return; }
   const ns = nsFor(req), slot = slotOf(u0);
   try { fs.unlinkSync(stateFile(ns, sys, rel, slot)); } catch { /* already gone */ }
   try { fs.unlinkSync(shotFile(ns, sys, rel, slot)); } catch { /* */ }
@@ -3230,7 +3251,7 @@ async function admin(req, res, action, u0) {
   if (action === "summary" && req.method === "GET") {
     return jsonRes(res, 200, {
       users: Object.values(A.users).map((x) => ({ name: x.name, display: x.display, avatar: x.avatar,
-        created: x.created, admin: isAdmin(x) })),
+        created: x.created, admin: isAdmin(x), kid: x.kid || null })),
       registration: cfg().registration === "closed" ? "closed" : "open",
       requests: s.requests.filter((r) => !r.done).slice(-50).reverse(),
       reports: Object.entries(s.reports).filter(([, r]) => !r.done && r.n > 0)
@@ -3250,6 +3271,15 @@ async function admin(req, res, action, u0) {
     if (!streamNowPlaying[c] && !latestStreamJob.get(c)) return jsonRes(res, 409, { error: "Nothing is playing there." });
     stopStreamEmulator(cfg, `stopped from the admin page by ${u.name}`);
     return jsonRes(res, 200, { ok: true });
+  }
+  // RV-37: make an account a kids account ({name, kid:{consoles,games}}), or back (kid: null).
+  if (action === "kid" && req.method === "POST") {
+    const t = A.users[String(body.name || "").toLowerCase()];
+    if (!t) return jsonRes(res, 404, { error: "No such account." });
+    if (isAdmin(t)) return jsonRes(res, 400, { error: "An owner account can't be a kids account." });
+    if (body.kid === null) delete t.kid; else { const k = cleanKid(body.kid); if (!k) return jsonRes(res, 400, { error: "Bad library." }); t.kid = k; }
+    saveAccts();
+    return jsonRes(res, 200, { ok: true, kid: t.kid || null });
   }
   if (action === "resolve" && req.method === "POST") {
     if (body.request != null && s.requests[body.request]) s.requests[body.request].done = true;
@@ -4194,6 +4224,8 @@ const server = http.createServer(async (req, res) => {
       readBody(req, 4096).then((buf) => {
         let body = {};
         try { body = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
+        const ku = userByToken(req);
+        if (ku?.kid && !kidAllowed(ku, String(body?.sys || ""), String(body?.file || ""))) { jsonRes(res, 403, { error: "This game isn't in your library. Ask a grown-up to add it." }); return; }
         launchStreamGame(req, res, String(body?.sys || ""), body);
       }).catch(() => res.writeHead(400, CORS).end("bad body"));
       return;
