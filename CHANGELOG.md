@@ -1,5 +1,18 @@
 # Changelog
 
+## Server — Separate saves per account on the remaining streamed consoles (RV-20) (2026-12-23)
+- Wii U, 3DS, PS3, Xbox 360, Switch and Big Screen now give each account
+  its own saves (guests share one set). With GameCube, Dreamcast and PS2,
+  that's every streamed console except the original Xbox: its saves are
+  inside one hard-drive image, and there is no clean image for new
+  accounts. Switch, like PS2, puts the owner's saves back after each
+  session (the desktop emulator uses the same folder).
+- Switching now also removes the empty game folders it leaves behind.
+- Fix: the desktop-emulator guard matched helper processes and container
+  processes, and refused the first Switch launch. It now matches only real
+  desktop programs.
+- Checks: `server/SAVE-STORAGE.md`.
+
 ## Server — Separate saves per account on Dreamcast and PS2 (RV-20) (2026-12-23)
 - Dreamcast (per-game VMU files) and PS2 (both memory cards) now give each
   account its own saves, like GameCube. Guests share one set. Live-checked

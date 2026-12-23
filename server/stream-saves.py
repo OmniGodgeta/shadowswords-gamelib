@@ -62,6 +62,26 @@ PROFILE_FILES = {
     # Whole 8 MB memory cards, shared with the desktop's PCSX2: the server
     # switches back to the owner's cards after every streamed session.
     "ps2": ["memcards/Mcd001.ps2", "memcards/Mcd002.ps2"],
+    # Cemu: game titles only (00050000); system titles and act/ stay shared.
+    "wiiu": ["save/00050000/*"],
+    # Azahar game saves + extra data; Panda3DS (Alber) per-game SaveData.
+    "n3ds": ["azahar-sdmc/Nintendo 3DS/*/*/title/*", "azahar-sdmc/Nintendo 3DS/*/*/extdata/*",
+             "Alber/*/SaveData/*", "Alber/*/FormatInfo/*"],
+    # RPCS3 user 00000001: every folder in savedata is one game's save.
+    "ps3": ["savedata/*"],
+    # Xenia: each game's folder under the signed-in profile. The profile
+    # itself (FFFE07D1: gamertag, achievements) and 0000000000000000
+    # (installed updates/DLC) stay shared.
+    "xbox360": ["Xenia/content/*/*"],
+    # Switch user saves (all Switch user ids). System saves stay shared.
+    "switch": ["save/0000000000000000/*"],
+    # Big Screen RetroArch saves. PPSSPP's system folders stay shared.
+    "bigscreen": ["saves/*"],
+}
+PROFILE_SKIP = {
+    "n3ds": ["Alber/SharedFiles/*"],
+    "xbox360": ["Xenia/content/0000000000000000/*", "Xenia/content/*/FFFE07D1/*"],
+    "bigscreen": ["saves/*/PSP/NAND/*", "saves/*/PSP/SYSTEM/*", "saves/*/PSP/FLASH0/*"],
 }
 # Files a console needs to exist: an account without one gets it blank
 # (0xFF = an unformatted card; games offer to format it). Host paths only.
@@ -82,7 +102,25 @@ def container_running(name):
 
 
 def desktop_running(name):
-    return sh("pgrep", "-if", name).returncode == 0
+    """The desktop emulator is open: a host process whose program (argv[0],
+    which for an AppImage includes its mount dir) has the name. Not shells
+    or helper loops that only mention it in their arguments, and not the
+    streaming containers' own processes (their cgroup is docker's)."""
+    name = name.lower()
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit() or int(d.name) == os.getpid():
+            continue
+        try:
+            argv0 = (d / "cmdline").read_bytes().split(b"\0")[0].decode(errors="replace").lower()
+            if name not in argv0:
+                continue
+            cg = (d / "cgroup").read_text()
+        except OSError:
+            continue
+        if "docker" in cg or "containerd" in cg or "libpod" in cg:
+            continue
+        return True
+    return False
 
 
 def stage(sysid, cfg, dest):
@@ -232,7 +270,21 @@ def restore(sysid, sid, yes=False, online=False):
 
 
 def _profile_files(sysid, files):
-    return [f for f in files if any(fnmatch.fnmatch(f["path"], g) for g in PROFILE_FILES[sysid])]
+    skip = PROFILE_SKIP.get(sysid, [])
+    return [f for f in files if any(fnmatch.fnmatch(f["path"], g) for g in PROFILE_FILES[sysid])
+            and not any(fnmatch.fnmatch(f["path"], g) for g in skip)]
+
+
+def _empty_dirs(cfg, rels):
+    """Folders the cleared files leave behind, deepest first, never a root
+    path itself: an empty save folder can read as a broken save (RPCS3, Xenia)."""
+    out = set()
+    for rel in rels:
+        parts = rel.split("/")[:-1]
+        while len(parts) > 1:
+            out.add(_live_path(cfg, "/".join(parts)))
+            parts.pop()
+    return sorted(out, key=lambda d: -d.count("/"))
 
 
 def _live_path(cfg, rel):
@@ -303,6 +355,15 @@ def profile_switch(sysid, account, owner=None):
             else:
                 for p in paths:
                     Path(p).unlink(missing_ok=True)
+            dirs = _empty_dirs(cfg, [f["path"] for f in mine])
+            if cfg["container"] and dirs:
+                sh("docker", "exec", cfg["container"], "rmdir", "--ignore-fail-on-non-empty", "--", *dirs, text=True)
+            elif dirs:
+                for d in dirs:
+                    try:
+                        os.rmdir(d)
+                    except OSError:
+                        pass
         # 3. load the account's own set
         loaded = 0
         theirs = users / account

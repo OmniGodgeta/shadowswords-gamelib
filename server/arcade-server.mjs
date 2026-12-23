@@ -1923,10 +1923,10 @@ const streamSavesBusy = new Set();
 const STREAM_RESTORE_OK = new Set(["gc", "dreamcast", "xbox", "wiiu", "n3ds", "switch", "bigscreen", "ps2", "ps3", "xbox360"]);
 // RV-20: consoles where each account plays on its own saves (PROFILE_FILES in
 // stream-saves.py). Guests share one "guest" set; nobody starts on another's.
-const STREAM_PROFILE_OK = new Set(["gc", "dreamcast", "ps2"]);
+const STREAM_PROFILE_OK = new Set(["gc", "dreamcast", "ps2", "wiiu", "n3ds", "ps3", "xbox360", "switch", "bigscreen"]);
 // Their save files are also the desktop emulator's (host paths): after each
 // streamed session, switch back to the owner's so the desktop sees theirs.
-const STREAM_PROFILE_HOME = new Set(["ps2"]);
+const STREAM_PROFILE_HOME = new Set(["ps2", "switch"]);
 const STREAM_SAVES_DIR = path.join(DATA, "stream-saves");
 // The first account is the owner; before profiles, the live saves were theirs.
 function ownerAccountId() {

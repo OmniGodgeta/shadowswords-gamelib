@@ -424,3 +424,53 @@ starts (`STREAM_PROFILE_OK` in arcade-server, `PROFILE_FILES` in the tool).
   for PS2 and Switch could never have worked from the site; their checks were
   run by hand. Both folders are now in `ReadWritePaths` (`-` prefixed, so a
   missing folder does not block startup). Repo copy and live unit updated.
+
+## Per-account saves: the other consoles (RV-20, 2026-12-23)
+What counts as an account's (PROFILE_FILES / PROFILE_SKIP in the tool); the
+rest stays shared:
+- **Wii U:** `save/00050000/*` (games). System titles, `system/act`,
+  `system/pdm` shared.
+- **3DS:** Azahar `title/*` + `extdata/*` under `sdmc/Nintendo 3DS`, and
+  Panda3DS `Alber/*/SaveData|FormatInfo`. `Alber/SharedFiles` and the Mii
+  database (system data) stay shared.
+- **PS3:** all of `savedata` (one folder per game).
+- **Xbox 360:** `Xenia/content/<xuid>/<title>`. The profile (`FFFE07D1`:
+  gamertag, achievements) and `0000000000000000` (installed updates/DLC)
+  stay shared, as does `cache1`.
+- **Switch:** `save/0000000000000000/*` (user saves). Host folder shared
+  with the desktop emulator, so like PS2 it goes back to the owner's after
+  each session.
+- **Big Screen:** RetroArch `saves/*`, except PPSSPP's `PSP/NAND`, `SYSTEM`,
+  `FLASH0`.
+- **Original Xbox: not per account.** Its saves live inside the 1.2 GB
+  `xbox_hdd.qcow2` (FATX), and there is no clean image to give a new
+  account. It stays one shared set until there is (a clean pre-formatted
+  HDD image, or FATX save extraction).
+
+Also changed:
+- A switch removes the folders the cleared files leave behind. Without
+  this, an empty `savedata/<game>` or Xenia title folder could read as a
+  broken save.
+- The desktop guard (`desktop_running`) was `pgrep -if <name>`. That
+  matched the Switch launch's helper loops (their command line mentions
+  `.../lichii/nand`) for about 5 s after a game closed, and also matched
+  any container process. So the first Switch guest launch was refused.
+  The guard now matches only host processes whose program (argv[0])
+  carries the name, skipping docker/containerd cgroups.
+
+Checks: tool round trip on all six (owner → test account: no account files,
+shared files untouched → owner: every staged file identical). Then live as
+a guest:
+- PS3 KH 1.5: empty savedata, "System data will now be created".
+- Xbox 360 Sonic Generations: new save made, "New Game" with "Continue"
+  greyed out; the 4.1-style update content stays shared.
+- Switch Super Mario Odyssey: first-time "Start / Assist Mode" screen; on
+  exit the server logged `back to the owner's saves: switched`, and all 180
+  files matched.
+- Wii U Mario Kart 8: started on an empty folder and wrote its own save.
+  The owner's MK8 save turned out to be the game's untouched default (same
+  hash in every backup), so the game itself could not show a difference.
+- 3DS Mario Kart 7: new save created fresh.
+After each: owner (identical to the filed set), guest (its files back),
+owner again (identical). Test guest sets and test switch snapshots deleted.
+Big Screen was checked by the tool round trip only; no live ES-DE run.

@@ -60,8 +60,11 @@ Each console passes the same save → quit → load check used for RV-05.
 **First slice done (3.159, 2026-12-23):** GameCube. A guest launch got a
 blank card (MKDD offered to create data). The owner's saves came back
 byte-identical, and the guest's own save came back only for guests. Next:
-Dreamcast and PS2 (done the same day, both live-checked as a guest), then
-the other consoles one at a time. Still to check: two
+Dreamcast and PS2, then Wii U, 3DS, PS3, Xbox 360, Switch and Big Screen,
+all the same day (live-checked as a guest except Big Screen: tool round
+trip only). **Left:** original Xbox (saves inside one HDD image; needs a
+clean image or FATX save extraction), a live Big Screen check, and two
+real signed-in accounts on the phone. Still to check: two
 real signed-in accounts on the phone.
 
 ### RV-21: Quick resume
