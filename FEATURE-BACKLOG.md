@@ -39,7 +39,6 @@ Nothing below can be finished by an agent alone.
 - **RetroAchievements:** a check with your own key on the phone, and a test
   account for proving in-game unlocks (old RV-08).
 - **Steam games:** which ones to add as streamed PC games (old RV-17).
-- **Stream-credential change OK:** see RV-29.
 
 ---
 
@@ -184,6 +183,13 @@ uses a foreground service the owner can turn off. Tailnet only, so no Google
 push service. Settings to mute each kind.
 **Done when:** an invite sent from the PC reaches the phone with the app in
 the background. Tapping it opens the right page. Muting works.
+**Status (2026-12-23, site 3.172 + server + app 1.6.22):** done. Invite
+notifications already existed (background watch in the app); added game night
+reminders: `/play/invites` also returns `reminders` (nights you host or are
+invited to and didn't decline, starting within 15 min) when the app sends the
+account token, posted on Android channel "Game night reminders", tap opens
+Home. App Settings → Notifications mutes each kind. Checked on the sandbox
+server (invited gets it; not invited, declined, or signed out don't).
 
 ### RV-25: game nights
 **Outcome:** plan a session ("Mario Kart, Friday 8 pm") that friends can see
@@ -290,6 +296,14 @@ playing and who) with a **Stop** button (`POST /admin/streamstop`, same path as
 the idle stop). Not built: **Start RetroVerse** from the phone. That needs an
 always-on starter on the PC while RetroVerse is off at boot, so the owner
 decides first.
+**Status (2026-12-23, owner OK, app 1.6.22):** done. `server/retroverse-starter.mjs`
+(user unit `retroverse-starter.service`, on at boot) listens on
+127.0.0.1:8719 behind `tailscale serve --https=8719` (tailnet only). It does
+only `retroverse-menu-control start|stop`, owner token required, refuses Stop
+while someone plays unless forced, 10 bad tries → 429. App: Settings → Start /
+Stop, a Start button on the "RetroVerse isn't running" screen and an "off"
+bar on launch. Tested from the S24 Ultra: stop, start from Settings, from the
+bar, from the error screen.
 
 ### RV-29: short-lived stream access (security; needs the owner's OK)
 **Outcome:** stream links stop working after the session, so a copied URL or
@@ -298,6 +312,13 @@ browser history entry is harmless. Parked in v1, waiting on the owner.
 and expired on stop. The static credentials leave the redirect URLs.
 **Done when:** an old stream URL fails, a current one works, and the app's
 frozen contracts are untouched.
+**Status (2026-12-23, owner OK):** done. Already built in Phase 3 (secure
+master-token containers, `STREAM_ACCESS` session tokens, see CHANGELOG
+"Server 2026-12-15"); verified live today on PS2: the launch link is a
+`/stream/open?t=` ticket with no credentials inside; while running it
+redirects with the session token and the stream socket accepts it; no token
+→ 401. After stop the same link gets 409 and the old token is closed by the
+stream (4001 "Invalid authentication token").
 
 ---
 

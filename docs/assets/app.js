@@ -2001,6 +2001,10 @@ function notifyApp() {
     cid: CID, origin: location.origin, on: prefs().netplay !== false,
     notifyKey: notifySecret(), partyId: (typeof PARTY !== "undefined" && PARTY.id) || null,
     watcher: typeof PARTY !== "undefined" && !!PARTY.watcher, muted: typeof PARTY !== "undefined" && !!PARTY.muted,
+    // RV-24: the background poll sends the sign-in so game-night reminders
+    // reach the account. RV-28: owner=true lets the app keep the token for
+    // its Start/Stop RetroVerse buttons (the starter checks it is the owner).
+    auth: AUTH.token || null, owner: !!AUTH.isAdmin,
   })); } catch { /* */ }
 }
 addEventListener("ssw-prefs", notifyApp);

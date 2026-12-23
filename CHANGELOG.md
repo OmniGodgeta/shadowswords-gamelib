@@ -4,6 +4,26 @@
 
 
 
+## 3.172 — start RetroVerse from the phone, game night reminders (2026-12-23)
+- **Start/stop from the phone (RV-28, owner OK):** new always-on
+  `server/retroverse-starter.mjs` (user unit `retroverse-starter.service`,
+  enabled) on 127.0.0.1:8719, published with `tailscale serve --bg
+  --https=8719` (tailnet only). Port 8712 is netplay, don't reuse it.
+  `GET /status`; `POST /start|/stop` need the owner token (`x-ssw-auth`,
+  checked against the accounts secret) and run
+  `~/.local/bin/retroverse-menu-control`. Stop answers 409 while someone plays
+  unless `{force:true}`. RetroVerse itself stays off at boot.
+- The site now passes the account token and whether it is the owner to the
+  app (`SSNotify` → `auth`, `owner`), so app 1.6.22 can use the starter and
+  ask for reminders.
+- **Game night reminders (RV-24):** `/play/invites` also returns
+  `reminders`: nights the signed-in account hosts or was invited to (not
+  declined) starting within 15 minutes. Live server deployed.
+- **RV-29 verified** live: old stream links get 409 after stop and the old
+  session token is refused by the stream.
+- Nightly boot test timer enabled (owner OK), next run 04:09.
+- arcade-netplay was found stopped and started again.
+
 ## 3.171 — kids accounts (RV-37) (2026-12-23)
 - The owner can make any non-owner account a **kids account** (admin page →
   🧸 Kids accounts): whole consoles to allow, plus single games added from any

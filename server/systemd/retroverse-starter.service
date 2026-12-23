@@ -1,0 +1,17 @@
+# RV-28: always-on starter so the owner can start/stop RetroVerse from the
+# phone app. Listens on the tailnet address only. On at boot (owner OK,
+# 2026-12-23); RetroVerse itself stays off at boot.
+# Install:  cp server/systemd/retroverse-starter.service ~/.config/systemd/user/
+#           systemctl --user daemon-reload
+#           systemctl --user enable --now retroverse-starter.service
+[Unit]
+Description=RetroVerse starter (start/stop from the phone)
+After=network-online.target tailscaled.service
+
+[Service]
+ExecStart=/usr/bin/node %h/Work/shadowswords-gamelib/server/retroverse-starter.mjs
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

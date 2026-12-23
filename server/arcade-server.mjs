@@ -3089,6 +3089,15 @@ function turnIceServers() {
     return [...stun, { urls, username: user[1], credential: user[2] }];
   } catch { return stun; }
 }
+// RV-24: game nights starting within 15 minutes (or begun in the last 5), for
+// the app's background poll. Declined nights are left out.
+function nightReminders(u) {
+  if (!u) return [];
+  const t = now();
+  return Object.values(nights()).filter((n) => !n.cancelled && (n.host === u.id || n.invited.includes(u.id)) && !(n.declined || []).includes(u.id)
+    && n.at <= t + 15 * 60000 && n.at >= t - 5 * 60000)
+    .map((n) => ({ id: n.id, name: n.name, sys: n.sys, at: n.at, host: personOf(Object.values(accts().users).find((x) => x.id === n.host))?.display || "Someone" }));
+}
 function invitesFor(cid, u) {
   const cut = now() - 180000;
   return (stats().invites || []).filter((i) => i.at > cut && (
@@ -3932,7 +3941,8 @@ const server = http.createServer(async (req, res) => {
       const cid = u0.searchParams.get("cid") || "";
       const key = notifyHeader(req) || u0.searchParams.get("key") || "";
       if (!notifyKeyMatches(cid, key)) { jsonRes(res, 401, { error: "notify key required", invites: [] }); return; }
-      jsonRes(res, 200, { invites: invitesFor(cid, userByToken(req)) }); return;
+      const ru = userByToken(req);
+      jsonRes(res, 200, { invites: invitesFor(cid, ru), reminders: nightReminders(ru) }); return;
     }
     if (P === "/report" && req.method === "POST") { gameReport(req, res); return; }
     if (P === "/twitch/status" && req.method === "GET") { twitchStatus(req, res); return; }
