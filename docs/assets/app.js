@@ -2929,6 +2929,10 @@ async function routeHome() {
     }),
   }));
 
+  // RV-25: planned game nights for this account (only when signed in).
+  const nightsAnchor = el("div");
+  frag.append(nightsAnchor);
+  if (AUTH.user) nightsShelf().then((n) => { if (n) nightsAnchor.replaceWith(n); }).catch(() => {});
   const streamShelf = streamedHistoryShelf();
   if (streamShelf) frag.append(streamShelf);
   const listsAnchor = el("div"), likeAnchor = el("div");
@@ -5223,6 +5227,8 @@ async function routeGame(sysId, gid) {
   else if (offer === "stream") actions.push({ label: "▶ Play via live stream", primary: true, href: launchHref(sysId, launchFile, false, true) });
   else if (offer === "unprepared") actions.push({ label: "Prepared streams", href: `#/stream/${encodeURIComponent(sysId)}` });
   actions.push({ label: "+ Add to list", onClick: (e) => { e.preventDefault(); addToShelfDialog({ ...g, sys: sysId }); } });
+  if (offer === "browser" || offer === "stream") actions.push({ label: "📅 Plan a game night",
+    onClick: (e) => { e.preventDefault(); planNightDialog({ sys: sysId, file: offer === "stream" ? launchFile : g.file, name: catalogDisplayName(g) }); } });
   actions.push({ label: `All ${m.name}`, href: `#/s/${sysId}` });
   for (const other of streamDiscLinks(g, games)) {
     const disc = streamDiscNumber(other);
@@ -9468,6 +9474,108 @@ async function router() {
   if (a === "q" && b) { setNav(null); return routeSearch(b); }
   if (a && a !== "") { setNav(null); return route404(); }
   setNav("home"); $("#q").value = ""; return routeHome();
+}
+/* ---- RV-25: game nights ---------------------------------------------------
+   Planned sessions (game, time, seats) shared with chosen accounts. The server
+   (GET/POST /nights) shows each night only to its host and invited accounts. */
+const nightsApi = (path, body) => fetch(`${API}${path}`, body
+  ? { method: "POST", headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify(body) }
+  : { headers: authHdr(), cache: "no-store" })
+  .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Game nights are unavailable."); return d; });
+function nightWhen(at) {
+  const d = new Date(at), diff = at - Date.now();
+  const day = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (diff < -3 * 3600e3) return `${day} · ${time}`;
+  if (diff <= 0) return `Started at ${time}`;
+  const h = Math.floor(diff / 3600e3), mn = Math.floor((diff % 3600e3) / 60000);
+  return `${day} · ${time} · in ${h >= 48 ? `${Math.floor(h / 24)} days` : h ? `${h} h ${mn} min` : `${mn} min`}`;
+}
+function joinNight(n) {
+  const playHref = `#/play/${encodeURIComponent(n.sys)}/${String(n.file).split("/").map(encodeURIComponent).join("/")}`;
+  if (n.streamed) { location.hash = `#/stream/${encodeURIComponent(n.sys)}`; return; }
+  if (n.mine) { location.hash = playHref; return; }
+  if (n.live?.room) { acceptInvite({ sys: n.sys, file: n.file, room: n.live.room, name: n.name }); return; }
+  toast(n.live ? `${n.host.display} is in the game but hasn't opened a netplay room yet` : `${n.host.display} hasn't started yet. Try again when they do.`);
+}
+function nightCard(n, reload) {
+  const me = AUTH.user?.id;
+  const mineGoing = n.going.includes(me), declined = n.declined.includes(me);
+  const status = el("p", { className: "hint", role: "status" });
+  const act = (label, fn, cls = "btn btn-ghost sm") => el("button", { type: "button", className: cls, textContent: label,
+    onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await fn(); } catch (err) { status.textContent = err.message; } finally { b.disabled = false; } } });
+  const soon = n.at - Date.now() < 15 * 60000;
+  const row = el("div", { className: "night-acts" });
+  if (!n.past) {
+    row.append(act(n.mine ? (n.live ? "▶ Open the game" : "▶ Start") : "▶ Join", () => joinNight(n), soon || n.live ? "btn btn-primary sm" : "btn sm"));
+    if (!n.mine) {
+      if (!mineGoing) row.append(act("I'm in", async () => { await nightsApi("/nights/rsvp", { id: n.id, going: true }); reload(); }));
+      if (!declined) row.append(act("Can't make it", async () => { await nightsApi("/nights/rsvp", { id: n.id, going: false }); reload(); }));
+    } else row.append(act("Cancel night", async () => { await nightsApi("/nights/cancel", { id: n.id }); reload(); }));
+  }
+  return el("article", { className: "night-card" + (n.past ? " past" : "") },
+    el("div", { className: "night-when", textContent: nightWhen(n.at) }),
+    el("h3", { className: "night-name", textContent: n.name }),
+    el("p", { className: "hint", textContent: `${sysName(n.sys)} · hosted by ${n.mine ? "you" : n.host.display} · ${n.going.length}/${n.seats} seats` + (n.live ? " · playing now" : "") }),
+    n.note ? el("p", { textContent: n.note }) : null,
+    el("p", { className: "hint", textContent: "Invited: " + n.invited.map((p) => `${p.avatar} ${p.display}${n.going.includes(p.id) ? " ✓" : n.declined.includes(p.id) ? " ✗" : ""}`).join(", ") }),
+    row, status);
+}
+async function nightsShelf() {
+  const box = el("section", { className: "shelf nights" });
+  let shown = false;
+  const load = async () => {
+    let d;
+    try { d = await nightsApi("/nights"); } catch { return; }
+    if (!d.upcoming.length && !d.past.length) { box.replaceChildren(); return; }
+    shown = true;
+    box.replaceChildren(...[
+      el("div", { className: "shelf-head" }, el("h2", { textContent: "Game nights" }),
+        el("span", { className: "hint", textContent: "Plan one from any game's page." })),
+      d.upcoming.length ? el("div", { className: "night-list" }, ...d.upcoming.map((n) => nightCard(n, load)))
+        : el("p", { className: "hint", textContent: "Nothing planned. Open a game and choose Plan a game night." }),
+      d.past.length ? el("details", { className: "night-past" }, el("summary", { textContent: `Past game nights (${d.past.length})` }),
+        el("div", { className: "night-list" }, ...d.past.map((n) => nightCard(n, load)))) : null].filter(Boolean));
+  };
+  await load();
+  // Keep countdowns and "playing now" fresh while Home is open.
+  const t = setInterval(() => { if (!box.isConnected) { clearInterval(t); return; } load(); }, 60000);
+  return shown ? box : null;
+}
+async function planNightDialog(g) {
+  if (!AUTH.user) { toast("Sign in to plan a game night"); location.hash = "#/login"; return; }
+  let d;
+  try { d = await nightsApi("/nights"); } catch (e) { toast(e.message); return; }
+  const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } });
+  const start = new Date(Date.now() + 864e5); start.setHours(20, 0, 0, 0);
+  const pad = (x) => String(x).padStart(2, "0");
+  const local = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  const when = el("input", { type: "datetime-local", value: local(start), min: local(new Date()) });
+  const seats = el("input", { type: "number", min: "2", max: "8", value: "4", style: "width:5em" });
+  const note = el("input", { type: "text", maxLength: 200, placeholder: "Optional note (e.g. bring a controller)", style: "width:100%" });
+  const picks = d.people.map((p) => { const c = el("input", { type: "checkbox", value: p.id }); return { c, row: el("label", { className: "night-pick" }, c, el("span", { textContent: ` ${p.avatar} ${p.display}` })) }; });
+  const status = el("p", { className: "hint", role: "status" });
+  const save = el("button", { type: "button", className: "btn btn-primary", textContent: "Plan it" });
+  save.onclick = async () => {
+    const at = new Date(when.value).getTime();
+    const invite = picks.filter((x) => x.c.checked).map((x) => x.c.value);
+    save.disabled = true;
+    try {
+      await nightsApi("/nights", { sys: g.sys, file: g.file, name: g.name, at, seats: +seats.value, invite, note: note.value });
+      o.remove(); toast("Game night planned. It's on Home for everyone you invited.");
+    } catch (e) { status.textContent = e.message; save.disabled = false; }
+  };
+  o.append(el("div", { className: "help-card" },
+    el("h3", { textContent: "Plan a game night" }),
+    el("p", { className: "hint", textContent: `${g.name} · ${sysName(g.sys)}` }),
+    el("label", { className: "night-field" }, el("span", { textContent: "When" }), when),
+    el("label", { className: "night-field" }, el("span", { textContent: "Seats" }), seats),
+    el("div", { className: "night-field" }, el("span", { textContent: "Invite" }),
+      picks.length ? el("div", { className: "night-picks" }, ...picks.map((x) => x.row)) : el("span", { className: "hint", textContent: "No other accounts yet." })),
+    note, status,
+    el("div", { style: "display:flex;gap:8px;margin-top:10px" }, save,
+      el("button", { type: "button", className: "btn btn-ghost", textContent: "Cancel", onclick: () => o.remove() }))));
+  uiRoot().append(o);
 }
 function route404() {
   ++state.render;

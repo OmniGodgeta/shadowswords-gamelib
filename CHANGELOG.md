@@ -4,6 +4,19 @@
 
 
 
+## 3.163 + server — game nights (RV-25) (2026-12-23)
+- Game page → **Plan a game night**: pick a time, 2–8 seats, which accounts
+  to invite, and an optional note.
+- Home → **Game nights** (signed in, only when you host or are invited):
+  countdown, who's in, I'm in / Can't make it, Cancel night for the host, and
+  Join. Join opens the stream page for streamed consoles, or the host's netplay
+  room when they're playing a browser game. Past nights fold into a "Past game
+  nights" list.
+- Server (live copy updated): `GET/POST /nights`, `POST /nights/rsvp`,
+  `POST /nights/cancel`; data in `game-nights.json`. A night is shown only to
+  its host and invited accounts; the people list exposes id, name and avatar
+  only. Rate limit 30 writes a minute.
+
 ## Server + stream overlay — stream stats and Auto quality (RV-22) (2026-12-23)
 - Stream dialog → **Show stats on screen**: a small top-left bar with stream
   fps, round trip, PC CPU/GPU load when reported, the preset and the likely

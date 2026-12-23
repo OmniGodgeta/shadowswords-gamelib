@@ -2040,3 +2040,16 @@ body.lite .bar::after { animation: none; }
 .bcard th, .bcard td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #3a2e22); }
 .bcard th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
 .bcard td:first-child { font-weight: 700; }
+
+/* RV-25: game nights */
+.nights .night-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.night-card { padding: 12px 14px; border-radius: 12px; background: var(--card, rgba(255,255,255,.05)); border: 1px solid var(--line, #3a2e22); }
+.night-card.past { opacity: .7; }
+.night-when { font-weight: 800; color: var(--accent, #e4b15a); font-size: 13px; }
+.night-name { margin: 4px 0; font-size: 17px; }
+.night-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.night-past { margin-top: 10px; }
+.night-field { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+.night-field > span:first-child { min-width: 4.5em; font-weight: 700; }
+.night-picks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.night-pick { display: inline-flex; align-items: center; min-height: 36px; }

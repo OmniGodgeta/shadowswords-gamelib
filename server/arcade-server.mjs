@@ -2616,6 +2616,76 @@ function saveStats() {
   try { fs.writeFileSync(STATS_FILE, JSON.stringify(stats())); } catch { /* rw */ }
 }
 setInterval(saveStats, 15000).unref?.();
+// ---- RV-25: game nights ------------------------------------------------------
+// A planned session (game, time, seats) shared with chosen accounts. Stored in
+// DATA/game-nights.json; visible only to its host and invited accounts.
+const NIGHTS_FILE = path.join(DATA, "game-nights.json");
+const NIGHT_LEN = 3 * 3600e3;
+let NIGHTS = null;
+function nights() {
+  if (!NIGHTS) { try { NIGHTS = JSON.parse(fs.readFileSync(NIGHTS_FILE, "utf8")); } catch { NIGHTS = {}; } }
+  const cut = now() - 30 * 864e5;
+  for (const [id, n] of Object.entries(NIGHTS)) if (n.at < cut) delete NIGHTS[id];
+  return NIGHTS;
+}
+function saveNights() { try { fs.writeFileSync(NIGHTS_FILE, JSON.stringify(NIGHTS || {})); } catch { /* */ } }
+const personOf = (u) => u && ({ id: u.id, display: u.display || u.name, avatar: u.avatar || "🎮" });
+function nightView(n, u) {
+  const users = accts().users, byId = (id) => personOf(Object.values(users).find((x) => x.id === id));
+  const v = { id: n.id, host: byId(n.host), sys: n.sys, file: n.file, name: n.name, at: n.at, seats: n.seats, note: n.note || "",
+    invited: n.invited.map(byId).filter(Boolean), going: n.going, declined: n.declined, past: n.at + NIGHT_LEN < now(),
+    mine: n.host === u.id, streamed: !!STREAM_SYSTEMS[n.sys], live: null };
+  if (!v.past) {
+    const hs = Object.values(stats().sessions).find((x) => x.uid === n.host && x.sys === n.sys && x.file === n.file && !x.idle && now() - x.at < 90000);
+    if (hs) v.live = { room: hs.room || null, since: hs.at };
+  }
+  return v;
+}
+async function nightsApi(req, res, P) {
+  const u = userByToken(req);
+  if (!u) { jsonRes(res, 401, { error: "Sign in to see game nights." }); return; }
+  const all = nights();
+  if (req.method === "GET") {
+    const mine = Object.values(all).filter((n) => n.host === u.id || n.invited.includes(u.id)).map((n) => nightView(n, u));
+    const upcoming = mine.filter((n) => !n.past).sort((a, b) => a.at - b.at);
+    const past = mine.filter((n) => n.past).sort((a, b) => b.at - a.at).slice(0, 10);
+    const people = Object.values(accts().users).filter((x) => x.id !== u.id).map(personOf);
+    jsonRes(res, 200, { upcoming, past, people }); return;
+  }
+  let body = {};
+  try { body = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { jsonRes(res, 400, { error: "Bad request." }); return; }
+  if (P === "/nights") {
+    const sys = String(body.sys || ""), file = String(body.file || "").slice(0, 300), at = +body.at, seats = Math.round(+body.seats || 0);
+    if (!file || !(PLAYABLE.has(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Pick a game first." }); return; }
+    if (!Number.isFinite(at) || at < now() - 3600e3 || at > now() + 60 * 864e5) { jsonRes(res, 400, { error: "Pick a time within the next 60 days." }); return; }
+    if (seats < 2 || seats > 8) { jsonRes(res, 400, { error: "Seats must be 2 to 8." }); return; }
+    const ids = new Set(Object.values(accts().users).map((x) => x.id));
+    const invited = [...new Set((Array.isArray(body.invite) ? body.invite : []).map(String))].filter((id) => ids.has(id) && id !== u.id).slice(0, 20);
+    if (!invited.length) { jsonRes(res, 400, { error: "Invite at least one person." }); return; }
+    if (Object.values(all).filter((n) => n.host === u.id && n.at + NIGHT_LEN > now()).length >= 20) { jsonRes(res, 429, { error: "You already have 20 upcoming game nights." }); return; }
+    const id = crypto.randomBytes(6).toString("hex");
+    all[id] = { id, host: u.id, sys, file, name: String(body.name || file).slice(0, 120), at, seats, invited, going: [u.id], declined: [],
+      note: String(body.note || "").slice(0, 200), created: now() };
+    saveNights();
+    jsonRes(res, 200, { ok: true, night: nightView(all[id], u) }); return;
+  }
+  const n = all[String(body.id || "")];
+  if (!n || !(n.host === u.id || n.invited.includes(u.id))) { jsonRes(res, 404, { error: "No such game night." }); return; }
+  if (P === "/nights/rsvp") {
+    if (n.host === u.id) { jsonRes(res, 400, { error: "You are hosting this one." }); return; }
+    n.going = n.going.filter((x) => x !== u.id); n.declined = n.declined.filter((x) => x !== u.id);
+    if (body.going === true) {
+      if (n.going.length >= n.seats) { jsonRes(res, 409, { error: "All seats are taken." }); return; }
+      n.going.push(u.id);
+    } else if (body.going === false) n.declined.push(u.id);
+    saveNights(); jsonRes(res, 200, { ok: true, night: nightView(n, u) }); return;
+  }
+  if (P === "/nights/cancel") {
+    if (n.host !== u.id && !isAdmin(u)) { jsonRes(res, 403, { error: "Only the host can cancel it." }); return; }
+    delete all[n.id]; saveNights(); jsonRes(res, 200, { ok: true }); return;
+  }
+  jsonRes(res, 404, { error: "Not found." });
+}
 async function playPing(req, res) {
   let body = {};
   try { body = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { /* */ }
@@ -3480,6 +3550,13 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(405, CORS).end("no"); return;
     }
     // POST/GET dynamic endpoints
+    if (P === "/nights" || P === "/nights/rsvp" || P === "/nights/cancel") {
+      if (req.method === "POST" && rateLimited(req, res, 30, 60000, "nights")) return;
+      if (req.method === "GET" && P !== "/nights") { jsonRes(res, 405, { error: "POST only." }); return; }
+      if (req.method !== "GET" && req.method !== "POST") { jsonRes(res, 405, { error: "Method not allowed." }); return; }
+      nightsApi(req, res, P).catch(() => jsonRes(res, 500, { error: "Game nights are unavailable." }));
+      return;
+    }
     if (P === "/play/ping" && req.method === "POST") { if (rateLimited(req, res, 120, 60000, "presence")) return; playPing(req, res); return; }
     if (P === "/play/stats" && req.method === "GET") { playStats(req, res); return; }
     if (P === "/play/invite" && req.method === "POST") { if (rateLimited(req, res, 40, 60000, "invite")) return; playInvite(req, res); return; }

@@ -193,6 +193,18 @@ friends, show it on Home with a countdown and a Join button that opens the
 right netplay room or shared stream.
 **Done when:** a planned night appears for invited accounts only. Join lands
 everyone in the same game. Past nights fold into history.
+**Status (2026-12-23, site 3.163 + server):** first slice built. A game's
+page has **Plan a game night** (time, seats 2–8, invite accounts, note). Home
+shows a **Game nights** section to the host and invited accounts only, with a
+countdown, RSVP (I'm in / Can't make it, seat limit enforced), and Join. For
+streamed consoles Join opens the console's stream page (the host shares the
+stream as usual). For browser games Join uses the host's live netplay room once
+they are playing (found from their presence ping), otherwise it says the host
+hasn't started yet. Nights fold into "Past game nights" 3 h after the start and
+are dropped after 30 days. Server: `GET/POST /nights`, `/nights/rsvp`,
+`/nights/cancel` in `arcade-server.mjs`, stored in `game-nights.json`.
+Tested on a sandbox server with three accounts (visibility, RSVP, seats, cancel,
+Join into a live room, past fold). Not done: reminders/notifications (RV-24).
 
 ### RV-26: screenshots and clips
 **Outcome:** keep and share great moments.
