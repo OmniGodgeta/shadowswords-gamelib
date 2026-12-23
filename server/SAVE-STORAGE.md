@@ -338,3 +338,11 @@ profile; card 2 is still blank. Guard: `/opt/pcsx2-extracted/AppRun` in
 `selkies-ps2`, plus the existing desktop `pgrep -if pcsx2` (case-insensitive:
 any host command line mentioning PCSX2 refuses; fails safe). Round trip
 identical. Eight consoles with site Restore; PS3 and Xbox 360 remain.
+
+## PS3 passes without LittleBigPlanet (2026-12-23)
+Kingdom Hearts HD 1.5 ReMIX (`BLUS31212`): first boot "System data will now
+be created" → OK wrote `savedata/BLUS31212-BISLPM66676LAUNCHER` (SYS-00,
+PARAM.SFO, ICON0), then the display-area setup (Cross = save). Site Exit,
+relaunch: straight to the collection menu with neither prompt. Guard
+`/opt/AppDir/AppRun.wrapped` (the AppImage's argv[0]). LittleBigPlanet was not
+booted. Round trip identical. Nine consoles; Xbox 360 remains.

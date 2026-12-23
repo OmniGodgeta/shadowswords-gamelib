@@ -41,7 +41,7 @@ SYSTEMS = {
                       include=["flycast/*vmu_save*.bin", "flycast/*.eeprom", "flycast/*.nvmem", "flycast/dc_nvmem.bin"]),
     "xbox360": dict(container="selkies-xenia", paths=[(f"{U}/.local/share/Xenia", "Xenia")],
                     include=["Xenia/content/*", "Xenia/cache1/savegame*.bin"]),
-    "ps3": dict(container="selkies-rpcs3", paths=[(f"{U}/.config/rpcs3/dev_hdd0/home/00000001/savedata", "savedata")]),
+    "ps3": dict(container="selkies-rpcs3", proc="/opt/AppDir/AppRun.wrapped", paths=[(f"{U}/.config/rpcs3/dev_hdd0/home/00000001/savedata", "savedata")]),
     "xbox": dict(container="selkies-xemu", proc="/opt/xemu-extracted/AppRun", paths=[(f"{U}/xbox-bios/xbox_hdd.qcow2", "xbox_hdd.qcow2")], keep=3),
     "ps2": dict(container=None, proc="/opt/pcsx2-extracted/AppRun", paths=[(str(HOME / ".config/PCSX2/memcards"), "memcards")], desktop="pcsx2", guard="selkies-ps2"),
     # Lichii runs as root in its container: files it made stay root-owned until

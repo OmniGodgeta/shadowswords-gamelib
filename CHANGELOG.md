@@ -1,5 +1,10 @@
 # Changelog
 
+## PS3 save restore (2026-12-23, server only)
+- PS3 passed the save → quit → load check with Kingdom Hearts HD 1.5 ReMIX
+  (system data created, reloaded after Exit; LittleBigPlanet left alone).
+  Restore on its stream page; nine consoles now.
+
 ## PS2 save restore (2026-12-23, server only)
 - PS2 passed the save → quit → load check: Burnout 3 formatted the blank
   memory card 1, saved a profile, and a relaunch after Exit loaded it. Its

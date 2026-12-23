@@ -661,8 +661,8 @@ Dreamcast passed too (Crazy Taxi VMU). PS2's memory cards are blank: it needs
 one real save made in a game first.
 **2026-12-23:** Xbox, Wii U, 3DS and Switch passed too (six consoles with site
 Restore). Big Screen passed with RetroVerse Exit (10 s SRAM autosave added).
-PS2 passed (Burnout 3 profile on a freshly formatted card 1). Left host-side:
-PS3 (LittleBigPlanet paused), Xbox 360 (no saves yet).
+PS2 passed (Burnout 3 profile on a freshly formatted card 1). PS3 passed
+(Kingdom Hearts HD 1.5 system data). Left host-side: Xbox 360.
 **Play history (3.150):** `#/history` shows browser play time per game,
 7/30-day and all-time totals, streamed games by last opened, Remove, Clear
 all and an off switch. Device-local only. **3.151:** streamed games count
