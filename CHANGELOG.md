@@ -4,7 +4,7 @@
 
 
 
-## Stream keyboard for computer games (2026-12-23, stream overlay; not installed yet)
+## Stream keyboard for computer games (2026-12-23, stream overlay)
 - Big Screen and PC streams get **⌨ Keyboard** (host and seated players). It
   shows a key strip: **Type** (opens the phone keyboard through Selkies' own
   `#keyboard-input-assist` box, as its dashboard does), sticky **Shift** and
@@ -15,9 +15,18 @@
 - `mountKeyStrip` / `sendStreamKey` / `STRIP_KEYS` in `stream-controls.mjs`.
   Browser-tested (keys and Shift hold reach `window` in order; Type focuses
   the box); the 20 stream-client tests still pass.
-- **Pending:** `install.py` into the containers and a live check on Big
-  Screen. The PC had just rebooted (RetroVerse off) and Savage Wind was
-  running, so no stream was started.
+- Installed in all 10 containers. **Live check on Big Screen passed**
+  (owner account, headless browser): → moved Amstrad CPC → GX4000 → Apple
+  II and Enter opened the game list.
+- **Stream clips (RV-26) passed live** in the same session: 🎬 Clips → Save
+  last 30 s stored a 14 s clip (VP9 1280×720 + Opus, sound at −4 dB peak)
+  in the owner's gallery; the test clip was deleted.
+- Testing gotcha: a headless browser on the PC sees the PC's real
+  controllers. With the owner playing on a DualSense, its presses reached
+  Big Screen through the test browser and launched random games. Selkies
+  replaces `navigator.getGamepads`, so hide pads with a writable
+  getter/setter that filters out non-"Touch" pads (a read-only override
+  crashes Selkies' client).
 
 ## 3.179 — your year: longest session and who you played with (RV-34) (2026-12-23)
 - Play history now records, per year and on this device only, the longest
@@ -89,7 +98,8 @@
   peak, game picture checked, shown as a video in the gallery). Stream clip:
   the button appears on a live PS2 stream, but switching it on did not take
   in the first run and the retry could not launch (Ollama held 16 GB of
-  VRAM for another agent). Live stream clip check still to do.
+  VRAM for another agent). Passed live later the same day (see "Stream
+  keyboard" entry).
 - Known: MediaRecorder WebM has no duration in its header, so players show
   no total time and seeking is limited.
 

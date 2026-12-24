@@ -236,8 +236,8 @@ live PS2 stream capture (real 1280×720 frame) and the guest refusal. Clips
 (last 30 s from the encoder) still to do.
 **Clips (2026-12-23, 3.176):** built in the browser (recorded on the
 device rather than the encoder: works the same for browser games and
-streams). Browser clips tested; live stream clip check pending (see
-CHANGELOG 3.176).
+streams). Browser clips and a live Big Screen stream clip tested. **RV-26
+done.**
 
 ---
 
@@ -499,7 +499,8 @@ Each one was open in the archived roadmap and wasn't listed above.
 - **Keyboard on streams:** computer games (CPC, BBC, Apple II, X68000…) ask
   for keys. A phone keyboard over Bluetooth/USB already reaches the stream.
   An on-screen keyboard button belongs with RV-23. **Built 2026-12-23**
-  (⌨ Keyboard key strip, see CHANGELOG); install + live check pending.
+  (⌨ Keyboard key strip, see CHANGELOG); installed and checked live on Big
+  Screen.
 - **BBC Micro / Electron / Oric on Big Screen:** standalone MAME boots them
   headless on this PC, but launched from Big Screen's ES-DE it returned at
   once (not debugged; removed from the shelf when the owner stopped Theme 5).
