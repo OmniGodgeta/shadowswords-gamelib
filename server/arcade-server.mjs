@@ -2165,8 +2165,10 @@ function graphicsSet(sys, file, level) {
 // emulator's config is prepared (PCSX2's launch copies PCSX2.ini fresh each
 // time, so the change must come after that copy), and extra emulator args.
 // fps: show the emulator's frame-rate overlay (owner checks).
-function graphicsLaunch(sys, file, fps, test) {
-  const level = graphicsFor(sys, file);
+function graphicsLaunch(sys, file, fps, test, forceLevel) {
+  // forceLevel: RV-38 drops to "default" when the card has room for the game
+  // but not for its higher graphics level.
+  const level = forceLevel && GRAPHICS[sys]?.levels?.[forceLevel] ? forceLevel : graphicsFor(sys, file);
   if (!level) return { pre: "", arg: "" };
   // test: owner-only raw values for finding a console's highest full-speed level.
   const v = test && typeof test === "object" ? { up: +test.up || 1, ir: +test.ir || 1, af: +test.af || 0 } : GRAPHICS[sys].levels[level];
@@ -2448,6 +2450,81 @@ function gpuFreeMb() {
     });
   });
 }
+// RV-38 (2026-12-24): don't start a stream the PC can't run. Each console
+// is checked against the card it draws on (GL consoles moved to the stream
+// card through VirtualGL, Vulkan ones on the desktop card), with an estimate
+// from the RV-09 measurements: [MB at the original resolution, extra MB at
+// the console's highest level]. A loaded local AI model, too many emulators
+// at once and a saturated CPU also refuse. The owner can start anyway or
+// unload the AI model; a console with room for the game but not for its
+// graphics level starts at the original resolution instead.
+const STREAM_VRAM_NEED = {
+  ps3: [2500, 1200], xbox360: [2500, 1200], switch: [3000, 1100], switch2: [3000, 1100], wiiu: [2500, 0],
+  gc: [1200, 400], wii: [1200, 400], ps2: [900, 300], xbox: [900, 300], n3ds: [800, 300],
+  dreamcast: [600, 200], naomi: [600, 200], naomi2: [600, 200], naomigd: [600, 200], naomi_extra: [600, 200], atomiswave: [600, 200],
+  bigscreen: [1200, 0], pc: [3000, 0],
+};
+const STREAM_ON_STREAM_GPU = new Set(["ps2", "xbox", "dreamcast", "naomi", "naomi2", "naomigd", "naomi_extra", "atomiswave"]);
+const STREAM_HEAVY = new Set(["ps3", "xbox360", "switch", "switch2", "wiiu", "pc"]);
+const STREAM_MAX_WEIGHT = Number(process.env.SSW_MAX_STREAM_WEIGHT || 6);
+const LOCAL_AI_URLS = ["http://127.0.0.1:11436", "http://127.0.0.1:11434"];
+function gpuFreeByBus() {
+  return new Promise((resolve) => {
+    execFile("nvidia-smi", ["--query-gpu=pci.bus_id,memory.free", "--format=csv,noheader,nounits"], { timeout: 4000 }, (err, out) => {
+      if (err) { resolve(err.code === "ENOENT" ? [] : null); return; }
+      resolve(String(out).trim().split("\n").map((l) => { const [bus, free] = l.split(",").map((x) => x.trim()); return { bus: bus.toLowerCase(), free: Number(free) }; })
+        .filter((g) => Number.isFinite(g.free)));
+    });
+  });
+}
+async function localAiLoaded() {
+  const names = [];
+  for (const base of LOCAL_AI_URLS) {
+    try {
+      const r = await fetch(`${base}/api/ps`, { signal: AbortSignal.timeout(1500) });
+      if (!r.ok) continue;
+      for (const m of (await r.json()).models || []) if (m.size_vram > 0) names.push({ base, name: String(m.name || m.model), mb: Math.round(m.size_vram / 1048576) });
+    } catch { /* not running */ }
+  }
+  return names;
+}
+async function unloadLocalAi() {
+  for (const m of await localAiLoaded()) {
+    try { await fetch(`${m.base}/api/generate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: m.name, keep_alive: 0 }), signal: AbortSignal.timeout(15000) }); }
+    catch { /* best effort */ }
+  }
+  await streamDelay(2000);
+}
+async function streamResourceCheck(sys, cfg) {
+  const reasons = [];
+  const gpus = await gpuFreeByBus();
+  if (gpus === null) return { gpuDead: true, reasons };
+  const [need, extra] = STREAM_VRAM_NEED[sys] || [800, 0];
+  let lowerGraphics = false;
+  if (gpus.length) {
+    const streamBus = STREAM_GPU ? STREAM_GPU.pci.toLowerCase().replace(/^0000/, "") : null;
+    const onStream = streamBus && STREAM_ON_STREAM_GPU.has(sys);
+    const card = (onStream ? gpus.find((g) => g.bus.endsWith(streamBus)) : gpus.find((g) => !streamBus || !g.bus.endsWith(streamBus))) || gpus[0];
+    // The desktop card keeps 1 GB spare: running it out of memory deadlocked
+    // the whole desktop on 2026-12-15.
+    const margin = onStream ? 512 : 1024;
+    if (card.free < need + margin) reasons.push(`the graphics card has ${(card.free / 1024).toFixed(1)} GB free and this console needs about ${((need + margin) / 1024).toFixed(1)} GB`);
+    else if (extra && card.free < need + extra + margin && GRAPHICS[sys]) lowerGraphics = true;
+  }
+  const ai = await localAiLoaded();
+  if (ai.length && reasons.length) reasons.push(`the AI model ${ai.map((m) => `${m.name} (${(m.mb / 1024).toFixed(1)} GB)`).join(", ")} is loaded`);
+  let weight = STREAM_HEAVY.has(sys) ? 2 : 1, running = 0;
+  for (const [name, c] of Object.entries(STREAM_SYSTEMS)) {
+    if (c.container === cfg.container || !streamNowPlaying[c.container]) continue;
+    if (Object.keys(STREAM_SYSTEMS).find((k) => STREAM_SYSTEMS[k].container === c.container) !== name) continue;
+    const runningSys = latestStreamJob.get(c.container)?.sys || name;
+    weight += STREAM_HEAVY.has(runningSys) ? 2 : 1; running++;
+  }
+  if (weight > STREAM_MAX_WEIGHT) reasons.push(running === 1 ? "another game is already streaming" : `${running} other games are already streaming`);
+  const load = os.loadavg()[0] / os.cpus().length;
+  if (load > 0.9) reasons.push(`the processor is ${Math.round(load * 100)} % busy`);
+  return { reasons, lowerGraphics, ai: ai.map((m) => m.name) };
+}
 // The party's live secure stream (if any) and who holds which seat, sent
 // with every party update so the panel can show Ask to play / Take back.
 function partyStreamJob(p) {
@@ -2500,14 +2577,21 @@ async function launchStreamGame(req, res, sys, body) {
     jsonRes(res, 503, { error: "This stream is locked until its previous secure access can be cleared." }); return;
   }
   // Replacing a game on a console that is already running reuses its VRAM.
-  if (!streamNowPlaying[cfg.container]) {
-    const free = await gpuFreeMb();
-    if (free < STREAM_MIN_FREE_VRAM_MB) {
-      jsonRes(res, 503, { error: free < 0
-        ? "The graphics card is not responding, so the game was not started. Restart the PC if this keeps happening."
-        : `The graphics card is busy (${Math.round(free / 1024 * 10) / 10} GB free, needs ${STREAM_MIN_FREE_VRAM_MB / 1024} GB). Close a game or AI model on the PC and try again.` });
+  let gfxLowered = false;
+  if (!streamNowPlaying[cfg.container] && !job.test) {
+    const owner = isAdmin(launcher);
+    if (owner && body?.unloadAi === true) await unloadLocalAi();
+    const verdict = await streamResourceCheck(sys, cfg);
+    if (verdict.gpuDead) { jsonRes(res, 503, { error: "The graphics card is not responding, so the game was not started. Restart the PC if this keeps happening." }); return; }
+    if (verdict.reasons.length && !(owner && body?.force === true)) {
+      jsonRes(res, 503, { error: `The PC is busy: ${verdict.reasons.join("; ")}.${owner ? "" : " Try again later, or ask the host."}`,
+        busy: true, reasons: verdict.reasons, canForce: owner, ai: owner ? verdict.ai : [] });
       return;
     }
+    gfxLowered = verdict.lowerGraphics;
+  } else if (!streamNowPlaying[cfg.container]) {
+    const free = await gpuFreeMb();
+    if (free < STREAM_MIN_FREE_VRAM_MB) { jsonRes(res, 503, { error: "The graphics card is busy or not responding." }); return; }
   }
   if (streamMaster(sys)) {
     if (!await ensureStreamSecurityReady(sys)) {
@@ -2609,7 +2693,8 @@ async function launchStreamGame(req, res, sys, body) {
     let gfxPre = "";
     if (GRAPHICS[sys] && !cfg.hostSession) {
       const owner = isAdmin(launcher);
-      const gl = graphicsLaunch(sys, game.file, body?.fps === true && owner, owner ? body?.gfxTest : null);
+      const gl = graphicsLaunch(sys, game.file, body?.fps === true && owner, owner ? body?.gfxTest : null, gfxLowered ? "default" : null);
+      if (gfxLowered) job.gfxLowered = true;
       resumeArg += gl.arg; gfxPre = gl.pre; job.graphics = graphicsFor(sys, game.file);
     }
     const shellPath = containerPath.replace(/'/g, `'\\''`);

@@ -4,6 +4,25 @@
 
 
 
+## 3.187 — RV-38: don't start a stream the PC can't run (2026-12-24, site + server)
+- Before a new stream starts, the server checks the card that console draws
+  on (the 3070 for the OpenGL consoles moved there, the 5070 for the rest)
+  against an estimate from the RV-09 measurements plus a margin (1 GB on
+  the desktop card, which deadlocked when full on 2026-12-15), whether a
+  local AI model is loaded (Ollama on :11436/:11434), how many games are
+  already streaming (PS3/360/Switch/Wii U/PC count double, limit 6,
+  `SSW_MAX_STREAM_WEIGHT`), and processor load (over 90 %).
+- A refusal says why ("The PC is busy: the graphics card has 1.2 GB free
+  and this console needs about 3.5 GB; the AI model … is loaded"). The
+  owner gets **Start anyway** and, when a model is loaded, **Unload the AI
+  model and start** (keep_alive 0 through the Ollama API).
+- Room for the game but not for its graphics level: it starts at the
+  original resolution (`default`) instead of refusing.
+- Replacing a game on a running console and the nightly boot test skip the
+  check (the old 2 GB floor still applies to the boot test).
+- Checked live: normal PS2 launch passes; with the limit set to 0 a guest
+  gets the reason with no buttons and the owner gets `canForce`.
+
 ## 3.186 — N64 lighter on phones (2026-12-24)
 - "Mario Kart 64 lags in picture and sound" on Android: on phones (the app
   or an Android/iOS browser) N64 now starts with mupen64plus's colour and

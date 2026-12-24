@@ -3277,6 +3277,8 @@ const STREAM_SYSTEMS = SELF_HOSTED ? [
   { id: "xbox360", name: "Xbox 360", icon: "🎮" },
   { id: "ps3", name: "PlayStation 3", icon: "🎮" },
 ] : [];
+// RV-38: one-shot extra fields (force / unloadAi) for the next stream launch.
+let STREAM_LAUNCH_EXTRA = null;
 async function streamRequest(url, options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -3284,7 +3286,7 @@ async function streamRequest(url, options = {}) {
     const r = await fetch(`${API}${url}`, { ...options, signal: controller.signal, cache: "no-store" });
     const text = await r.text();
     let data; try { data = JSON.parse(text); } catch { data = {}; }
-    if (!r.ok) throw new Error(data.error || (r.status === 401 ? "Sign in before starting this game." : `The stream service returned HTTP ${r.status}. Try again.`));
+    if (!r.ok) throw Object.assign(new Error(data.error || (r.status === 401 ? "Sign in before starting this game." : `The stream service returned HTTP ${r.status}. Try again.`)), { data });
     return data;
   } catch (e) {
     if (e.name === "AbortError") throw new Error("The home server took too long to respond. Check your connection and try again.");
@@ -3860,13 +3862,20 @@ function launchStreamNow(sys, file, url, gameName, sysName, nowPlaying, resume =
   const fail = e => {
     if (session.cancelled) return;
     try { win?.close(); } catch { /* already closed */ }
-    phase.textContent = "Game did not start"; message.textContent = e.message || "The home server could not start the game.";
+    phase.textContent = e.data?.busy ? "The PC is busy" : "Game did not start"; message.textContent = e.message || "The home server could not start the game.";
     barEnd(false);
     open.hidden = true;
     message.setAttribute("role", "alert"); quit.hidden = true; retry.hidden = false; done.hidden = false;
+    // RV-38: the owner may start anyway, or unload the local AI model first.
+    if (e.data?.busy && e.data.canForce) {
+      const again = (extra) => { STREAM_LAUNCH_EXTRA = extra; dialog.close(); launchStreamNow(sys, file, url, gameName, sysName, null, resume); };
+      if (e.data.ai?.length) actions.prepend(el("button", { className: "btn btn-primary", type: "button", textContent: "Unload the AI model and start", onclick: () => again({ unloadAi: true }) }));
+      actions.prepend(el("button", { className: "btn", type: "button", textContent: "Start anyway", onclick: () => again({ force: true }) }));
+    }
   };
+  const launchExtra = STREAM_LAUNCH_EXTRA || {}; STREAM_LAUNCH_EXTRA = null;
   session.request = streamRequest("/stream/launch", { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ sys, file, party: PARTY.id, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true, resume }) });
+    body: JSON.stringify({ sys, file, party: PARTY.id, who: AUTH.user?.display || prefs().netplayName || "Someone", takeover: !!nowPlaying, async: true, resume, ...launchExtra }) });
   (async () => {
     const result = await session.request;
     if (!result.job) throw new Error("The launch service did not confirm a session. Refresh the page and try again.");

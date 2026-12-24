@@ -484,6 +484,9 @@ Show the reason on the game page ("The PC is busy: 2 games streaming and
 the AI model is loaded"), let the owner override, and lower the RV-09
 graphics level automatically when there's room for the game but not for
 Maximum. Folds in the old "VRAM guard" leftover from the PC games item.
+**Status (2026-12-24, 3.187):** done (see CHANGELOG): VRAM per card, AI
+model, stream count and CPU load; reasons shown; owner Start anyway /
+Unload the AI model and start; graphics drop to default when tight.
 
 ---
 
