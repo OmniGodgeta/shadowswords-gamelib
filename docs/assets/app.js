@@ -456,6 +456,26 @@ const FAST_SYNC_SYS = new Set(["snes", "nes", "gb", "gbc", "gba", "megadrive", "
 // Fighting-game systems get a fast host-state correction. The guest keeps
 // playing on its own core, and the host state rewinds it about twice a second
 // instead of every six seconds, which is what made special moves land late.
+// Host video: step the bitrate/size down while the ping is high, back up
+// after ~20 s of a calm link. Steps: 2.5 Mbps -> 1.5 Mbps -> 1 Mbps at a
+// smaller size. Frame rate stays at 60.
+function npVideoAdapt() {
+  if (NP.role !== "host" || !NP.vSender || !NP.vBase) return;
+  const rtt = NP.rtt || 0;
+  let step = NP.vStep || 0;
+  if (rtt > 200 && step < 2) { step++; NP.vGood = 0; }
+  else if (rtt && rtt < 100) { NP.vGood = (NP.vGood || 0) + 1; if (NP.vGood >= 10 && step > 0) { step--; NP.vGood = 0; } }
+  else NP.vGood = 0;
+  if (step === NP.vStep) return;
+  NP.vStep = step;
+  const bitrate = [NP.vBase.bitrate, 1500000, 1000000][step];
+  const scale = NP.vBase.scale * [1, 1, 1.5][step];
+  try {
+    const p = NP.vSender.getParameters();
+    p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: bitrate, maxFramerate: 60, scaleResolutionDownBy: scale }];
+    NP.vSender.setParameters(p).then(() => npLog(`host video ${bitrate / 1e6} Mbps (ping ${rtt} ms)`)).catch(() => {});
+  } catch { /* */ }
+}
 function npSyncEvery() {
   if (FAST_SYNC_SYS.has(window.__playSys)) return 800;
   return window.__playSys === "n64" ? 10000 : 6000;
@@ -573,7 +593,7 @@ function npBindDc(dc) {
     clearInterval(NP.pingT);
     NP.pingT = setInterval(() => {
       if (dc !== NP.dc) return;
-      if (NP.dc && NP.dc.readyState === "open") { try { NP.dc.send(JSON.stringify({ t: "ping", ts: Date.now() })); } catch { /* */ } npIndicator(); }
+      if (NP.dc && NP.dc.readyState === "open") { try { NP.dc.send(JSON.stringify({ t: "ping", ts: Date.now() })); } catch { /* */ } npIndicator(); npVideoAdapt(); }
     }, 2000);
     // Unreliable input drops releases. Resend the last value of every button
     // so a lost {v:0} cannot leave the host holding a direction forever
@@ -754,8 +774,15 @@ function npStartHostStream() {
       try {
         const p = sender.getParameters();
         p.degradationPreference = "maintain-framerate";
-        p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: 4000000, maxFramerate: 60, scaleResolutionDownBy: 1 }];
-        sender.setParameters(p).then(() => npLog("host video set to 4 Mbps / 60 FPS (low latency)"))
+        // 3.183: the canvas is the host's screen size (often 1000-2000 px
+        // wide on a phone) for a 256-640 px game. Sending that at 4 Mbps
+        // filled home connections and the ping swung 50 -> 500 ms. Encode
+        // at most 480 lines (about 2x SNES/N64) at 2.5 Mbps, and back off
+        // further while the ping is high (npVideoAdapt).
+        const scale = Math.max(1, (canvas.height || 480) / 480);
+        NP.vSender = sender; NP.vBase = { scale, bitrate: 2500000 }; NP.vStep = 0; NP.vGood = 0;
+        p.encodings = [{ ...(p.encodings?.[0] || {}), maxBitrate: 2500000, maxFramerate: 60, scaleResolutionDownBy: scale }];
+        sender.setParameters(p).then(() => npLog(`host video set to 2.5 Mbps / 60 FPS, ${Math.round(canvas.height / scale)} lines`))
           .catch((e) => npLog(`host video quality unchanged: ${e?.message || e}`));
       } catch (e) { npLog(`host video quality unchanged: ${e?.message || e}`); }
     }
@@ -1510,7 +1537,7 @@ function npStop() {
   try { NP.mic?.getTracks().forEach((t) => t.stop()); } catch { /* */ }
   NP.mic = null; NP.micTrack = null; NP.micSender = null; NP.micMuted = false;
   NP.remoteAudio = null;
-  clearInterval(NP.pingT); NP.pingT = 0; NP.rtt = 0;
+  clearInterval(NP.pingT); NP.pingT = 0; NP.rtt = 0; NP.vSender = null; NP.vBase = null;
   NP.hostStream = null; NP.video = false; NP.videoFailed = false;
   document.getElementById("np-video")?.remove();
   document.getElementById("np-remote-audio")?.remove();
@@ -6308,16 +6335,53 @@ async function routePlayGame(sys, romParam, resume = false) {
   const cheatBtn = el("button", { className: "pbtn", id: "cheat-btn", textContent: "🎯 Cheats", title: "Cheat codes for this game (all off until you switch one on)", hidden: true });
   const moreMenu = el("div", { className: "more-menu", hidden: true }, shotBtn, clipBtn, cheatBtn, ctrlBtn, rotateBtn, gfxBtn, raBtn, chatBtn, noteBtn, flagBtn);
   const moreGroup = el("div", { className: "player-control-group more-group" }, moreBtn, moreMenu);
+  // 3.183: one game menu instead of three dropdowns that opened in different
+  // places, sat under the touch pad and stayed open when the game was tapped
+  // (EmulatorJS swallows those taps). The old menus live inside it as
+  // sections; setting any of them .hidden = true now closes the whole menu,
+  // so every existing handler keeps working.
+  const menuBtn = el("button", { type: "button", className: "pbtn game-menu-btn", textContent: "☰ Menu", title: "Saves, multiplayer and more" });
+  menuBtn.setAttribute("aria-haspopup", "dialog"); menuBtn.setAttribute("aria-expanded", "false");
+  const menuSec = (title, menu) => el("section", { className: "game-menu-sec" }, el("h3", { textContent: title }), menu);
+  const saveSec = menuSec("Saves", saveMenu), npSec = menuSec("Play together", npMenu), moreSec = menuSec("More", moreMenu);
+  const gameMenu = el("div", { className: "game-menu", hidden: true, role: "dialog", ariaLabel: "Game menu" },
+    el("div", { className: "game-menu-panel" },
+      el("div", { className: "game-menu-head" },
+        el("button", { type: "button", className: "pbtn game-menu-exit", textContent: "‹ Exit game", onclick: (e) => { e.preventDefault(); e.stopPropagation(); closeGameMenu(); exitPlayer(); } }),
+        el("strong", { textContent: "Game menu" }),
+        el("button", { type: "button", className: "pbtn game-menu-close", textContent: "✕ Close", onclick: (e) => { e.stopPropagation(); closeGameMenu(); } })),
+      el("div", { className: "game-menu-body" }, saveSec, npSec, moreSec)));
+  function closeGameMenu() { gameMenu.hidden = true; menuBtn.setAttribute("aria-expanded", "false"); }
+  function openGameMenu() {
+    saveSec.hidden = saveMenuBtn.hidden; npSec.hidden = npBtn.hidden;
+    gameMenu.hidden = false; menuBtn.setAttribute("aria-expanded", "true");
+    gameMenu.querySelector(".game-menu-body .pbtn:not([hidden])")?.focus({ preventScroll: true });
+  }
+  for (const m of [saveMenu, npMenu, moreMenu]) {
+    m.hidden = false;
+    Object.defineProperty(m, "hidden", { configurable: true, get: () => gameMenu.hidden, set: (v) => { if (v) closeGameMenu(); else openGameMenu(); } });
+  }
+  menuBtn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); if (gameMenu.hidden) openGameMenu(); else closeGameMenu(); };
+  // Choosing any item closes the menu (after its own handler has run).
+  gameMenu.querySelector(".game-menu-body").addEventListener("click", (e) => { if (e.target.closest(".pbtn")) setTimeout(closeGameMenu, 0); });
+  // Tap the dimmed area around the panel: close.
+  gameMenu.addEventListener("pointerdown", (e) => { if (e.target === gameMenu) { e.preventDefault(); e.stopPropagation(); closeGameMenu(); } });
+  const menuKeys = (e) => {
+    if (!gameMenu.isConnected) { document.removeEventListener("keydown", menuKeys, true); return; }
+    if (e.key === "Escape" && !gameMenu.hidden) { e.preventDefault(); e.stopPropagation(); closeGameMenu(); }
+  };
+  document.addEventListener("keydown", menuKeys, true);
   if (sys !== "upload") flagBtn.onclick = () => reportGame(sys, file, romName);
   else flagBtn.hidden = true;
   const shell = el("div", { className: "player" + (IN_APP ? " in-app-player" : "") },
     el("div", { className: "player-chrome" },
       el("div", { className: "player-bar" },
         el("button", { type: "button", className: "pbtn exit", textContent: "‹ Exit", onclick: (e) => { e.preventDefault(); exitPlayer(); } }),
-        saveGroup, npGroup, moreGroup),
-      el("div", { className: "title", id: "player-title", textContent: "Loading…" })),
+        el("div", { className: "title", id: "player-title", textContent: "Loading…" }),
+        menuBtn)),
     el("div", { className: "player-stage" },
-      el("div", { id: "game" }), loadEl));
+      el("div", { id: "game" }), loadEl),
+    gameMenu);
   if (IN_APP) {
     const hideChrome = () => { shell.classList.remove("show-chrome"); syncEjsMenuBar(); };
     let hideT;
@@ -6334,7 +6398,9 @@ async function routePlayGame(sys, romParam, resume = false) {
       // Same button opens AND closes the toolbar now — was open-only, so the
       // only way to dismiss it early was to wait out the 5s auto-hide.
       el("button", { type: "button", className: "chrome-peek", title: "Show or hide controls",
-        onclick: (e) => { e.preventDefault(); e.stopPropagation(); if (shell.classList.contains("show-chrome")) hideChrome(); else showChrome(); } }),
+        // 3.183: one tap opens the game menu (was: slide down a bar, then
+        // open a dropdown from it).
+        onclick: (e) => { e.preventDefault(); e.stopPropagation(); hideChrome(); if (gameMenu.hidden) openGameMenu(); else closeGameMenu(); } }),
       el("button", { type: "button", className: "fab-pad", title: "Hide or show touch controls",
         onclick: (e) => { e.preventDefault(); e.stopPropagation(); toggleTouchPad(); } }),
       el("button", { type: "button", className: "fab-ctrl", textContent: "🔄", title: "Rotate: landscape / portrait",
@@ -6349,9 +6415,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   }
   document.body.append(shell);
   shell.addEventListener("click", (e) => {
-    if (!npGroup.contains(e.target)) npMenu.hidden = true;
-    if (!saveGroup.contains(e.target)) saveMenu.hidden = true;
-    if (!moreGroup.contains(e.target)) moreMenu.hidden = true;
+    if (!gameMenu.hidden && !gameMenu.querySelector(".game-menu-panel").contains(e.target)) closeGameMenu();
   });
   view.replaceChildren();
 
@@ -6476,8 +6540,25 @@ async function routePlayGame(sys, romParam, resume = false) {
   const vf = gfxFilterFor(sys);
   document.documentElement.dataset.vf = vf;
   const requestedWebgl = new URLSearchParams(location.search).get("ejs-webgl");
+  // 3.183: rewind used to default on and EmulatorJS saved it per game; clear
+  // that once so the new default (off) applies everywhere.
+  try {
+    if (!localStorage.getItem("rv:rewind-off")) {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (!/^ejs-.*settings$/.test(k || "")) continue;
+        const v = JSON.parse(localStorage.getItem(k) || "null");
+        const st = v?.settings || v;
+        if (st && typeof st === "object" && st.rewindEnabled === "enabled") { st.rewindEnabled = "disabled"; localStorage.setItem(k, JSON.stringify(v)); }
+      }
+      localStorage.setItem("rv:rewind-off", "1");
+    }
+  } catch { /* storage blocked */ }
   window.EJS_defaultOptions = Object.assign(
-    { rewindEnabled: "enabled" },
+    // Rewind snapshots the whole game every frame: it made N64 (and the
+    // heavier cores) stutter in picture and sound. Off; the emulator menu can
+    // still turn it on for one game.
+    { rewindEnabled: "disabled" },
     // Desktop GPUs that flicker or render corrupted tiles with EmulatorJS's
     // WebGL2 path (mupen64plus_next is the known-bad case, but it can affect
     // any core) fall back to WebGL1/2D by default in the browser. The Android

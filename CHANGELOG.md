@@ -4,6 +4,28 @@
 
 
 
+## 3.183 — smoother browser games, one game menu, lighter multiplayer video (2026-12-23)
+- **Rewind off by default** on every console. It snapshotted the whole game
+  every frame and made N64 (and other heavy cores) stutter in picture and
+  sound, worst on Android. A one-time cleanup also turns it off in each
+  game's saved EmulatorJS settings. The emulator menu can still enable it.
+- **One game menu** replaces the three top-bar dropdowns, which opened in
+  different places, sat under the touch pad and stayed open when the game
+  was tapped (EmulatorJS swallows those taps). ☰ Menu (or the ▾ tab in the
+  app, now one tap) opens a panel with Saves / Play together / More above
+  everything; it closes on tapping outside, Esc, ✕, or choosing an item.
+  Exit is in the panel too. The bar is now Exit · title · Menu. All the old
+  buttons, ids and handlers are kept. 16/16 browser checks (app + desktop).
+- **Multiplayer video** (host screen to guests) was sent at the host's
+  canvas size (1000-2000 px wide on a phone) at 4 Mbps; home links queued
+  it and the ping swung 50 -> 500+ ms. Now at most 480 lines at 2.5 Mbps,
+  stepping down to 1.5 and 1 Mbps while the ping is over 200 ms and back up
+  after ~20 s calm. Two-player test: 60/60 FPS at 480 lines.
+- `tools/netplay-e2e.mjs fps`: host core FPS vs. what the guest receives.
+- Found while checking lag: the PC's wired port has no cable (since at
+  least 2026-12-22), so every stream goes out over Wi-Fi (-64 dBm), and
+  after a Wi-Fi reconnect Tailscale relayed every device through Toronto.
+
 ## 3.182 — highest graphics on every streamed console (RV-09) (2026-12-23)
 - Each console now runs every game at its **Maximum** level by default; the
   owner can still pick Enhanced or Original per game on its page. Maximum is

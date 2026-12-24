@@ -65,6 +65,32 @@ async function join(b, name, url) {
 const check = (cond, msg) => { if (!cond) throw new Error(msg); log("  ok:", msg); };
 
 const scenarios = {
+  // Frame rate: what the host's game runs at and what Player 2 actually
+  // receives (video mode) — the multiplayer-lag check.
+  async fps(b) {
+    const { h, url } = await hosted(b);
+    const { g } = await join(b, "P2", url);
+    await sleep(8000);
+    const hostFps = () => h.page.evaluate(async () => {
+      let n = 0; const t = performance.now(); const gm = window.EJS_emulator?.gameManager;
+      const f0 = gm?.getFrameNum?.() ?? null; await new Promise((r) => setTimeout(r, 3000));
+      const f1 = gm?.getFrameNum?.() ?? null; return f0 == null ? null : Math.round((f1 - f0) / ((performance.now() - t) / 1000));
+    });
+    const inbound = (p) => p.page.evaluate(async () => {
+      const pc = NP.pc; if (!pc) return null; const o = {};
+      (await pc.getStats()).forEach((x) => { if (x.type === "inbound-rtp" && x.kind === "video") Object.assign(o, { fps: x.framesPerSecond, w: x.frameWidth, h: x.frameHeight, dropped: x.framesDropped, decoded: x.framesDecoded, jitter: x.jitterBufferDelay && x.jitterBufferEmittedCount ? Math.round(1000 * x.jitterBufferDelay / x.jitterBufferEmittedCount) : null }); });
+      return o;
+    });
+    const outbound = (p) => p.page.evaluate(async () => {
+      const pc = NP.pc; if (!pc) return null; const o = {};
+      (await pc.getStats()).forEach((x) => { if (x.type === "outbound-rtp" && x.kind === "video") Object.assign(o, { fps: x.framesPerSecond, w: x.frameWidth, enc: x.encoderImplementation, limit: x.qualityLimitationReason, sent: x.framesSent }); });
+      return o;
+    });
+    for (let i = 0; i < 3; i++) {
+      log("  host core fps", await hostFps(), "host sends", JSON.stringify(await outbound(h)), "guest gets", JSON.stringify(await inbound(g)), "mode", await g.page.evaluate(() => NP.mode || null));
+      await sleep(2000);
+    }
+  },
   // Two players link; host presses Exit; the room disappears from Home at
   // once and the guest is told, then released after 2 minutes.
   async exit(b) {
