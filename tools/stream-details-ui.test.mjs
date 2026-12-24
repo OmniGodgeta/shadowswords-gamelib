@@ -10,7 +10,7 @@ function fixture(response) {
  const nodes=[],launches=[];
  const node=(tag,props={},...children)=>{const n=Object.assign({tag,children,append(...c){this.children.push(...c)}},props);nodes.push(n);return n;};
  const view={replaceChildren(...c){this.children=c;}};
- const context={state:{render:0},STREAM_SYSTEMS:[{id:'ps3',name:'PlayStation 3'}],document:{title:''},view,spinner(){},route404(){},el:node,hero:props=>{const n=node('hero',props);return n;},coverArt:props=>node('art',props),API:'https://retroverse.test',streamControllerSetup(){},reportGame(){},launchStream:(...args)=>launches.push(args),streamRequest:async()=>{if(response instanceof Error)throw response;return response;}};
+ const context={state:{render:0},STREAM_SYSTEMS:[{id:'ps3',name:'PlayStation 3'}],document:{title:''},view,spinner(){},route404(){},el:node,hero:props=>{const n=node('hero',props);return n;},coverArt:props=>node('art',props),API:'https://retroverse.test',streamControllerSetup(){},reportGame(){},launchStream:(...args)=>launches.push(args),authSettled:async()=>{},authHdr:()=>({}),fetch:async()=>({ok:false}),streamRequest:async()=>{if(response instanceof Error)throw response;return response;}};
  vm.createContext(context);vm.runInContext(code,context);return {context,nodes,launches,view};
 }
 test('detail links preserve nested paths and special characters',()=>{
