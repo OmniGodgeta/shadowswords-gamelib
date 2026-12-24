@@ -2262,6 +2262,18 @@ const hostUnits = (cfg) => [...new Set(Object.values(STREAM_SYSTEMS).filter((c) 
 const streamTerminate = (cfg, force = false) => cfg.hostSession
   ? Promise.all(hostUnits(cfg).map((u) => userServiceCall(["stop", u]))).then((r) => r.find((x) => !x.error) || r[0])
   : dockerCall(["exec", cfg.container, "pkill", force ? "-KILL" : "-TERM", "-f", cfg.killPattern]);
+async function streamWaitGone(cfg, ms) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const probe = await streamProbe(cfg);
+    // pgrep exit 1 = nothing matched; any other error counts as "unknown".
+    const gone = cfg.hostSession ? !probe.stdout.trim() && probe.error?.code === 1
+      : !streamProcessPresent(probe.stdout, cfg.killPattern) && (!probe.error || probe.error.code === 1);
+    if (gone) return true;
+    if (Date.now() >= end) return false;
+    await streamDelay(250);
+  }
+}
 function startHostSession(cfg, game) {
   return new Promise(resolve => execFile("systemd-run", ["--user", `--unit=${cfg.unit}`, "--collect",
     "--property=KillMode=control-group", "--property=TimeoutStopSec=8s", "/usr/bin/python3", cfg.script, ...(cfg.catalog ? [game.file] : [])], {
@@ -2352,7 +2364,8 @@ function monitorStreamJob(job, cfg) {
     // it starts, and a busy container can miss one pgrep. 2026-12-15 a single
     // miss stopped a PS3 game that a relaunch then ran fine.
     job.missedProbes = present ? 0 : (job.missedProbes || 0) + 1;
-    if (failure || (job.missedProbes >= 2 && Date.now() - job.spawned > 8000)) {
+    // Before "running" probes come every 0.5 s: 5 misses keeps the old ~2 s window.
+    if (failure || (job.missedProbes >= (job.phase === "running" ? 2 : 5) && Date.now() - job.spawned > 8000)) {
       console.warn(`stream launch failed: ${job.sys} ${job.id} ${failure ? "log: " + failure : "process gone"}`);
       jobState(job, "failed", failure || "The emulator exited before the game could start. Try again or check this game's compatibility.");
       streamPlayDone(job);
@@ -2364,9 +2377,11 @@ function monitorStreamJob(job, cfg) {
     }
     if (present) streamPlayStart(job);
     if (present) jobState(job, "running", "Emulator running. Check the stream for the game screen; first boots may compile shaders.");
-    if (Date.now() - job.spawned < 120000) setTimeout(check, 2000).unref?.();
+    // Poll every 0.5 s until the emulator shows up (the page waits on it),
+    // then every 2 s for failures.
+    if (Date.now() - job.spawned < 120000) setTimeout(check, job.phase === "running" ? 2000 : 500).unref?.();
   };
-  setTimeout(check, 1000).unref?.();
+  setTimeout(check, 400).unref?.();
 }
 // GPU guard. 2026-12-15 the 12 GB card ran out of video memory (a local
 // Ollama model held ~8 GB) and the NVIDIA driver deadlocked the whole desktop
@@ -2494,10 +2509,14 @@ async function launchStreamGame(req, res, sys, body) {
     streamArmLaunch(cfg.container);
     jobState(job, "stopping", "Closing the previous game and allowing saves to finish…");
     await streamResumeBefore(cfg, previous).catch(() => {});
+    // 2026-12-24: wait only while the old emulator is still there (up to
+    // the old fixed 3 s + 1.2 s). Every launch with nothing running lost
+    // 4.2 s here.
     await streamTerminate(cfg);
-    await streamDelay(3000);
-    await streamTerminate(cfg, true);
-    await streamDelay(1200);
+    if (!await streamWaitGone(cfg, 3000)) {
+      await streamTerminate(cfg, true);
+      await streamWaitGone(cfg, 1200);
+    }
     await streamResumeAfter(cfg, previous).catch(() => {});
     if (job.cancelled) { if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (STREAM_PROFILE_OK.has(sys) && fs.existsSync(STREAM_SAVES_TOOL)) {

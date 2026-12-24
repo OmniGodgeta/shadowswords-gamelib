@@ -4,6 +4,19 @@
 
 
 
+## Stream launches 8 s → 3 s (2026-12-24, server)
+- Every launch waited a fixed 3 s + 1.2 s for "the previous game" to close,
+  even with nothing running. It now polls (every 0.25 s, same maximum) and
+  moves on as soon as the old emulator is gone. The job monitor checks
+  every 0.5 s until the emulator appears (was a first check at 1 s, then
+  every 2 s); before "running" it needs 5 missed probes (~2 s, as before)
+  to call a launch failed. Measured GameCube and PS2: "running" at 8.1 s →
+  3.1-3.6 s.
+- `tools/stream-launch-ui.test.mjs` was broken since 3.160 (`launchStream`
+  became async; the test sliced off `async`). The slice is fixed and the
+  fake page gained the timers, classList, LS and IN_APP it now needs:
+  2/2 pass.
+
 ## Streams were stuck at 30 fps — now 60 (2026-12-24, stream client + containers)
 - **Root cause of "GameCube felt like neither 30 nor 60"**: the GameCube
   stream encoded at **30 fps** (NVENC, 1280x720) for every viewer, and so
