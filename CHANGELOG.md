@@ -4,6 +4,21 @@
 
 
 
+## PS2: 60 FPS patches for 344 games (2026-12-24, container)
+- PCSX2 ships community patches, among them a "60 FPS" patch for 344
+  games that run at 30 (or lower) on the console. `tools/ps2-60fps.py`
+  writes a per-game settings file for each into selkies-ps2
+  `~/.config/PCSX2/gamesettings` (shared by the stream's PCSX2 home),
+  enabling that patch; where the patch notes say it "might need EE
+  Overclock", that game alone gets it (238 at 130 %, 54 at 180 %).
+- The shared PCSX2.ini now has `WarnAboutUnsafeSettings = false` (backup
+  `.bak-warn-20261224`), so the overclock doesn't print a warning over the
+  stream.
+- Checked: Kingdom Hearts (SLUS-20370) logs "Enabled patch: 60 FPS" with
+  the 130 % overclock and reaches its title screen. About 19 of the
+  owner's 199 PS2 games are in the list (Kingdom Hearts, Burnout 3, MGS3,
+  Prince of Persia WW, Hitman 2, …).
+
 ## Music: Halo soundtracks (2026-12-24, server + music drive)
 - The Halo collection's `.rar` (3.4 GB) was extracted beside itself on the
   Game SSD (436 MP3s, archive kept): 19 Halo albums now show in Music. Their
