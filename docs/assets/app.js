@@ -3246,7 +3246,7 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc", "gx4000", "atari800", "x68000", "apple2", "msx", "msx1", "msx2",
   "arcadia", "megaduck", "casloopy", "gmaster", "crvision", "pv1000", "supervision", "myvision", "advision", "vsmile",
   "gamecom", "oric", "bbcmicro", "atarist", "sufami", "n64dd", "model3", "psvita", "ps4", "ngage",
-  "vectrex", "intellivision", "odyssey2", "videopac", "channelf", "pokemini", "zxspectrum", "tic80", "moto", "atarijaguarcd"]) : new Set();
+  "vectrex", "intellivision", "odyssey2", "videopac", "channelf", "pokemini", "zxspectrum", "tic80", "moto", "atarijaguarcd", "megadrivejp"]) : new Set();
 // RV-32: why a console in the library can't be played here. build.py's
 // LIBRARY_ONLY_WHY (systems.json `why`) wins; this covers the rest.
 const SYSTEM_WHY = {
@@ -3256,6 +3256,7 @@ const SYSTEM_WHY = {
   neogeocd: "These CHD discs stop at the Neo Geo CD's CD-player screen instead of booting",
   scv: "MAME needs a sound-chip ROM that isn't in the BIOS pack",
   supracan: "MAME needs two internal ROMs that aren't in the BIOS pack",
+  // megadrivejp (MD+): Big Screen via tools/rv-mdplus (3.191).
   coco: "MAME's CoCo BASIC ROMs in the BIOS pack don't match",
   leapster: "MAME needs the Leapster BIOS, which isn't in the BIOS pack",
   studio2: "MAME needs the Studio II BIOS, which isn't in the BIOS pack",

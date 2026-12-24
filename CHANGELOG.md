@@ -5,6 +5,21 @@
 
 
 
+
+## 3.191 — Mega Drive JP (MD+ / 32X+) on Big Screen (2026-12-24)
+- The 147 MD+ and 32X+ games are 7z archives holding the ROM, a .cue and
+  the CD-quality soundtrack; RetroArch can't start them from inside the
+  archive, so they exited at once. New `tools/rv-mdplus` (→ `~/.local/bin`)
+  extracts a game once to `~/.cache/rv-mdplus` (newest 3 kept, ~550 MB) and
+  starts the ROM: Genesis Plus GX for MD+, PicoDrive for 32X+; the core
+  finds the .cue beside it. ES-DE: a custom `megadrivejp` system (bundled
+  definition plus this command first; backup `.bak-mdplus-20261224`).
+- Checked in Big Screen: MD+ After Burner II (attract mode), MD+ Streets of
+  Rage (intro), 32X+ Golden Axe (in game). Starting a game takes a few
+  seconds more the first time while it unpacks.
+- Site: the console now says **▶ Play on Big Screen** (its library-only
+  reason is removed from build.py).
+
 ## PC games: Factorio, Valheim and KSP stream on the GPU (RV-17) (2026-12-24, server side)
 - OpenGL on the stream display already runs on the RTX 5070 with
   `__GLX_VENDOR_LIBRARY_NAME=nvidia` (glxinfo on :20), so no VirtualGL is

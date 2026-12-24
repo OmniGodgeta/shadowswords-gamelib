@@ -538,8 +538,6 @@ HIDDEN_SYSTEMS = {
 # RV-32: systems with no browser core get a plain reason on their page.
 LIBRARY_ONLY_WHY = {
     "ps5": "No emulator runs commercial PS5 games yet (checked December 2026).",
-    "megadrivejp": "These are MD+ builds with CD-quality soundtracks (about 130 MB each, up to 900 MB), "
-                   "too big for the browser emulator. Big Screen has this console but isn't tested with them yet.",
 }
 EMU_CORE = {
     "nes": "nes", "fds": "nes",

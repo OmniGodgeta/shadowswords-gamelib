@@ -1,0 +1,27 @@
+#!/bin/sh
+# MD+ / 32X+ games (Mega Drive JP folder) for ES-DE, desktop and Big Screen.
+# Each .7z holds the ROM, a .cue and the CD-quality soundtrack. RetroArch can't
+# run a .cue from inside an archive, so extract once to a cache (the newest
+# 3 games are kept) and start the ROM; the core finds the .cue beside it
+# (Genesis Plus GX for MD+, PicoDrive for 32X+).
+set -eu
+arc="$1"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/rv-mdplus"
+name=$(basename "$arc"); name="${name%.*}"
+dir="$cache/$name"
+mkdir -p "$cache"
+if [ ! -f "$dir/.done" ]; then
+  rm -rf "$dir"; mkdir -p "$dir"
+  7z x -y -bso0 -bsp0 -o"$dir" "$arc"
+  touch "$dir/.done"
+fi
+touch "$dir"
+# Keep the cache small: the newest 3 games stay.
+ls -1dt "$cache"/*/ 2>/dev/null | tail -n +4 | while read -r old; do rm -rf "$old"; done
+rom=$(find "$dir" -maxdepth 1 -type f \( -iname '*.32x' -o -iname '*.md' -o -iname '*.bin' -o -iname '*.gen' -o -iname '*.smd' \) | head -1)
+[ -n "$rom" ] || { echo "rv-mdplus: no ROM in $arc" >&2; exit 1; }
+case "$rom" in
+  *.32x|*.32X) core=picodrive ;;
+  *) core=genesis_plus_gx ;;
+esac
+exec retroarch -L "/usr/lib/libretro/${core}_libretro.so" "$rom"
