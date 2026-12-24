@@ -11,6 +11,26 @@
 
 
 
+
+## 3.196: black save pictures cleared, PS4 memory guard (2026-12-24)
+- Owner asked to delete stuck saves: 14 save-state folders (16 files: Mario
+  Kart 64 on four accounts, Donkey Kong Country, Sonic, TMNT, Super Smash
+  Bros. and a few test games) whose pictures were solid black were moved out
+  of `states/` to `~/.local/share/ssw-arcade/removed-states-20261224/`
+  (recoverable). All black pictures were from September, before 3.160's
+  core-screenshot capture. 87 save states remain.
+- Save pictures: the canvas fallback (always black for the WebGL cores) is
+  gone. With no core screenshot, no picture is stored and the save list
+  shows box art.
+- `tools/rv-ps4` (installed in ~/.local/bin; ES-DE's PS4 command for the
+  desktop and Big Screen): shadPS4 runs on the 5070, and a Shadow of the
+  Colossus boot test took it from 7.3 GB used to 68 MB free in seconds
+  while the owner's daughter was playing (the test watchdog stopped it; no
+  driver error). The stream guard only checks when Big Screen starts, not
+  per game inside it. rv-ps4 now refuses with under 5.8 GB free
+  (RV_PS4_MIN_FREE_MB) with a message, and stops shadPS4 if free memory
+  falls under 700 MB while it runs. PS4 tests wait for the 5070 to be free.
+
 ## 3.195: stream console pages and page margins (2026-12-24)
 - Stream console pages (#/stream/ps2 and the rest) opened directly (refresh,
   a shared link, the app) showed an empty box where the console photo goes:

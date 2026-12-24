@@ -6695,7 +6695,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     // auto-save would be a visible hitch otherwise.
     // Awaited, so Exit (RV-21) doesn't leave before the thumbnail is up.
     // The core's own screenshot: reading the WebGL canvas back gives black
-    // (its buffer is cleared after each frame). Canvas only as a fallback.
+    // (its buffer is cleared after each frame).
     if (shot) {
       let blob = null;
       try {
@@ -6710,8 +6710,9 @@ async function routePlayGame(sys, romParam, resume = false) {
           blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
         }
       } catch { /* fall back below */ }
-      const canvas = !blob && document.querySelector("#game canvas");
-      if (canvas && canvas.toBlob) blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.72));
+      // No canvas fallback: it always read back black and stored a black
+      // picture (16 such saves cleared 2026-12-24). No core screenshot means
+      // no picture; the save list shows box art instead.
       if (blob) await fetch(slotUrl(slot) + "&shot=1", { method: "PUT", keepalive: blob.size < 60000,
         headers: { "content-type": "image/jpeg", ...tokenHdr(), ...authHdr() }, body: blob }).catch(() => {});
     }

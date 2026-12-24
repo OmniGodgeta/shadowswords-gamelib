@@ -3,8 +3,52 @@
 # text file holding the game ID (e.g. CUSA00900); the game was unpacked with
 # rv-pkgtool into "Playstation 4/Installed/<ID>" (updates in "<ID>-UPDATE",
 # which shadPS4 picks up by itself).
+#
+# Graphics memory guard (2026-12-24): shadPS4 runs on the RTX 5070, the
+# desktop card. Shadow of the Colossus took it from 7.3 GB used to 68 MB free
+# within seconds while another game was running, and a full 5070 deadlocked
+# the whole desktop on 2026-12-15. RetroVerse's stream guard only checks when
+# Big Screen starts, not per game inside it, so check here:
+#   - refuse to start with less than RV_PS4_MIN_FREE_MB free (default 6000);
+#   - while it runs, stop it if free memory falls under 700 MB.
 INSTALLED="/run/media/shadowswords/Programs and OS/Emulators/Playstation 4/Installed"
 id=$(tr -d ' \r\n' < "$1")
 eboot="$INSTALLED/$id/eboot.bin"
 [ -f "$eboot" ] || { echo "rv-ps4: $eboot not found" >&2; exit 1; }
-exec "$HOME/.local/opt/shadps4/core-0.21.0/Shadps4-sdl.AppImage" --fullscreen true -g "$eboot"
+
+free5070() {
+  nvidia-smi --query-gpu=name,memory.free --format=csv,noheader,nounits 2>/dev/null |
+    awk -F', *' '/5070/ { print $2; exit }'
+}
+say() {
+  echo "rv-ps4: $1" >&2
+  if command -v zenity >/dev/null 2>&1 && [ -n "$DISPLAY" ]; then
+    zenity --warning --title="PlayStation 4" --text="$1" --timeout=12 >/dev/null 2>&1 &
+  fi
+}
+
+min=${RV_PS4_MIN_FREE_MB:-6000}
+free=$(free5070)
+if [ -n "$free" ] && [ "$free" -lt "$min" ]; then
+  say "Not enough graphics memory for a PS4 game right now: $((free / 1024)).$(( (free % 1024) * 10 / 1024 )) GB free, about $((min / 1024)).$(( (min % 1024) * 10 / 1024 )) GB needed. Close another game (or unload the local AI model) and try again."
+  exit 1
+fi
+
+"$HOME/.local/opt/shadps4/core-0.21.0/Shadps4-sdl.AppImage" --fullscreen true -g "$eboot" &
+pid=$!
+if [ -n "$free" ]; then
+  (
+    while kill -0 "$pid" 2>/dev/null; do
+      f=$(free5070)
+      if [ -n "$f" ] && [ "$f" -lt 700 ]; then
+        say "The PS4 game was stopped: the graphics card ran out of memory (another game or app is using it)."
+        # By name: the AppImage runs the emulator as a grandchild.
+        pkill -TERM -f -i 'shadps4' 2>/dev/null; kill -TERM "$pid" 2>/dev/null
+        sleep 3; pkill -KILL -f -i 'shadps4' 2>/dev/null; kill -KILL "$pid" 2>/dev/null
+        break
+      fi
+      sleep 1
+    done
+  ) &
+fi
+wait "$pid"
