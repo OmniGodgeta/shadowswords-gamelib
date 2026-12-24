@@ -1,5 +1,10 @@
 # Changelog
 
+
+## Tools: library gap report (2026-12-24)
+- `tools/library-gaps.py` compares every ROM folder (consoles before PS3/Xbox, plus home computers) with RetroArch's No-Intro/Redump databases and writes one missing-games list per system; `tools/library-gaps-readme.py` writes the summary. Output for the owner: `~/Documents/RetroVerse-library-gaps/`. Ignores betas, protos, demos, hacks, pirate copies, multicarts, translations and modern re-releases; matches any region/revision and free-form file names.
+- Bloodborne verified on the Big Screen stream with a pad: Cross at the title, then network notice, New Game, brightness setup.
+
 ## Big Screen: PS4 and N-Gage (2026-12-24, PC + Big Screen; no site version change)
 - Downloads (owner OK): EKA2L1 continuous AppImage (2026-12-23 build,
   sha256 7c183d2f…) in `~/.local/opt/eka2l1`; LibOrbisPkg PkgTool.Core
