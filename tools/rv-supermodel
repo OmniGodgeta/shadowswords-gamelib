@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# RetroVerse: the packaged /usr/bin/supermodel wrapper drops its arguments, so
+# ES-DE (desktop and Big Screen) could never pass it a game. Same setup, args kept.
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/supermodel"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/supermodel"
+[[ -f "$config_dir/Config/Games.xml" ]] || install -Dm644 /usr/share/supermodel/Config/Games.xml "$config_dir/Config/Games.xml"
+[[ -d "$data_dir/Assets" ]] || { mkdir -p "$data_dir"; cp -r /usr/share/supermodel/Assets "$data_dir/"; }
+mkdir -p "$data_dir/ROMs" "$data_dir/NVRAM" "$data_dir/Saves"
+cd "$data_dir" || exit 1
+# Fullscreen at the real screen size (Big Screen is 1280x720, the desktop may
+# be 4K); the ini's 1920x1080 cropped the picture on smaller screens.
+res=()
+if [[ " $* " != *" -res="* ]]; then
+  wh=$(xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]*\) x \([0-9]*\).*/\1,\2/p' | head -1)
+  [[ -n "$wh" ]] && res=("-res=$wh")
+fi
+WAYLAND_DISPLAY='' exec /usr/bin/supermodel-binary "${res[@]}" "$@"

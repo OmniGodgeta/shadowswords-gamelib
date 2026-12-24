@@ -69,10 +69,11 @@ for system in ['switch', 'switch2']:
             gl.write_text(text.replace('<gameList>', '<gameList>\n\t<alternativeEmulator>\n\t\t<label>Lichii (Standalone)</label>\n\t</alternativeEmulator>', 1))
 EMU_DIRS = ['.config/PCSX2', '.config/ppsspp', '.config/rpcs3', '.config/lichii',
             '.config/melonDS', '.config/dolphin-emu', '.config/duckstation',
-            '.config/azahar-emu', '.config/Cemu', '.config/xemu', '.config/Vita3K', '.config/shadps4',
+            '.config/azahar-emu', '.config/Cemu', '.config/xemu', '.config/Vita3K', '.config/shadps4', '.config/supermodel',
             '.config/flycast', '.local/share/dolphin-emu', '.local/share/duckstation',
             '.local/share/azahar-emu', '.local/share/Cemu', '.local/share/lichii',
-            '.local/share/xemu', '.local/share/Vita3K', '.local/share/flycast', '.local/share/PCSX2']
+            '.local/share/xemu', '.local/share/Vita3K', '.local/share/flycast', '.local/share/PCSX2',
+            '.local/share/supermodel']
 for rel in EMU_DIRS:
     src, dst = home / rel, profile / rel
     if src.is_dir() and not dst.exists():

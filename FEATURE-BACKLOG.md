@@ -403,6 +403,9 @@ only counts tested systems.
   under Wine:** arcade-style pages, with names from `tools/arcade-meta.py`.
 - **Nokia N-Gage (102), EKA2L1:** feasibility check first.
 - **Atari Jaguar CD (19), BigPEmu:** feasibility check first.
+**Model 3 done through Big Screen (2026-12-24):** 24 games via Supermodel
+(`tools/rv-supermodel`, pad config; see CHANGELOG). Model 2 blocked: Model2Emu's
+fullscreen D3D9 fails under Wine/DXVK.
 **Vita done through Big Screen (2026-12-24):** 309 games, installed on
 first play by `tools/rv-vita` (see CHANGELOG); no separate container needed.
 **First slice:** Vita3K. Boot one owned game on the PC under Xvfb on the

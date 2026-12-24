@@ -1,5 +1,23 @@
 # Changelog
 
+## Big Screen: Sega Model 3 playable (2026-12-24, PC + Big Screen; no site version change)
+- The packaged `/usr/bin/supermodel` launcher drops its arguments, so ES-DE
+  (desktop and Big Screen) could never start a Model 3 game. New
+  `tools/rv-supermodel` (installed to `~/.local/bin`) keeps them and runs
+  fullscreen at the real screen size. `~/ES-DE/custom_systems/es_find_rules.xml`
+  has a `SUPERMODEL` rule for it (backup `.before-supermodel-20261224`).
+- `tools/supermodel/Supermodel.ini` (installed to `~/.config/supermodel/Config/`):
+  Xbox-style pad for 2 players: Back = coin, Start = start, stick/D-pad, RT gas,
+  LT brake, LB/RB gears, right stick aims guns; keyboard defaults kept.
+- `session.py`: Big Screen profiles copy `.config/supermodel` and
+  `.local/share/supermodel` like the other emulators (deployed).
+- Checked in the Big Screen sandbox on the stream with a virtual pad: Sega
+  Rally 2 on the NVIDIA card, coin → Select Game → car → transmission → name
+  entry, full picture.
+- Model 2 (Model2Emu under Wine) not added: fullscreen Direct3D 9 fails
+  (`D3DFMT 22 DEPTH 75`) with both wined3d and DXVK, and Daytona froze at its
+  self-test in a window.
+
 ## Tools, 2026-12-24 (no site version change)
 - `tools/stream-handoff-e2e.mjs`: `FOURTH=1` adds a third friend who takes
   seat 4. Power Stone 2 (NAOMI): players 2, 3 and 4 each joined from their own
