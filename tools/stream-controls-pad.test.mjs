@@ -87,7 +87,7 @@ test('an open Stream dialog follows the controller and leaves it alone once clos
     state.down = true;
     frame(1000);
     assert.equal(select.selectedIndex, 1);
-    assert.match(dialog.querySelectorAll('p').find((node) => node.id === 'retroverse-stream-controls-description').textContent, /30 fps/);
+    assert.match(dialog.querySelectorAll('p').find((node) => node.id === 'retroverse-stream-controls-description').textContent, /60 fps · 4 Mbps/);
     state.down = false;
     state.b = true;
     frame(1300);

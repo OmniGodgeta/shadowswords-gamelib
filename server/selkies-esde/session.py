@@ -2,6 +2,7 @@
 """Run the installed ES-DE in its own profile, filesystem and streamed X display."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -12,9 +13,19 @@ if sys.argv[1:] == ['--focus']:
             'selkies-esde', 'wmctrl', '-a', 'ES-DE'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
         if result.returncode == 0:
-            raise SystemExit(0)
+            break
         time.sleep(0.25)
-    raise SystemExit('ES-DE window did not appear')
+    else:
+        raise SystemExit('ES-DE window did not appear')
+    # 2026-12-24: keep whatever ES-DE opens (Dolphin, Lichii, xemu...) full
+    # screen, like the console streams' fullscreenForcer. Ends with the
+    # session (this helper's parent is the bwrap process).
+    parent = os.getppid()
+    while os.getppid() == parent:
+        subprocess.run(['docker', 'exec', '-e', 'DISPLAY=:20', 'selkies-esde', 'wmctrl', '-r', ':ACTIVE:',
+                        '-b', 'add,fullscreen'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        time.sleep(3)
+    raise SystemExit(0)
 
 home = Path.home()
 data = home / '.local/share/ssw-arcade/bigscreen'
@@ -29,11 +40,56 @@ for options in [
 ]:
     subprocess.run(display + options, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
 subprocess.run(display + ['--output', 'screen', '--mode', '1280x720'], check=True, timeout=8)
+
+# 2026-12-23: Big Screen is the owner's own ES-DE: the same consoles, game
+# lists, theme and emulators as on the PC (it was a 28-console copy). The
+# ES-DE setup is refreshed from the owner's on every start; emulator
+# settings are copied once into this profile so friends' saves and settings
+# never touch the owner's.
+owner = home / 'ES-DE'
+mine = profile / 'ES-DE'
+for sub in ['custom_systems/es_systems.xml', 'custom_systems/es_find_rules.xml', 'settings/es_settings.xml']:
+    src, dst = owner / sub, mine / sub
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.exists():
+        shutil.copy2(src, dst)
+    elif dst.exists():
+        dst.unlink()
+for sub in ['gamelists', 'collections']:
+    if (owner / sub).is_dir():
+        subprocess.run(['rsync', '-a', '--delete', f'{owner / sub}/', f'{mine / sub}/'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+# Switch: the owner's Eden has keys but no firmware ("NSP missing a
+# Program-type NCA"); Lichii, which the Switch stream uses, has both.
+for system in ['switch', 'switch2']:
+    gl = mine / 'gamelists' / system / 'gamelist.xml'
+    if gl.exists():
+        text = gl.read_text(errors='replace')
+        if '<alternativeEmulator>' not in text and '<gameList>' in text:
+            gl.write_text(text.replace('<gameList>', '<gameList>\n\t<alternativeEmulator>\n\t\t<label>Lichii (Standalone)</label>\n\t</alternativeEmulator>', 1))
+EMU_DIRS = ['.config/PCSX2', '.config/ppsspp', '.config/rpcs3', '.config/lichii',
+            '.config/melonDS', '.config/dolphin-emu', '.config/duckstation',
+            '.config/azahar-emu', '.config/Cemu', '.config/xemu', '.config/Vita3K', '.config/shadps4',
+            '.config/flycast', '.local/share/dolphin-emu', '.local/share/duckstation',
+            '.local/share/azahar-emu', '.local/share/Cemu', '.local/share/lichii',
+            '.local/share/xemu', '.local/share/Vita3K', '.local/share/flycast', '.local/share/PCSX2']
+for rel in EMU_DIRS:
+    src, dst = home / rel, profile / rel
+    if src.is_dir() and not dst.exists():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['rsync', '-a', '--max-size=256M', '--exclude=*[Cc]ache*', '--exclude=shaders',
+                        '--exclude=ShaderCache', '--exclude=Dump', '--exclude=Load/Textures', '--exclude=logs',
+                        '--exclude=dev_hdd0/game', f'{src}/', f'{dst}/'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
 args = ['/usr/bin/bwrap', '--die-with-parent', '--new-session', '--unshare-pid',
         '--unshare-ipc', '--unshare-uts', '--ro-bind', '/usr', '/usr',
         '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib',
         '--symlink', 'usr/lib', '/lib64', '--ro-bind', '/etc', '/etc',
         '--ro-bind', '/sys', '/sys', '--proc', '/proc', '--dev', '/dev',
+        # The GPU: without these the launcher and every game drew on the CPU
+        # (llvmpipe). With them the same X display renders on the RTX 5070.
+        '--dev-bind', '/dev/dri', '/dev/dri',
+        *[x for d in sorted(Path('/dev').glob('nvidia*')) if not d.is_dir() for x in ('--dev-bind', str(d), str(d))],
         '--tmpfs', '/run', '--bind', str(shared_tmp), '/tmp',
         '--bind', str(profile), str(home),
         '--ro-bind', str(data / 'input'), '/opt/retroverse-input',
@@ -41,7 +97,9 @@ args = ['/usr/bin/bwrap', '--die-with-parent', '--new-session', '--unshare-pid',
 # ROM symlinks resolve to these existing drives. No writable mount of the
 # owner's games, profile, saves, desktop sockets or account directories.
 # ~/.local/lib/libretro: buildbot cores (RV-30), read-only like /usr.
+# ~/.local/bin and ~/.local/opt: the owner's emulators (AppImages), read-only.
 for source in [home / 'Games/roms', home / 'Games/bios', home / '.local/lib/libretro',
+               home / '.local/bin', home / '.local/opt', home / 'Work/tools/lichii',
                Path('/run/media/shadowswords/Programs and OS/Emulators')]:
     if source.exists():
         args += ['--ro-bind', str(source.resolve()), str(source.resolve())]
@@ -52,9 +110,13 @@ for name in ['downloaded_media', 'themes']:
     if source.exists():
         args += ['--ro-bind', str(source), str(home / 'ES-DE' / name)]
 env = {
-    'HOME': str(home), 'USER': home.name, 'PATH': '/usr/bin:/bin',
+    'HOME': str(home), 'USER': home.name, 'PATH': f'{home}/.local/bin:/usr/bin:/bin',
     'LANG': 'en_US.UTF-8', 'DISPLAY': ':20', 'SDL_VIDEODRIVER': 'x11',
     'QT_QPA_PLATFORM': 'xcb', 'APPIMAGE_EXTRACT_AND_RUN': '1',
+    # The X display offers no GLX vendor hint, so glvnd picked Mesa
+    # (llvmpipe, CPU). Name NVIDIA's GLX explicitly; Vulkan finds the GPU
+    # through the device nodes bound above.
+    '__GLX_VENDOR_LIBRARY_NAME': 'nvidia',
     'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS': '1',
     'XDG_RUNTIME_DIR': '/tmp/runtime-ubuntu',
     'PULSE_SERVER': 'unix:/tmp/runtime-ubuntu/pulse/native',
@@ -67,6 +129,11 @@ env = {
 args += ['--clearenv']
 for key, value in env.items():
     args += ['--setenv', key, value]
+# `session.py --run CMD...`: the same sandbox around one command (owner
+# checks of an emulator), instead of ES-DE.
+if sys.argv[1:2] == ['--run']:
+    args += ['--chdir', str(home), '--', *sys.argv[2:]]
+    os.execv(args[0], args)
 args += ['--chdir', str(home), '--', '/opt/ES-DE.AppImage',
          '--no-update-check', '--no-splash', '--force-kiosk']
 # Give the launcher's window focus before the first viewer connects; a

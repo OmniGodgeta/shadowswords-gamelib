@@ -1,7 +1,9 @@
 // Use the same same-origin settings messages as Selkies' own dashboard.
 // Resolution is intentionally unchanged: ES-DE needs a stable GL surface.
 export const PRESETS = Object.freeze({
-  lighter: { name: 'Lower bandwidth', fps: 30, kbps: 4000, description: '30 fps · 4 Mbps video target. Less data, less fluid motion.' },
+  // 2026-12-23: stays at 60 fps (the owner wants 60 wherever possible);
+  // auto-step used to drop shaky links to 30 fps, which felt like neither.
+  lighter: { name: 'Lower bandwidth', fps: 60, kbps: 4000, description: '60 fps · 4 Mbps video target. Less data, softer picture in fast scenes.' },
   balanced: { name: 'Balanced', fps: 60, kbps: 8000, description: '60 fps · 8 Mbps video target. A starting point for home Wi-Fi.' },
   sharper: { name: 'Sharper picture', fps: 60, kbps: 16000, description: '60 fps · 16 Mbps video target. More detail, more data.' },
 });

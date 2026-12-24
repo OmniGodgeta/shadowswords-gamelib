@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {presetSettings, reconnectTarget, streamContext} from '../server/stream-client/stream-controls.mjs';
 const limits = {framerate:{min:8,max:120},video_bitrate:{min:100,max:20000},rate_control_mode:{value:'crf',allowed:['cbr','crf']},enable_rate_control:{value:true}};
 test('presets select CBR so bitrate targets affect encoding, and never change display size',()=>{
-  assert.deepEqual(presetSettings('lighter',limits),{rate_control_mode:'cbr',framerate:30,video_bitrate:4000});
+  assert.deepEqual(presetSettings('lighter',limits),{rate_control_mode:'cbr',framerate:60,video_bitrate:4000});
   assert.deepEqual(presetSettings('balanced',limits),{rate_control_mode:'cbr',framerate:60,video_bitrate:8000});
   assert.deepEqual(presetSettings('sharper',limits),{rate_control_mode:'cbr',framerate:60,video_bitrate:16000});
 });

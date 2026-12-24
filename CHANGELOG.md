@@ -4,6 +4,29 @@
 
 
 
+## Big Screen is your own ES-DE, on the GPU; Switch speed fix (2026-12-24, server side)
+- **Big Screen drew everything on the CPU** (Mesa llvmpipe): the sandbox
+  bound no GPU device nodes and its cleared environment lost
+  `__GLX_VENDOR_LIBRARY_NAME=nvidia`, so glvnd picked Mesa. Both are now
+  set; ES-DE and every game launched from it render on the RTX 5070.
+- **Big Screen is now the owner's ES-DE**: 107 consoles (was a 28-console
+  copy that hid e.g. ~190 PlayStation .bin/.img/.iso games). session.py
+  refreshes es_systems/es_find_rules/es_settings/gamelists/collections from
+  ~/ES-DE on every start and binds ~/.local/bin, ~/.local/opt and
+  ~/Work/tools/lichii read-only. Emulator settings are copied once into the
+  Big Screen profile (saves stay separate from the owner's); Dolphin and
+  Lichii are seeded from the stream containers (four virtual pads, full
+  screen, no prompts). Switch uses Lichii (the owner's Eden has keys but no
+  firmware). Every emulator window is kept full screen. Checked in the
+  sandbox: PS2 Burnout 3, GameCube Melee, Switch Mario Kart 8 Deluxe.
+  `session.py --run CMD` runs one command in the same sandbox.
+- **Switch ran uncapped** ("Speed unlocked", Mario Kart 8 at 187 FPS) in
+  the Switch stream container: `use_speed_limit` turned back on in
+  selkies-citron's qt-config.ini (backup `.bak-speedlimit-20261224`;
+  live-only, container) and in Big Screen's Lichii.
+- Stream "Lower bandwidth" preset now keeps 60 fps (4 Mbps); auto-step no
+  longer drops shaky links to 30 fps. Installed in all stream containers.
+
 ## 3.183 — smoother browser games, one game menu, lighter multiplayer video (2026-12-23)
 - **Rewind off by default** on every console. It snapshotted the whole game
   every frame and made N64 (and other heavy cores) stutter in picture and

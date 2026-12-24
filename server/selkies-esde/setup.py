@@ -143,6 +143,38 @@ for name in ['saves', 'states']:
 opt = profile / '.config/retroarch/config/cap32/gx4000.opt'
 opt.parent.mkdir(parents=True, exist_ok=True)
 opt.write_text('cap32_model = "6128+ (experimental)"\ncap32_gfx_colors = "24bit"\n')
+# 2026-12-24: Big Screen runs the owner's own ES-DE (session.py mirrors it).
+# Emulators the owner never configured on the desktop, or configured for
+# other pads, get the console streams' settings instead: mapped to the
+# stream's four virtual pads, full screen, no first-run prompts.
+def seed_from_stream(container, src, rel, tweak=None):
+    dst = profile / rel
+    if dst.exists():
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        if subprocess.run(['docker', 'cp', f'{container}:{src}/.', tmp], stdout=subprocess.DEVNULL).returncode:
+            return
+        shutil.copytree(tmp, dst, ignore=shutil.ignore_patterns('*.bak*', '*.keyboard-default'))
+    for f in dst.rglob('*.ini'):
+        f.write_text(f.read_text(errors='replace').replace('/home/ubuntu', str(home)))
+    if tweak:
+        tweak(dst)
+def dolphin_tweak(d):
+    import configparser
+    p = d / 'Dolphin.ini'
+    c = configparser.ConfigParser(strict=False, interpolation=None); c.optionxform = str; c.read(p)
+    for sec, k, v in [('Display', 'Fullscreen', 'True'), ('Display', 'RenderToMain', 'False'),
+                      ('Interface', 'ConfirmStop', 'False'), ('Interface', 'PauseOnFocusLost', 'False'),
+                      ('Analytics', 'PermissionAsked', 'True'), ('Analytics', 'Enabled', 'False')]:
+        if not c.has_section(sec): c.add_section(sec)
+        c.set(sec, k, v)
+    with open(p, 'w') as f: c.write(f)
+def lichii_tweak(d):
+    p = d / 'qt-config.ini'
+    p.write_text(p.read_text().replace('use_speed_limit\\default=false', 'use_speed_limit\\default=true')
+                 .replace('use_speed_limit=false', 'use_speed_limit=true'))
+seed_from_stream('selkies-dolphin', '/home/ubuntu/.config/dolphin-emu', '.config/dolphin-emu', dolphin_tweak)
+seed_from_stream('selkies-citron', '/home/ubuntu/.config/lichii', '.config/lichii', lichii_tweak)
 for name in ['selkies_input_interposer.so', 'libudev.so.1.0.0-fake']:
     subprocess.run(['docker', 'cp', f'selkies-flycast:/usr/lib/x86_64-linux-gnu/{name}', str(data / 'input' / name)], check=True, stdout=subprocess.DEVNULL)
 shutil.copy2(here / 'session.py', data / 'session.py')
