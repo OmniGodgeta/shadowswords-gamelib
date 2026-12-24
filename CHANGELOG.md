@@ -1,5 +1,17 @@
 # Changelog
 
+## Server: a slow emulator exit no longer locks the console (2026-12-24, live copy deployed)
+- After an idle stop the server probed once, right after the kill. Dolphin was
+  still writing its quick-resume state, so the stop was marked "could not be
+  confirmed", nothing checked again, and every later GameCube launch got "A
+  game is already running" until a server restart. It now re-checks up to 4
+  more times, 5 s apart (force-quitting again each time). Seen and verified
+  with Super Mario Sunshine: the next stop was confirmed and the console
+  launched again.
+- Sunshine 60 FPS code: the virtual pad reached the title, created the memory
+  card file and turned Mario on the file screen, but no file could be picked,
+  so gameplay frame rate is still unmeasured.
+
 ## Big Screen: Sega Model 3 playable (2026-12-24, PC + Big Screen; no site version change)
 - The packaged `/usr/bin/supermodel` launcher drops its arguments, so ES-DE
   (desktop and Big Screen) could never start a Model 3 game. New

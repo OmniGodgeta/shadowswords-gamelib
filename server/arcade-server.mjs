@@ -2794,9 +2794,18 @@ function stopStreamEmulator(cfg, why) {
   streamResumeBefore(cfg, job).catch(() => {}).then(() => streamTerminate(cfg)).then(() => {
     setTimeout(() => {
       streamTerminate(cfg, true).then(async () => {
-        const result = await streamProbe(cfg);
-        const unconfirmed = result.error && result.error.code !== 1;
-        if (unconfirmed || streamProcessPresent(result.stdout, cfg.killPattern)) {
+        // 2026-12-24: one probe right after the kill was too soon for an
+        // emulator that writes its quick-resume state on exit (Dolphin):
+        // the stop was marked unconfirmed, nothing checked again, and the
+        // console refused every launch as "already running". Re-check.
+        let result, unconfirmed = true;
+        for (let i = 0; i < 5; i++) {
+          if (i) { await new Promise((r) => setTimeout(r, 5000)); await streamTerminate(cfg, true).catch(() => {}); }
+          result = await streamProbe(cfg);
+          unconfirmed = (result.error && result.error.code !== 1) || streamProcessPresent(result.stdout, cfg.killPattern);
+          if (!unconfirmed) break;
+        }
+        if (unconfirmed) {
           if (job) jobState(job, "failed", "The emulator stop could not be confirmed. Try quitting again or check the host.");
           s.stopping = false;
           return;

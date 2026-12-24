@@ -23,6 +23,10 @@ ship) and **done when** (acceptance). Delivery rules are at the bottom.
 
 ## Waiting on the owner (carried over from v1)
 
+- **PS4 and N-Gage on Big Screen (2026-12-24):** the 7 PS4 games are `.pkg`
+  files; shadPS4 runs extracted folders, so a PKG extraction tool is needed
+  (download needs your OK). N-Gage needs EKA2L1 (not installed, download).
+
 Nothing below can be finished by an agent alone.
 
 **Owner to-do list (kept here so agents keep working on the rest, 2026-12-24):**
