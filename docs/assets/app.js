@@ -11227,7 +11227,7 @@ function moveFocus(dir) {
   }
   if (best) { best.focus(); best.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 }
-let _padRAF = 0; const _padPrev = {};
+let _padRAF = 0, _padArmed = false; const _padPrev = {};
 let _playbackPad = { fast: false, slow: false, ptt: false };
 // Fast-forward / slow-motion / push-to-talk gamepad buttons. Defaults: R2 (7),
 // L2 (6), and no PTT button. The Input settings panel can rebind any of them.
@@ -11401,18 +11401,33 @@ function pollPad() {
     relayPadsToStream(streamFrame, pads, performance.now());
     return;
   }
+  const b = gp.buttons, ax = gp.axes;
+  // Menus follow the pad only in the focused window: a RetroVerse window left
+  // open beside a game (second monitor, desktop browser) was clicking and
+  // going Back on the player's presses. After focus returns, or when a pad
+  // first shows up, wait for every button to be let go once, so a press
+  // that was meant for something else (or a held button) does not fire.
+  if (!document.hasFocus()) { _padArmed = false; return; }
+  if (!_padArmed) {
+    if (b.some((x) => x?.pressed) || Math.abs(ax[0] || 0) > 0.6 || Math.abs(ax[1] || 0) > 0.6) return;
+    _padArmed = true; for (const k in _padPrev) _padPrev[k] = 0;
+  }
   const now = performance.now();
   const edge = (id, active, fn, rate = 200) => {
     if (active) { if (now - (_padPrev[id] || 0) > rate) { _padPrev[id] = now; fn(); } }
     else if (_padPrev[id]) _padPrev[id] = 0;
   };
-  const b = gp.buttons, ax = gp.axes;
+  // A and B act once per press: holding A used to click again every 320 ms.
+  const press = (id, active, fn) => {
+    if (active) { if (!_padPrev[id]) { _padPrev[id] = 1; fn(); } }
+    else _padPrev[id] = 0;
+  };
   edge("u", b[12]?.pressed || ax[1] < -0.6, () => moveFocus("up"));
   edge("d", b[13]?.pressed || ax[1] > 0.6, () => moveFocus("down"));
   edge("l", b[14]?.pressed || ax[0] < -0.6, () => moveFocus("left"));
   edge("r", b[15]?.pressed || ax[0] > 0.6, () => moveFocus("right"));
-  edge("a", b[0]?.pressed, () => document.activeElement?.click(), 320);
-  edge("b", b[1]?.pressed, () => $("#back-btn")?.click() ?? history.back(), 320);
+  press("a", b[0]?.pressed, () => document.activeElement?.click());
+  press("b", b[1]?.pressed, () => $("#back-btn")?.click() ?? history.back());
 }
 pollGameplayPad();
 window.addEventListener("gamepadconnected", () => { if (!_padRAF) { toast("🎮 Controller connected"); pollPad(); } });

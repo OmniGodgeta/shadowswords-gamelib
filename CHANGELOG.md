@@ -9,6 +9,23 @@
 
 
 
+
+## 3.193: menu controller navigation fixes (2026-12-24)
+- Found while sweeping pages with a headless browser on shadow: the owner's
+  daughter was playing on the PC with a DualSense, and her presses reached
+  the test pages (Chrome shares a pad with every visible page), which
+  focused Search, clicked it, pressed Back and started games. The site's
+  menu pad code (`pollPad`) had three weaknesses behind that:
+  - it followed the pad in any visible window, focused or not: a RetroVerse
+    window beside a game (second monitor) acted on the player's presses.
+    Now only the focused window reacts;
+  - a button already held when the pad appeared (or when focus came back)
+    fired at once. Now every button must be let go once first;
+  - holding A clicked again every 320 ms (B went Back repeatedly). A and B
+    now act once per press; the d-pad still repeats.
+- Streams and in-game play are unchanged (their pad paths run before this).
+- New `tools/menu-pad.test.mjs` (3 tests).
+
 ## 3.192: bug sweep and visual polish (2026-12-24)
 - Checked every page (41 routes) signed in as the owner on a phone and a
   desktop window: no script errors, no page wider than the screen, no broken
