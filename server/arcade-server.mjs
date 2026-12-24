@@ -1698,10 +1698,13 @@ const flycastLaunch = (p) =>
   // This Flycast build reads BIOS files from its data home itself, not data/
   // (Naomi failed with "cannot load BIOS naomi"; Dreamcast fell back to HLE).
   "for d in /home/ubuntu/.local/share/flycast/data /home/ubuntu/.local/share/flycast; do cp -n /opt/dc-bios/dc_boot.bin /opt/dc-bios/dc_flash.bin /opt/dc-bios/naomi.zip /opt/dc-bios/naomi2.zip /opt/dc-bios/awbios.zip \"$d/\" 2>/dev/null; done; " +
+  // 2026-12-24: OpenGL (pvr.rend 0) through VirtualGL on the idle stream
+  // card when the container has it; else Vulkan (4) on the default card.
+  "FLYVGL=; REND=4; if [ -x /opt/VirtualGL/bin/vglrun ] && [ -n \"$RV_STREAM_GL_CARD\" ] && [ -e \"$RV_STREAM_GL_CARD\" ]; then FLYVGL=\"/opt/VirtualGL/bin/vglrun -d $(readlink -f \"$RV_STREAM_GL_CARD\")\"; REND=0; fi; " +
   "touch /home/ubuntu/.config/flycast/emu.cfg && " +
-  "grep -q '^pvr.rend' /home/ubuntu/.config/flycast/emu.cfg && sed -i 's/^pvr.rend.*/pvr.rend = 4/' /home/ubuntu/.config/flycast/emu.cfg || printf '\\n[config]\\npvr.rend = 4\\n' >> /home/ubuntu/.config/flycast/emu.cfg; " +
+  "grep -q '^pvr.rend' /home/ubuntu/.config/flycast/emu.cfg && sed -i \"s/^pvr.rend.*/pvr.rend = $REND/\" /home/ubuntu/.config/flycast/emu.cfg || printf '\\n[config]\\npvr.rend = %s\\n' \"$REND\" >> /home/ubuntu/.config/flycast/emu.cfg; " +
   "DISPLAY=:20 HOME=/home/ubuntu XDG_DATA_HOME=/home/ubuntu/.local/share XDG_CONFIG_HOME=/home/ubuntu/.config " +
-  `nohup /opt/flycast-extracted/AppRun '${p}' >/tmp/flycast-launch.log 2>&1 & disown; ${fullscreenForcer("flycast")}`;
+  `nohup $FLYVGL /opt/flycast-extracted/AppRun '${p}' >/tmp/flycast-launch.log 2>&1 & disown; ${fullscreenForcer("flycast")}`;
 // 2026-12-24: stream emulators drew on the RTX 5070 (Vulkan's first device),
 // the card the desktop and its games use, while the RTX 3070 that Selkies
 // already encodes on sat idle (0 %). Pick the NVIDIA card with no monitor

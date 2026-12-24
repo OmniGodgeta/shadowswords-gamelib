@@ -25,6 +25,10 @@
   `.bak-renderer-20261224`). VirtualGL (`/opt/VirtualGL` + `/usr/lib/lib*faker*.so`)
   copied from selkies-xemu into selkies-ps2 and selkies-dolphin (container
   layer, live-only).
+- Dreamcast / Naomi / Naomi 2 / Atomiswave (Flycast): the launch forced
+  Vulkan (`pvr.rend = 4`); with VirtualGL in selkies-flycast it now picks
+  OpenGL (`pvr.rend = 0`) under `vglrun` on the stream card, else Vulkan.
+  Crazy Taxi 2 and Club Kart 2003 checked on the 3070.
 - GameCube/Wii stay on Vulkan: Rogue Squadron III at 4x counted 24-46
   unique fps on Vulkan vs 23-30 on OpenGL/3070. The wrapper is idle unless
   Dolphin.ini says `GFXBackend = OGL`.
