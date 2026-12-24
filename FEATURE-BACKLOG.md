@@ -443,8 +443,8 @@ running). Hardcore marking isn't needed: the browser doesn't award achievements.
 - A "Your year in RetroVerse" page in December from play history (hours,
   top consoles, longest session, most played with friends). No data leaves
   the PC.
-**Status (2026-12-23, 3.168):** done except "longest session" and "most played
-with friends", which play history doesn't record. Year page is always
+**Status (2026-12-23, 3.168):** done. 3.179 added "longest session" and
+"played with" (netplay partners), recorded from then on. Year page is always
 available (`#/year`), not only in December.
 
 ### RV-35: how to play

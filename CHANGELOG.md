@@ -4,6 +4,19 @@
 
 
 
+## 3.179 — your year: longest session and who you played with (RV-34) (2026-12-23)
+- Play history now records, per year and on this device only, the longest
+  single session (browser games from the 15 s heartbeat, streams from the
+  server's timed job) and time played with each netplay partner.
+- Server: `/play/ping` replies with `with`: the names of others pinging from
+  the same netplay room in the last 2 minutes. Only people in that room see
+  them.
+- The year page shows "Longest session: … of …" and a "Played with" top 5.
+  Clear history, export and import include both. Counting starts now (old
+  history has no sessions or partners).
+- Tested on the sandbox: a browser game in a room with a second account
+  pinging → session (45 s) and partner recorded, both on the year page.
+
 ## 3.178 — game saves follow you between devices (2026-12-23)
 - **Bug found while checking RV-05 on more consoles:** browser game saves
   were backed up to the PC, but another device never loaded them unless you

@@ -2221,6 +2221,22 @@ function recordPlaytime(key, secs, name, at) {
   for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete log[k];
   LS.set("playlog", log);
 }
+// RV-34: per year, the longest single session and time played with each
+// friend (netplay room partners, names as the server saw them). Device-only.
+function recordYearExtras({ key, name, sessionSecs, secs, partners, at }) {
+  if (prefs().keepHistory === false) return;
+  const y = String(new Date(at || Date.now()).getFullYear());
+  if (sessionSecs > 0) {
+    const lg = LS.get("longest", {});
+    if (!lg[y] || sessionSecs > lg[y].secs) { lg[y] = { secs: Math.round(sessionSecs), key, name: String(name || "").slice(0, 120), at: at || Date.now() }; LS.set("longest", lg); }
+  }
+  if (secs > 0 && partners?.length) {
+    const pw = LS.get("playwith", {}); const yr = (pw[y] ||= {});
+    for (const n of new Set(partners)) yr[n] = (yr[n] || 0) + secs;
+    for (const k of Object.keys(pw)) if (+k < +y - 2) delete pw[k];
+    LS.set("playwith", pw);
+  }
+}
 function countPlaySession(key, name, at) {
   if (!key || prefs().keepHistory === false) return;
   const pm = LS.get("playmeta", {});
@@ -2247,7 +2263,7 @@ async function syncStreamPlaytime() {
     const p = plays[x.id];
     if (p && p.done) {
       const key = streamPlayKey(x.sys, x.file);
-      if (p.secs > 0) { recordPlaytime(key, p.secs, x.name, p.start); countPlaySession(key, x.name, p.start); changed = true; }
+      if (p.secs > 0) { recordPlaytime(key, p.secs, x.name, p.start); countPlaySession(key, x.name, p.start); recordYearExtras({ key, name: x.name, sessionSecs: p.secs, at: p.start }); changed = true; }
     } else if (p ? now - x.t < 14 * 864e5 : now - x.t < 864e5) keep.push(x);
   }
   LS.set("stream-plays-pending", keep);
@@ -2255,7 +2271,7 @@ async function syncStreamPlaytime() {
 }
 function clearPlayHistory(key) {
   if (!key) {
-    for (const k of ["playtime", "playmeta", "playlog", "recent", "stream-recent", "stream-plays-pending"]) LS.set(k, /recent|pending/.test(k) ? [] : {});
+    for (const k of ["playtime", "playmeta", "playlog", "recent", "stream-recent", "stream-plays-pending", "longest", "playwith"]) LS.set(k, /recent|pending/.test(k) ? [] : {});
     return;
   }
   const [sys, ...rest] = key.split("/"); const file = rest.join("/");
@@ -6686,8 +6702,14 @@ async function routePlayGame(sys, romParam, resume = false) {
     if (!ptKey || !ptStart) return;
     const secs = Math.round((Date.now() - ptStart) / 1000);
     ptStart = Date.now();
-    if (secs > 0 && secs < 7200) recordPlaytime(ptKey, secs, romName);
+    if (secs > 0 && secs < 7200) {
+      recordPlaytime(ptKey, secs, romName);
+      ptSession += secs;
+      const partners = (window.__inNetplay || window.__npRoom) && Array.isArray(window.__npWith) ? window.__npWith : [];
+      recordYearExtras({ key: ptKey, name: romName, sessionSecs: ptSession, secs, partners });
+    }
   };
+  let ptSession = 0;
 
   let bootTimer = 0;
   const bootFailure = (reason) => {
@@ -7142,6 +7164,7 @@ function resumePrompt({ meta, shot, resume, fresh }) {
 let _exitSaving = false;
 function exitPlayer() {
   try { window.__rvClips?.stop(); window.__rvClips = null; } catch { /* */ }   // RV-26
+  window.__npWith = null;
   document.querySelectorAll("dialog.srm-follow").forEach((d) => d.__pick?.(null));
   if (!_exitSaving && window.__emuUp && typeof window.__emuAutoSave === "function" && !window.__pageUnloading) {
     _exitSaving = true;
@@ -7176,6 +7199,7 @@ window.addEventListener("beforeunload", () => { window.__pageUnloading = true; i
 
 const _seenInv = new Set();
 function handlePingReply(d) {
+  if (d && Array.isArray(d.with)) window.__npWith = d.with;    // RV-34: who's in this room
   if (!d || !Array.isArray(d.invites)) return;
   for (const inv of d.invites) {
     if (!inv || !inv.id || _seenInv.has(inv.id)) continue;
@@ -9655,6 +9679,7 @@ async function routeProfile() {
       if (d.playtime) LS.set("playtime", d.playtime);
       if (d.playmeta && typeof d.playmeta === "object") LS.set("playmeta", d.playmeta);
       if (d.playlog && typeof d.playlog === "object") LS.set("playlog", d.playlog);
+      for (const k of ["longest", "playwith"]) if (d[k] && typeof d[k] === "object") LS.set(k, d[k]);
       if (d.netplay) LS.set("netplay", d.netplay);
       if (d.settings && typeof d.settings === "object") LS.set("settings", d.settings);
       if (d.padPresets && typeof d.padPresets === "object") LS.set("padPresets", d.padPresets);
@@ -9665,7 +9690,7 @@ async function routeProfile() {
     el("a", { className: "btn btn-ghost", href: "#/cache", textContent: "Manage offline cache" }),
     el("button", { className: "btn btn-ghost", textContent: "Export data", onclick: () => {
       const blob = new Blob([JSON.stringify({ favs: favList(), recent: recentList(),
-        playtime: LS.get("playtime", {}), playmeta: LS.get("playmeta", {}), playlog: LS.get("playlog", {}), settings: LS.get("settings", {}),
+        playtime: LS.get("playtime", {}), playmeta: LS.get("playmeta", {}), playlog: LS.get("playlog", {}), longest: LS.get("longest", {}), playwith: LS.get("playwith", {}), settings: LS.get("settings", {}),
         padPresets: LS.get("padPresets", null), netplay: LS.get("netplay", null),
         exported: new Date().toISOString() }, null, 2)], { type: "application/json" });
       const a = el("a", { href: URL.createObjectURL(blob), download: "retroverse-profile.json" });
@@ -10485,6 +10510,8 @@ async function routeYear() {
   const topSys = Object.entries(bySys).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const finished = prog.filter((g) => (g.status === "beaten" || g.status === "complete") && new Date(g.statusAt || g.at).getFullYear() === year);
   const hrs = (s) => s >= 3600 ? `${(s / 3600).toFixed(s >= 36000 ? 0 : 1)} h` : `${Math.round(s / 60)} min`;
+  const longest = LS.get("longest", {})[String(year)] || null;
+  const friends = Object.entries(LS.get("playwith", {})[String(year)] || {}).filter(([, sec]) => sec >= 60).sort((a, b) => b[1] - a[1]);
   const stat = (big, label) => el("div", { className: "year-stat" }, el("strong", { textContent: big }), el("span", { textContent: label }));
   const frag = document.createDocumentFragment();
   frag.append(el("section", { className: "pane year" },
@@ -10496,6 +10523,9 @@ async function routeYear() {
       stat(String(days.filter(([, s]) => s > 0).length), "days you played"),
       stat(String(finished.length), finished.length === 1 ? "game finished" : "games finished"))
       : el("p", { className: "hint", textContent: "No play time recorded on this device this year yet. Play something and come back!" }),
+    longest ? el("p", { textContent: `Longest session: ${hrs(longest.secs)} of ${longest.name || longest.key?.split("/").slice(1).join("/") || "a game"}${longest.key ? ` (${sysName(longest.key.split("/")[0])})` : ""}, ${new Date(longest.at).toLocaleDateString(undefined, { month: "long", day: "numeric" })}.` }) : null,
+    friends.length ? el("div", {}, el("h2", { textContent: "Played with" }),
+      el("ol", { className: "year-top" }, ...friends.slice(0, 5).map(([n, sec]) => el("li", {}, el("strong", { textContent: n }), el("span", { className: "hint", textContent: ` ${hrs(sec)} together` }))))) : null,
     best ? el("p", { textContent: `Biggest day: ${new Date(best[0] + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}, ${hrs(best[1])}.` }) : null,
     topSys.length ? el("p", { textContent: `Top consoles: ${topSys.map(([s, n]) => `${sysName(s)} (${hrs(n)})`).join(", ")}.` }) : null,
     games.length ? el("div", {}, el("h2", { textContent: "Most played" }),
@@ -10503,7 +10533,7 @@ async function routeYear() {
     finished.length ? el("div", {}, el("h2", { textContent: "Finished this year" }),
       el("ul", { className: "year-top" }, ...finished.map((g) => el("li", {}, el("strong", { textContent: g.name || g.file }),
         el("span", { className: "hint", textContent: ` ${sysName(g.sys)}${g.status === "complete" ? " · 100%" : ""}${g.rating ? " · " + "★".repeat(g.rating) : ""}` }))))) : null,
-    el("p", { className: "hint", textContent: "Play time comes from this device's history (browser and streamed games). Finished games come from Your progress. Nothing here leaves the PC." })));
+    el("p", { className: "hint", textContent: "Play time comes from this device's history (browser and streamed games); “Played with” counts netplay partners from now on. Finished games come from Your progress. Nothing here leaves the PC." })));
   view.replaceChildren(frag);
 }
 /* ---- RV-37: kids profiles ---------------------------------------------------

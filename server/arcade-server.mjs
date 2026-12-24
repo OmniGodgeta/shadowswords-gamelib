@@ -3066,7 +3066,15 @@ async function playPing(req, res) {
   statsDirty = true;
   const cid = String(body.cid || "");
   const notifyKey = claimNotifyKey(cid, body.notifyKey);
-  jsonRes(res, 200, { ok: true, invites: notifyKey ? invitesFor(cid, u) : [], notifyKey: notifyKey || null });
+  // RV-34: who else is in this netplay room right now, for the player's own
+  // "played with" history. Only people in the same room see these names.
+  const withNames = [];
+  if (body.room && !body.idle) {
+    for (const [c, x] of Object.entries(s.sessions)) {
+      if (c !== cid && x.room === body.room && !x.idle && now() - x.at < 120000) withNames.push(String(x.who || "Guest").slice(0, 40));
+    }
+  }
+  jsonRes(res, 200, { ok: true, invites: notifyKey ? invitesFor(cid, u) : [], notifyKey: notifyKey || null, with: withNames });
 }
 // The browser generates this and sends it on its first presence ping. Knowing
 // someone's cid (it is in /play/stats) is not enough to read or dismiss their
