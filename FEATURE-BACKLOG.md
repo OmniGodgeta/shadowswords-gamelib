@@ -494,8 +494,8 @@ Each one was open in the archived roadmap and wasn't listed above.
 - **PC games (RV-17):** Geometry Wars 3 with several seats, heavier games
   (check VRAM before each), a 1280×720 window mode, and a VRAM guard before
   launch.
-- **Browser saves (RV-05):** saves were proven for NES and SNES. Other
-  browser core families (N64, PSX, GBA…) use the same path but are unchecked.
+- ~~Browser saves (RV-05)~~: 3.178 proved GBA, N64, PS1 and Genesis across
+  two devices, and saves now load by themselves on a new device. DS unproven.
 - **Keyboard on streams:** computer games (CPC, BBC, Apple II, X68000…) ask
   for keys. A phone keyboard over Bluetooth/USB already reaches the stream.
   An on-screen keyboard button belongs with RV-23.

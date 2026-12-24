@@ -845,6 +845,18 @@ function srmPut(req, res, sys, rel) {
         jsonRes(res, 200, { ok: true, v: list[0].v, same: true }); return;
       }
       fs.mkdirSync(stateDir(ns, sys, rel), { recursive: true });
+      // A device sends the newest version it has seen (x-srm-base). If another
+      // device saved since, this copy is kept as a backup just below the
+      // newest instead of burying it (e.g. a game left running in a
+      // background tab uploading its old save when the page closes).
+      const base = Number(req.headers["x-srm-base"]) || 0;
+      if (base && list[0] && list[0].v > base) {
+        let v = list[0].v - 1;
+        while (list.some((x) => x.v === v)) v--;
+        fs.writeFileSync(path.join(stateDir(ns, sys, rel), `game-${v}.srm`), buf);
+        for (const old of srmVersions(ns, sys, rel).slice(SRM_KEEP)) { try { fs.unlinkSync(old.full); } catch { /* */ } }
+        jsonRes(res, 200, { ok: true, v, behind: true, newest: list[0].v }); return;
+      }
       const v = Math.max(Date.now(), (list[0]?.v || 0) + 1);
       fs.writeFileSync(path.join(stateDir(ns, sys, rel), `game-${v}.srm`), buf);
       for (const old of list.slice(SRM_KEEP - 1)) { try { fs.unlinkSync(old.full); } catch { /* */ } }

@@ -5893,6 +5893,80 @@ function carrySeed(sys, file) {
     toast("Game save loaded from your offline copy");
   }).catch(() => {});
 }
+// Game saves follow the player between devices (browser games not taken
+// offline; those go through carrySeed). This device remembers the newest
+// server version it has seen per game (LS srmSeen). On start:
+//  - no save here yet -> load the PC's newest, no question (nothing to lose);
+//  - a different save here and the PC got a newer one since -> ask; the save
+//    being replaced is uploaded first, so it stays in the restore list.
+const srmSeen = (sys, file, v) => {
+  const all = LS.get("srmSeen") || {}, k = `${sys}/${file}`;
+  if (v === undefined) return all[k] || 0;
+  if (v > (all[k] || 0)) { all[k] = v; const keys = Object.keys(all); if (keys.length > 400) delete all[keys[0]]; LS.set("srmSeen", all); }
+};
+function srmWriteToCore(gm, bytes) {
+  const path = gm.getSaveFilePath();
+  let cp = "";
+  for (const part of path.split("/").slice(0, -1)) { if (!part) continue; cp += "/" + part; if (!gm.FS.analyzePath(cp).exists) gm.FS.mkdir(cp); }
+  if (gm.FS.analyzePath(path).exists) gm.FS.unlink(path);
+  gm.FS.writeFile(path, bytes);
+  gm.loadSaveFiles?.();
+  gm.restart?.();
+}
+function srmAskNewer(name, v) {
+  return new Promise((done) => {
+    const when = new Date(v).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const dlg = el("dialog", { className: "stream-dialog srm-follow" });
+    const pick = (x) => { if (!dlg.isConnected) return; dlg.close(); dlg.remove(); done(x); };
+    dlg.__pick = pick;
+    dlg.append(el("h2", { textContent: name }),
+      el("p", { textContent: `There's a newer game save on the PC (${when}), probably from another device. Use it?` }),
+      el("p", { className: "hint", textContent: "The save on this device is backed up first: ⟲ Restore game save brings it back." }),
+      el("div", { className: "stream-actions" },
+        el("button", { type: "button", className: "btn", textContent: "Use the newer save", onclick: () => pick(true) }),
+        el("button", { type: "button", className: "btn btn-ghost", textContent: "Keep this one", onclick: () => pick(false) })));
+    dlg.addEventListener("cancel", (e) => { e.preventDefault(); pick(false); });
+    document.body.append(dlg);
+    dlg.showModal();
+  });
+}
+// While this runs, the player's own backups wait (srmFollowBusy): a device
+// reopening a game would otherwise upload its older save at once, burying a
+// newer one from another device, and a fresh N64/PS1/DS save (a formatted,
+// non-blank memory card) would become "the newest".
+let srmFollowBusy = false;
+function srmFollow(sys, file, name) {
+  srmFollowBusy = true;
+  return srmFollowRun(sys, file, name).catch(() => {}).finally(() => { srmFollowBusy = false; });
+}
+async function srmFollowRun(sys, file, name) {
+  if (!AUTH.user || NP.role === "guest" || window.__inNetplay) return;
+  if (await carryGet(sys, file).catch(() => null)) return;     // RV-36 handles kept games
+  const gm = window.EJS_emulator?.gameManager;
+  if (!gm?.FS || typeof gm.getSaveFilePath !== "function") return;
+  const srv = await carryDownloadSrm(sys, file).catch(() => null);
+  if (!srv?.bytes?.length || srmBlank(srv.bytes)) return;
+  let local = null;
+  try { const p = gm.getSaveFilePath(); if (gm.FS.analyzePath(p).exists) local = gm.FS.readFile(p); } catch { /* */ }
+  const t = new Date(srv.v).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (!local || srmBlank(local)) {
+    srmWriteToCore(gm, srv.bytes); srmSeen(sys, file, srv.v);
+    toast(`Game save from ${t} loaded from the PC`);
+    return;
+  }
+  if (carryHash(local) === carryHash(srv.bytes) || srv.v <= srmSeen(sys, file)) { srmSeen(sys, file, srv.v); return; }
+  const use = await srmAskNewer(name || file, srv.v);
+  if (window.EJS_emulator?.gameManager !== gm) return;          // left the game meanwhile
+  if (use === null) return;                                      // left the game: ask next time
+  if (use) {
+    try { const cur = gm.getSaveFile(true); if (cur?.length && !srmBlank(cur)) await carryUploadSrm(sys, file, cur); }
+    catch { toast("Couldn't back up this device's save first, so nothing changed"); return; }
+    const again = await carryDownloadSrm(sys, file).catch(() => null);   // our backup is newest now
+    srmWriteToCore(gm, srv.bytes);
+    if (again?.v) srmSeen(sys, file, again.v);
+    toast(`Game save from ${t} loaded`);
+  } else srmSeen(sys, file, srv.v);
+}
 // Every game save EmulatorJS writes (every 30 s) is also kept with the game.
 function carryNote(sys, file, u8) {
   if (!u8?.length || NP.role === "guest" || srmBlank(u8)) return;
@@ -6512,15 +6586,22 @@ async function routePlayGame(sys, romParam, resume = false) {
   let srmLastHash = "", srmLastAt = 0, srmBusy = false, srmLastOkAt = 0;
   const srmLabel = () => srmLastOkAt ? `Game save backed up ${new Date(srmLastOkAt).toLocaleTimeString()}` : "Game save not backed up yet this session";
   const srmUpload = async (u8, { force = false, keepalive = false } = {}) => {
-    if (!key || !u8 || !u8.length || NP.role === "guest" || srmBlank(u8)) return false;   // blank = never saved
+    if (!key || !u8 || !u8.length || NP.role === "guest" || srmBlank(u8) || srmFollowBusy) return false;   // blank = never saved
     const h = srmHash(u8);
     if (!force && (h === srmLastHash || srmBusy || Date.now() - srmLastAt < 60000)) return false;
     srmBusy = true; srmLastAt = Date.now();
     try {
       const r = await fetch(srmUrl(), { method: "PUT", keepalive: keepalive && u8.length < 60000,
-        headers: { "content-type": "application/octet-stream", ...tokenHdr(), ...authHdr() }, body: u8 });
+        headers: { "content-type": "application/octet-stream", "x-srm-base": String(srmSeen(sys, file) || ""), ...tokenHdr(), ...authHdr() }, body: u8 });
       if (!r.ok) return false;
-      carrySynced(sys, file, (await r.clone().json().catch(() => ({}))).v, u8);
+      const up = await r.clone().json().catch(() => ({}));
+      if (up.behind) {                                  // another device saved since: kept as a backup only
+        srmLastHash = h;
+        toast("A newer game save from another device is on the PC. Reopen the game to choose.");
+        return false;
+      }
+      carrySynced(sys, file, up.v, u8);
+      if (up.v) srmSeen(sys, file, up.v);
       srmLastHash = h; srmLastOkAt = Date.now();
       LS.set("lastSrmBackup", { sys, file, at: srmLastOkAt });
       return true;
@@ -6671,7 +6752,7 @@ async function routePlayGame(sys, romParam, resume = false) {
       if (emu && !emu.__sswSrmHook && typeof emu.on === "function") {
         emu.__sswSrmHook = true;
         emu.on("saveSaveFiles", (u8) => { try { window.__sswSrmAuto?.(u8); } catch { /* */ } try { carryNote(sys, file, u8); } catch { /* */ } });
-        if (sys !== "upload" && NP.role !== "guest") carrySeed(sys, file);   // RV-36
+        if (sys !== "upload" && NP.role !== "guest") { carrySeed(sys, file); srmFollow(sys, file, romName); }   // RV-36, saves follow you
       }
     } catch { /* */ }
     ptStart = Date.now();
@@ -7061,6 +7142,7 @@ function resumePrompt({ meta, shot, resume, fresh }) {
 let _exitSaving = false;
 function exitPlayer() {
   try { window.__rvClips?.stop(); window.__rvClips = null; } catch { /* */ }   // RV-26
+  document.querySelectorAll("dialog.srm-follow").forEach((d) => d.__pick?.(null));
   if (!_exitSaving && window.__emuUp && typeof window.__emuAutoSave === "function" && !window.__pageUnloading) {
     _exitSaving = true;
     const b = document.querySelector(".player-bar .exit");

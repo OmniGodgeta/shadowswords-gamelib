@@ -4,6 +4,31 @@
 
 
 
+## 3.178 — game saves follow you between devices (2026-12-23)
+- **Bug found while checking RV-05 on more consoles:** browser game saves
+  were backed up to the PC, but another device never loaded them unless you
+  restored by hand. Now, when a browser game starts (signed in):
+  - no save on this device → the PC's newest loads by itself ("Game save
+    from … loaded from the PC");
+  - a different save here and the PC got a newer one since this device last
+    synced → "There's a newer game save on the PC… Use it?" The save being
+    replaced is uploaded first, so ⟲ Restore game save can bring it back.
+  This device remembers the newest version it has seen per game (LS
+  `srmSeen`). Kept offline games (RV-36) keep their own path.
+- Backups wait while that check runs: on N64, PS1 and DS a fresh save is a
+  formatted memory card, not blank, and would otherwise become "the newest".
+- **Server:** uploads carry `x-srm-base` (the newest version the device saw).
+  If another device saved since, the upload is kept as a backup just below
+  the newest instead of burying it. Seen in testing: a game left running in
+  a background tab uploaded its old save when the page reloaded.
+- An unanswered question closes when you leave the game (asked again next
+  time).
+- Tested on the sandbox with two devices (A saves → new device B gets it →
+  B saves → A is asked and gets B's → not asked again): GBA, N64, PS1 and
+  Genesis all pass; take-with-you 14/14 still passes. DS not proven (a new
+  DS game has no save file until the game writes one, so the test's made-up
+  save wasn't loaded).
+
 ## 3.177 — every console says how it plays (RV-32) (2026-12-23)
 - All 8 Big Screen-only consoles (Amstrad CPC, GX4000, Atari 800, X68000,
   Apple II, MSX/MSX1/MSX2) now say "playable on Big Screen" and have a
