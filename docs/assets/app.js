@@ -2667,10 +2667,26 @@ const SPORTS = [
 // (console-tinted, the hardware photo or system wordmark ghosted behind the
 // title) so an art-less tile still reads as a shelved game case, not an empty
 // slot. Pass `resolve` (an array) to register it for a later hydrateCovers() pass.
+// Box art much wider than its card (N64, SNES, Mega Drive boxes, many
+// movie stills) would lose its sides to object-fit: cover ("NTENDO64").
+// Show it whole instead, over a blurred, dimmed copy of itself.
+function fitWideArt(art, im) {
+  const check = () => {
+    const w = im.naturalWidth, h = im.naturalHeight, bw = art.clientWidth, bh = art.clientHeight;
+    if (!w || !h || !bw || !bh) return;
+    if (w / h > (bw / bh) * 1.18) {
+      art.classList.add("fit");
+      art.style.setProperty("--art", `url("${(im.currentSrc || im.src).replace(/"/g, "%22")}")`);
+    }
+  };
+  if (im.complete && im.naturalWidth) check(); else im.addEventListener("load", check, { once: true });
+}
 function coverArt({ img, name, sys, badge, fav, resolve, file, gid }) {
   const art = el("div", { className: "tile-art" });
   if (img) {
-    art.append(el("img", { src: consoleSrc(artUrl(img)), loading: "lazy", alt: name }));
+    const im = el("img", { src: consoleSrc(artUrl(img)), loading: "lazy", alt: name });
+    art.append(im);
+    fitWideArt(art, im);
   } else {
     art.classList.add("noart");
     const sp = SPORTS.find(([re]) => re.test(name || ""));
@@ -2714,6 +2730,7 @@ async function hydrateCovers(items, { save } = {}) {
       it.art.classList.remove("noart");
       it.art.style.removeProperty("--h");
       it.art.prepend(im);
+      fitWideArt(it.art, im);
     }
   }
   if (save && found.length) save(found);
@@ -2996,7 +3013,7 @@ async function routeHome() {
   const browserGames = playable.reduce((sum, system) => sum + (Number(system.count) || 0), 0);
   const frag = document.createDocumentFragment();
   const heroCopy = {
-    title: "Come in, Grab a controller.",
+    title: "Come in, grab a controller.",
     desc: `${total.toLocaleString()} games in the catalog. ${browserGames.toLocaleString()} across ${playable.length} browser-supported systems. Continue where you left off, or grab a pad.`,
     actions: [
       { label: "▶ Play now", href: "#/play", primary: true },

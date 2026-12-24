@@ -1850,6 +1850,11 @@ const STREAM_SYSTEMS = {
     // Audio API 0 is DirectSound (Windows only). With it Cemu stalls right
     // after "Run title" and every game sits on its boot image (2026-12-15);
     // 3 is Cubeb. Cemu only reads settings.xml at start, so fix it first.
+    // GPU: Cemu stays on the default device, the 5070. Pinning the 3070 (its
+    // Vulkan UUID in <device>) was tried 2026-12-24: Cemu logs "selected GPU
+    // could not be found or is not suitable" and falls back, since Vulkan
+    // can only present on the card that drives display :20. The 3070 works
+    // for GL consoles only because VirtualGL relays them.
     launch: (p) => `sed -i '/<Audio>/{n;s#<api>0</api>#<api>3</api>#}' /home/ubuntu/.config/Cemu/settings.xml 2>/dev/null; DISPLAY=:20 nohup /opt/cemu-extracted/AppRun -g '${p}' -f >/tmp/cemu-launch.log 2>&1 & disown; ${fullscreenForcer('cemu-extracted')}`,
   },
   // Azahar (Citra's actual successor) refuses every encrypted ROM as a

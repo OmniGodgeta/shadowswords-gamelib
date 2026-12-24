@@ -8,6 +8,31 @@
 
 
 
+
+## 3.192: bug sweep and visual polish (2026-12-24)
+- Checked every page (41 routes) signed in as the owner on a phone and a
+  desktop window: no script errors, no page wider than the screen, no broken
+  images (missing music covers, Jellyfin posters and libretro box art fall
+  back to placeholder art). The only failing test was a test fixture missing
+  the auth helpers the graphics chooser now calls; fixed.
+- Box art wider than its card (N64, SNES and Mega Drive boxes, movie stills)
+  is shown whole over a blurred, dimmed copy of itself instead of losing its
+  sides to the crop ("NTENDO64"). Portrait art is unchanged. `fitWideArt()`
+  in app.js, `.tile-art.fit` in style.css; also applied to covers swapped in
+  later by hydrateCovers.
+- Home hero: soft right and bottom edges, so the clip blends into the page
+  instead of ending in a hard line, and emulator borders some clips carry
+  (the TRS-80 Downland clip has a white bar) no longer show.
+- Game pages on desktop: the panes below the hero (Your progress, carry
+  saves) line up with the hero's left-aligned title instead of floating in a
+  centered column, with less empty space above them.
+- Headline: "Come in, grab a controller." (stray capital G).
+- Wii U streams stay on the 5070: pinning Cemu to the 3070 was tried and
+  Cemu falls back ("selected GPU could not be found or is not suitable"),
+  since Vulkan only presents on the card driving display :20. Noted in
+  arcade-server.mjs. Last night's blank Bayonetta check was during heavy
+  5070 use (owner's game + NeuroGame agents).
+
 ## PS2 streams: widescreen patches (RV-09) (2026-12-24, server side)
 - The PS2 stream's own PCSX2.ini (copied from the desktop's at each launch)
   now turns on PCSX2's bundled widescreen and no-interlacing patches. Phones

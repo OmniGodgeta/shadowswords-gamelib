@@ -326,6 +326,10 @@ main { min-height: calc(100dvh - var(--bar-h) - 90px); }
 }
 .tile.wide .tile-art { aspect-ratio: 3/4; }
 .tile-art img { width: 100%; height: 100%; object-fit: cover; }
+.tile-art.fit img { position: relative; z-index: 1; object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+.tile-art.fit::before { content: ""; position: absolute; inset: -16px; z-index: 0;
+  background: var(--art) center / cover; filter: blur(16px) brightness(.45) saturate(1.2); }
 .tile:hover .tile-art, .tile:focus-visible .tile-art {
   border-color: var(--cyan);
   box-shadow: var(--glow-cyan), 0 16px 40px rgba(0,0,0,.6);
@@ -466,6 +470,9 @@ body.lite .shelf-track > .tile, body.lite .tile-grid > .tile { animation: none; 
 /* ---- panes (movies / contact / videos / music) ---- */
 .pane { max-width: 760px; margin: 8vh auto 0; padding: 0 var(--pad); }
 .pane.center { text-align: center; max-width: 620px; }
+/* under a hero (game pages): line up with the hero's left-aligned title
+   instead of floating in a centered column, and sit closer to it */
+.hero ~ .pane:not(.center) { margin: 28px 0 0; }
 .pane .big-emoji { font-size: 56px; line-height: 1; margin-bottom: 8px; filter: drop-shadow(0 0 18px rgba(224,122,61,.4)); }
 .pane h1 {
   font-size: clamp(26px, 5vw, 38px); margin: 0 0 12px;
@@ -1200,7 +1207,11 @@ body.lite .pad-row.listening .pr-chip { animation: none; border-style: dashed; }
    nothing over the buttons / toggle area below it */
 .hero-sc::before {
   background:
-    linear-gradient(90deg, var(--bg) 12%, color-mix(in srgb, var(--bg) 45%, transparent) 40%, transparent 66%);
+    linear-gradient(90deg, var(--bg) 12%, color-mix(in srgb, var(--bg) 45%, transparent) 40%, transparent 66%),
+    /* soft right and bottom edges: the clip blends into the page instead of
+       ending in a hard line, and hides emulator borders some clips carry */
+    linear-gradient(270deg, var(--bg) 0, transparent 7%),
+    linear-gradient(0deg, var(--bg) 0, transparent 16%);
 }
 .sc-chip {
   position: absolute; right: var(--pad); bottom: var(--pad); z-index: 3;
