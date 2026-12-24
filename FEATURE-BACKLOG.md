@@ -415,7 +415,7 @@ only counts tested systems.
 - **Sega Model 3 (24), Supermodel (installed); Sega Model 2 (65), Model2Emu
   under Wine:** arcade-style pages, with names from `tools/arcade-meta.py`.
 - **Nokia N-Gage (102), EKA2L1:** feasibility check first.
-- **Atari Jaguar CD (19), BigPEmu:** feasibility check first.
+- **Atari Jaguar CD (19), BigPEmu:** feasibility check first. **Done 2026-12-24 (3.190):** plays on Big Screen via `tools/rv-bigpemu`.
 **PS4 and N-Gage on Big Screen (2026-12-24, owner OK'd both downloads):**
 PS4 games unpacked with LibOrbisPkg PkgTool (`tools/ps4-unpack.sh`) and
 started by `tools/rv-ps4`; Bloodborne reaches its title screen. N-Gage via

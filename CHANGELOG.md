@@ -3,6 +3,16 @@
 
 
 
+
+## 3.190 — Jaguar CD on Big Screen (RV-31) (2026-12-24)
+- BigPEmu was only a desktop Flatpak, which Big Screen's sandbox can't run.
+  Its build is an ordinary Linux program whose libraries all resolve on the
+  host, so a plain copy now lives in `~/.local/opt/bigpemu` (from the
+  Flatpak, v1.221). New `tools/rv-bigpemu` (→ `~/.local/bin`): Flatpak on the
+  desktop, the copy inside Big Screen. ES-DE's BIGPEMU rule points at it and
+  Jaguar CD defaults to BigPEmu (the Virtual Jaguar core isn't installed).
+- Checked in Big Screen: Blue Lightning and Baldies (intro playing).
+
 ## 3.189 — 9 more consoles on Big Screen with new cores (RV-30) (2026-12-24)
 - Owner OK'd the download: 9 libretro cores from the libretro buildbot
   (nightly, linux x86_64, 2026-12-24) in `~/.local/opt/libretro-cores`

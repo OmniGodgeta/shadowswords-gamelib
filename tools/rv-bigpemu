@@ -1,0 +1,10 @@
+#!/bin/sh
+# BigPEmu for ES-DE. On the desktop use the owner's Flatpak; inside Big
+# Screen's sandbox (no Flatpak) run a plain copy of the same build from
+# ~/.local/opt/bigpemu (copied from the Flatpak, 2026-12-24; all its
+# libraries resolve on the host).
+if command -v flatpak >/dev/null 2>&1 && [ -d "$HOME/.local/share/flatpak/app/com.richwhitehouse.BigPEmu" ]; then
+  exec flatpak run com.richwhitehouse.BigPEmu "$@"
+fi
+d="$HOME/.local/opt/bigpemu"
+LD_LIBRARY_PATH="$d/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec "$d/bin/bigpemu" "$@"

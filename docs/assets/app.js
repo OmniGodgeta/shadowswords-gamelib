@@ -3246,12 +3246,11 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc", "gx4000", "atari800", "x68000", "apple2", "msx", "msx1", "msx2",
   "arcadia", "megaduck", "casloopy", "gmaster", "crvision", "pv1000", "supervision", "myvision", "advision", "vsmile",
   "gamecom", "oric", "bbcmicro", "atarist", "sufami", "n64dd", "model3", "psvita", "ps4", "ngage",
-  "vectrex", "intellivision", "odyssey2", "videopac", "channelf", "pokemini", "zxspectrum", "tic80", "moto"]) : new Set();
+  "vectrex", "intellivision", "odyssey2", "videopac", "channelf", "pokemini", "zxspectrum", "tic80", "moto", "atarijaguarcd"]) : new Set();
 // RV-32: why a console in the library can't be played here. build.py's
 // LIBRARY_ONLY_WHY (systems.json `why`) wins; this covers the rest.
 const SYSTEM_WHY = {
   electron: "The folder holds a Windows emulator's files, not tape or disk images MAME can load",
-  atarijaguarcd: "BigPEmu is installed on the PC, but Big Screen can't start it yet",
   model2: "Model2Emu's full-screen mode fails under Wine on this PC",
   naomi_extra: "This set doesn't run in the NAOMI stream yet",
   neogeocd: "These CHD discs stop at the Neo Geo CD's CD-player screen instead of booting",
