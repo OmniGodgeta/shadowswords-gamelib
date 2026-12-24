@@ -477,6 +477,9 @@ no ratings.
 - **RV-09: best graphics per game:** per-game Default / Enhanced / Maximum
   profiles proven by frame pacing, starting with titles that already run at
   full speed. LittleBigPlanet stays paused. History is in the archive.
+  **3.180:** built for PS2, GameCube and Wii (game page choice, applied at
+  launch); Maximum proven at full speed on one game each. Still to do: more
+  games, PS3/Xbox/Wii U/Switch profiles, texture packs and widescreen patches.
 - **RV-08: real achievement unlocks:** feasibility gate (browser cores cannot
   submit unlocks; RetroArch on Big Screen can, with the owner's own RA login).
 - **Two-device check of lists (RV-07):** signed in on two devices.

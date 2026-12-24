@@ -3472,6 +3472,40 @@ function streamGameHref(sys, file) {
 function streamCheckLabel(check) {
   return ({boot: "Boot checked", gameplay: "Gameplay checked", issue: "Known issue"})[check?.status] || "Untested";
 }
+// RV-09: graphics per game (PS2, GameCube, Wii). The owner picks; the PC
+// applies it at the next launch. Others see the current choice.
+const GRAPHICS_SYS = new Set(["ps2", "gc", "wii"]);
+function graphicsChooser(sys, file) {
+  const box = el("div", { className: "gfx-choice", hidden: true });
+  if (!GRAPHICS_SYS.has(sys)) return box;
+  const q = `sys=${encodeURIComponent(sys)}&file=${encodeURIComponent(file)}`;
+  const paint = (d) => {
+    box.hidden = false;
+    const owner = !!AUTH.user?.admin;
+    const cur = d.levels.find((x) => x.id === d.level) || d.levels[0];
+    const status = el("p", { className: "hint", role: "status" });
+    box.replaceChildren(el("h3", { textContent: "Graphics" }),
+      owner ? el("div", { className: "gfx-levels", role: "radiogroup", ariaLabel: "Graphics" }, ...d.levels.map((x) => {
+        const b = el("button", { type: "button", className: `btn ${x.id === d.level ? "btn-primary" : "btn-ghost"} sm`, role: "radio", ariaChecked: String(x.id === d.level), textContent: x.label.split(" (")[0], title: x.label });
+        b.onclick = async () => {
+          box.querySelectorAll("button").forEach((n) => { n.disabled = true; });
+          try {
+            const r = await fetch(`${API}/stream/graphics`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() }, body: JSON.stringify({ sys, file, level: x.id }) });
+            const j = await r.json();
+            if (!r.ok) throw new Error(j.error || "Couldn't save");
+            paint(j); toast(`Graphics: ${x.label.split(" (")[0]}. Used from the next start.`);
+          } catch (e) { status.textContent = e.message; box.querySelectorAll("button").forEach((n) => { n.disabled = false; }); }
+        };
+        return b;
+      })) : "",
+      el("p", { textContent: owner ? cur.label + "." : `${cur.label}. The owner can change it.` }),
+      el("p", { className: "hint", textContent: "Applied when the game starts. This is the emulator's own picture, separate from the stream preset. Maximum ran at full speed on Burnout 3, Mario Kart: Double Dash and Donkey Kong Country Returns; if a heavier game slows down, pick Enhanced or Default." }),
+      status);
+  };
+  authSettled().catch(() => {}).then(() => fetch(`${API}/stream/graphics?${q}`, { headers: authHdr(), cache: "no-store" }))
+    .then((r) => r.ok ? r.json() : null).then((d) => { if (d?.levels) paint(d); }).catch(() => {});
+  return box;
+}
 async function routeStreamGame(sys, file) {
   const cfg = STREAM_SYSTEMS.find(s => s.id === sys);
   if (!cfg || sys === "bigscreen") { route404(); return; }
@@ -3508,6 +3542,7 @@ async function routeStreamGame(sys, file) {
     el("h3", { textContent: "Known issues" }),
     ...(check.issues?.length ? check.issues.map(issue => el("p", { textContent: issue })) : [el("p", { textContent: "No game-specific issue is recorded. Compatibility may vary; this is not a guarantee of issue-free play." })]));
   const editions = el("section", { className: "pane", hidden: true });
+  const gfxBox = graphicsChooser(sys, g.file);
   view.replaceChildren(hero({
     mod: "stream-game-hero", kicker: `${cfg.name} · Streamed`, title: g.name,
     desc: g.desc || "No description is available for this prepared release yet.",
@@ -3525,6 +3560,7 @@ async function routeStreamGame(sys, file) {
       el("h3", { textContent:"Controls and streaming" }),
       el("p", {textContent:"Open Touch controls in the stream or pair a controller, then check its mappings in the emulator. Picture presets change the video stream’s frame rate and bitrate. They do not change the emulator’s internal resolution. Reconnect returns to this session. Exit quits the game on this PC."}),
       el("p", {className:"hint", textContent:"One game runs at a time per emulator. Starting a different game can take over the shared session; the launch dialog asks before doing so."}),
+      gfxBox,
       el("details", {}, el("summary", {textContent:"Selected game file"}), el("p", {className:"stream-game-file",textContent:g.file})),
       el("button", {className:"btn",type:"button",textContent:"Report missing cover or incorrect details",onclick:()=>reportGame(sys,g.file,g.name)})),
     panel, editions));

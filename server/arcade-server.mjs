@@ -2032,6 +2032,53 @@ const PCSX2_STREAM_SETUP = (() => {
 // so that file is moved out after every session and only put back for the
 // account that resumes; nobody starts on another account's state.
 const STREAM_RESUME_DIR = path.join(DATA, "stream-resume");
+// RV-09: best graphics per game. The owner picks Default / Enhanced / Maximum
+// per game; it is applied just before launch (one game runs per container).
+// PCSX2: written into the stream's own PCSX2.ini (PCSX2_STREAM_HOME), so every
+// launch resets to the chosen level. Dolphin: -C overrides on the command line,
+// nothing stored. "tested" lists levels proven on this PC (frame rate + VRAM).
+const GRAPHICS_FILE = path.join(DATA, "graphics.json");
+const GRAPHICS = {
+  ps2: { levels: { default: { up: 1, af: 0 }, enhanced: { up: 2, af: 16 }, maximum: { up: 3, af: 16 } } },
+  gc: { levels: { default: { ir: 1, af: 0 }, enhanced: { ir: 2, af: 4 }, maximum: { ir: 3, af: 4 } } },
+  wii: { levels: { default: { ir: 1, af: 0 }, enhanced: { ir: 2, af: 4 }, maximum: { ir: 3, af: 4 } } },
+};
+const GRAPHICS_LABELS = {
+  default: "Default (the console's own resolution)",
+  enhanced: "Enhanced (2× resolution, sharper textures)",
+  maximum: "Maximum (3× resolution, sharper textures)",
+};
+let graphicsChoice = null;
+function graphicsAll() {
+  if (!graphicsChoice) { try { graphicsChoice = JSON.parse(fs.readFileSync(GRAPHICS_FILE, "utf8")); } catch { graphicsChoice = {}; } }
+  return graphicsChoice;
+}
+function graphicsFor(sys, file) {
+  const g = GRAPHICS[sys];
+  if (!g) return null;
+  const v = graphicsAll()[`${sys}/${file}`];
+  return g.levels[v] ? v : "default";
+}
+function graphicsSet(sys, file, level) {
+  const all = graphicsAll(), k = `${sys}/${file}`;
+  if (level === "default") delete all[k]; else all[k] = level;
+  fs.writeFileSync(GRAPHICS_FILE + ".tmp", JSON.stringify(all, null, 1)); fs.renameSync(GRAPHICS_FILE + ".tmp", GRAPHICS_FILE);
+}
+// Returns { pre, arg }: shell run inside the launch command after the
+// emulator's config is prepared (PCSX2's launch copies PCSX2.ini fresh each
+// time, so the change must come after that copy), and extra emulator args.
+// fps: show the emulator's frame-rate overlay (owner checks).
+function graphicsLaunch(sys, file, fps) {
+  const level = graphicsFor(sys, file);
+  if (!level) return { pre: "", arg: "" };
+  const v = GRAPHICS[sys].levels[level];
+  if (sys === "ps2") {
+    const ini = `${PCSX2_STREAM_HOME}/PCSX2/inis/PCSX2.ini`;
+    const osd = fps ? "; s/^OsdShowFPS = .*/OsdShowFPS = true/; s/^OsdShowSpeed = .*/OsdShowSpeed = true/; s/^OsdShowResolution = .*/OsdShowResolution = true/" : "";
+    return { pre: `sed -i -E 's/^upscale_multiplier = .*/upscale_multiplier = ${v.up}/; s/^MaxAnisotropy = .*/MaxAnisotropy = ${v.af}/${osd}' ${ini}; `, arg: "" };
+  }
+  return { pre: "", arg: ` -C Graphics.Settings.InternalResolution=${v.ir} -C Graphics.Settings.MaxAnisotropy=${v.af}${fps ? " -C Graphics.Settings.ShowFPS=True" : ""}` };
+}
 const DOLPHIN_RESUME = { kind: "hotkey", key: "shift+F1", dir: "/home/ubuntu/.local/share/dolphin-emu/StateSaves", arg: (f) => ` -s '${f}'` };
 // kind "auto": the emulator writes its own file on exit. find = shell glob
 // of that file (newest wins), clean = what to remove after every session,
@@ -2421,8 +2468,13 @@ async function launchStreamGame(req, res, sys, body) {
       }
     }
     jobState(job, "starting", "Starting the emulator…");
+    let gfxPre = "";
+    if (GRAPHICS[sys] && !cfg.hostSession) {
+      const gl = graphicsLaunch(sys, game.file, body?.fps === true && isAdmin(launcher));
+      resumeArg += gl.arg; gfxPre = gl.pre; job.graphics = graphicsFor(sys, game.file);
+    }
     const shellPath = containerPath.replace(/'/g, `'\\''`);
-    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + cfg.launch(shellPath, resumeArg)]);
+    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + (gfxPre ? cfg.launch(shellPath, resumeArg).replace(PCSX2_STREAM_SETUP, PCSX2_STREAM_SETUP + gfxPre) : cfg.launch(shellPath, resumeArg))]);
     if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
     job.spawned = Date.now();
@@ -4002,6 +4054,21 @@ const server = http.createServer(async (req, res) => {
     const strList = P.match(/^\/stream\/([^/]+)\/list$/);
     if (strList && req.method === "GET") { serveStreamList(req, res, decodeURIComponent(strList[1])); return; }
     // Fresh "who is playing" for the take-over question (page data can be minutes old).
+    if (P === "/stream/graphics" && (req.method === "GET" || req.method === "POST")) {
+      const handle = (sys, file, level) => {
+        if (!GRAPHICS[sys]) { jsonRes(res, 404, { error: "This console has no graphics choice." }); return; }
+        if (level !== undefined) {
+          if (!isAdmin(userByToken(req))) { jsonRes(res, 403, { error: "Only the owner can change graphics." }); return; }
+          if (!GRAPHICS[sys].levels[level]) { jsonRes(res, 400, { error: "Unknown level." }); return; }
+          graphicsSet(sys, file, level);
+        }
+        jsonRes(res, 200, { level: graphicsFor(sys, file), levels: Object.keys(GRAPHICS[sys].levels).map((id) => ({ id, label: GRAPHICS_LABELS[id] })) });
+      };
+      if (req.method === "GET") { handle(u0.searchParams.get("sys"), u0.searchParams.get("file") || "", undefined); return; }
+      readBody(req, 4096).then((buf) => { let b = {}; try { b = JSON.parse(buf.toString() || "{}"); } catch { /* */ }
+        handle(String(b.sys || ""), String(b.file || ""), String(b.level || "")); }).catch(() => jsonRes(res, 400, { error: "bad body" }));
+      return;
+    }
     if (P === "/stream/nowplaying" && req.method === "GET") {
       const cfg = STREAM_SYSTEMS[u0.searchParams.get("sys")];
       if (!cfg) { jsonRes(res, 404, { error: "Unknown console." }); return; }

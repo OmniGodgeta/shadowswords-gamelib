@@ -4,6 +4,31 @@
 
 
 
+## 3.180 — best graphics per game: PS2, GameCube, Wii (RV-09) (2026-12-23)
+- Streamed PS2, GameCube and Wii game pages have **Graphics: Default /
+  Enhanced / Maximum** (owner picks; others see the choice). Default is the
+  console's own resolution, Enhanced 2× with 16× texture filtering, Maximum
+  3× with 16× filtering. Kept per game in `DATA/graphics.json`; applied at
+  the next launch.
+- PCSX2: the launch already copies the desktop `PCSX2.ini` into the stream's
+  own folder each time, so `graphicsLaunch` adds a `sed` after that copy
+  (upscale_multiplier, MaxAnisotropy). Nothing on the desktop changes.
+  Dolphin: `-C Graphics.Settings.InternalResolution=N -C
+  Graphics.Settings.MaxAnisotropy=4`, nothing stored.
+- Owner launches can pass `fps: true` to show the emulator's frame-rate
+  overlay (used for these checks).
+- **Checked live on this PC, with Savage Wind running at the same time:**
+  - PS2 Burnout 3 (PAL): Maximum renders 1920×1536 instead of 640×512 at
+    100% speed (25 FPS, full PAL rate), intro and attract race; +~300 MB VRAM.
+  - GameCube Mario Kart: Double Dash: Maximum 59.9 FPS in the attract race;
+    +~150 MB VRAM.
+  - Wii Donkey Kong Country Returns: Maximum 59.94 FPS, title and gameplay
+    demo; +~170 MB VRAM.
+  These three are now set to Maximum. Other games stay on Default until
+  chosen. Page UI checked in a phone-sized browser (choices save; signed-out
+  changes refused).
+- Server: `GET/POST /stream/graphics` (POST owner only).
+
 ## Stream keyboard for computer games (2026-12-23, stream overlay)
 - Big Screen and PC streams get **⌨ Keyboard** (host and seated players). It
   shows a key strip: **Type** (opens the phone keyboard through Selkies' own
