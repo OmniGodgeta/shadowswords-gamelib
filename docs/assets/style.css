@@ -2217,3 +2217,9 @@ body.lite .bar::after { animation: none; }
 .ep-t small { color: var(--muted); font-size: 12px; }
 .ep-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p); background: var(--accent); }
 .mv-series .mv-acts { margin-bottom: 14px; }
+
+/* 3.200: Big Screen PS4 readiness */
+.ps4-badge:empty { display: none; }
+.ps4-badge { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; background: rgba(255,255,255,.04); }
+.ps4-badge.ok { color: #8fe3a1; }
+.ps4-badge.busy { color: #ffcf7a; }

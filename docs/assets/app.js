@@ -3595,10 +3595,11 @@ async function routeStream(sys) {
   }
   if (token !== state.render) return;
   if (sys === "bigscreen") {
+    const ps4Badge = el("p", { className: "ps4-badge", role: "status" });
     const own = data.nowPlaying ? await savedStreamAccess(sys) : null;
     if (token !== state.render) return;
     view.replaceChildren(hero({ kicker: "ES-DE · Preview", title: "Your library, one big screen",
-      desc: own ? "Your Big Screen session is still running. Rejoin to pick up where you left off, with the same controller seat." : "Browse ES-DE on this PC from your phone, tablet or controller. 21 consoles through the installed RetroArch cores, with their own settings and saves.",
+      desc: own ? "Your Big Screen session is still running. Rejoin to pick up where you left off, with the same controller seat." : "Browse ES-DE on this PC from your phone, tablet or controller: every console in your ES-DE library, PS4 included, with the PC's own emulators, settings and saves.",
       actions: [
         ...(own ? [{ label: "Rejoin Big Screen", primary: true, onClick: () => rejoinStream(sys, own) }] : []),
         { label: own ? "Start over" : "Start Big Screen", primary: !own, onClick: () => launchStream(sys, "es-de", null, "ES-DE", "Big Screen", data.nowPlaying) },
@@ -3612,9 +3613,20 @@ async function routeStream(sys) {
         el("li", { textContent: "Use Library in the stream to return from a game to ES-DE. A keyboard's Escape key also quits a game." }),
         el("li", { textContent: "Stream lets you change picture quality or reconnect to the same session." }),
         el("li", { textContent: "Use Exit in the stream to end the entire Big Screen session. Only one person controls this shared screen at a time." })),
-      el("p", { className: "hint", textContent: "Consoles: NES, SNES, N64, Famicom Disk System, Game Boy, Game Boy Color, GBA, DS, Master System, Mega Drive, Sega CD, 32X, Game Gear, SG-1000, PlayStation, PSP, PC Engine, PC Engine CD, SuperGrafx and Neo Geo." }),
-      data.nowPlaying && !own ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null),
+      el("p", { className: "hint", textContent: "Every console ES-DE shows on the PC is here, from Atari and NES to PS3, Switch and PS4. Each game opens in the same emulator and with the same saves as on the PC." }),
+      data.nowPlaying && !own ? el("p", { role: "status", textContent: `${data.nowPlaying.who} is using Big Screen. Starting will ask before taking over.` }) : null,
+      ps4Badge),
       streamSavesPanel(sys));
+    // PS4 games need ~6 GB of the desktop graphics card; say up front whether
+    // they can start now (rv-ps4 refuses otherwise).
+    fetch(`${API}/stream/ps4-ready`, { headers: authHdr() }).then((r) => r.ok ? r.json() : null).then((d) => {
+      if (!d?.known || !ps4Badge.isConnected) return;
+      const gb = (mb) => (mb / 1024).toFixed(1);
+      ps4Badge.className = "ps4-badge " + (d.ready ? "ok" : "busy");
+      ps4Badge.textContent = d.ready
+        ? `● PS4 games: ready (${gb(d.freeMb)} GB of graphics memory free)`
+        : `● PS4 games: busy right now. They need about ${gb(d.needMb)} GB of graphics memory and ${gb(d.freeMb)} GB is free (another game is using the card). Other consoles work.`;
+    }).catch(() => {});
     return;
   }
   if (token !== state.render) return;

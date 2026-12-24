@@ -3942,6 +3942,19 @@ const server = http.createServer(async (req, res) => {
     if (am) { if (rateLimited(req, res, 60, 60000)) return; admin(req, res, am[1], u0); return; }
 
     // ---- health check (for app recovery probe) ----
+    // Big Screen page badge: can a PS4 game start right now? rv-ps4 refuses
+    // under RV_PS4_MIN_FREE_MB (6000) free on the desktop card, and Big Screen
+    // itself takes ~1.2 GB more when it isn't running yet.
+    if (P === "/stream/ps4-ready" && req.method === "GET") {
+      const gpus = await gpuFreeByBus();
+      if (!gpus || !gpus.length) { jsonRes(res, 200, { known: false }); return; }
+      const streamBus = STREAM_GPU ? STREAM_GPU.pci.toLowerCase().replace(/^0000/, "") : null;
+      const card = gpus.find((g) => !streamBus || !g.bus.endsWith(streamBus)) || gpus[0];
+      const bsOn = !!streamNowPlaying[STREAM_SYSTEMS.bigscreen?.container];
+      const need = 6000 + (bsOn ? 0 : STREAM_VRAM_NEED.bigscreen[0]);
+      jsonRes(res, 200, { known: true, ready: card.free >= need, freeMb: card.free, needMb: need });
+      return;
+    }
     if (P === "/health" && req.method === "GET") {
       jsonRes(res, 200, { ok: true, uptime: Math.floor(process.uptime()), timestamp: now() });
       return;

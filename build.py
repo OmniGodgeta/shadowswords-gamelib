@@ -384,6 +384,10 @@ def _lr_norm(s: str) -> str:
 
 def _lr_loose(s: str) -> str:
     s = LR_TAG_RE.sub("", s).lower().replace(" - ", " ")
+    # Archive names put the article last ("Addams Fanz, The", "7eme Continent,
+    # Le"); drop it there, and a leading English "A"/"An" ("A Day at the Races").
+    s = re.sub(r",\s*(the|a|an|le|la|les|l|der|die|das|el|los|las|il|lo|gli|de|het)\b'?\s*", " ", s)
+    s = re.sub(r"^\s*an?\s+", "", s)
     s = re.sub(r"\bthe\b", "", s)
     s = re.sub(r"[^a-z0-9]+", " ", s)
     return re.sub(r"\s+", " ", s).strip()
@@ -399,7 +403,14 @@ def libretro_index(sid: str) -> dict:
     cache = LR_CACHE / f"{sid}.json"
     if cache.is_file():
         try:
-            return json.loads(cache.read_text())
+            idx = json.loads(cache.read_text())
+            # loose keys follow the current _lr_loose (it changed 2026-12-24);
+            # exact keys keep the boxart-first order they were stored in.
+            loose = {}
+            for stem, url in idx.get("exact", {}).items():
+                loose.setdefault(_lr_loose(stem), url)
+            idx["loose"] = loose
+            return idx
         except ValueError:
             pass
     if "--no-lr" in sys.argv or "--no-net" in sys.argv:

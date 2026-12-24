@@ -15,6 +15,23 @@
 
 
 
+
+## 3.200: Big Screen says whether PS4 games can start (2026-12-24)
+- Big Screen page shows "PS4 games: ready (x GB free)" or "busy right now"
+  with what is needed and free. Server (live): `GET /stream/ps4-ready` reads
+  the desktop card's free memory; need = rv-ps4's 6000 MB, plus Big Screen's
+  ~1.2 GB when it isn't running yet. Checked with Savage Wind on the card:
+  "need about 7.0 GB, 5.7 GB is free".
+- Big Screen text no longer says "21 consoles" with an old list: it opens
+  every console ES-DE shows on the PC, PS4 included.
+- build.py art matching: names with the article last ("Addams Fanz, The",
+  "Alte Haus, Das") or a leading "A"/"An" now match libretro box art; the
+  cached index recomputes its loose names. Small gain (+22 Amstrad, +12
+  Spectrum, +9 Atari 800): most art-less games there are compilations,
+  public-domain disks and utilities that have no box art anywhere.
+- App 1.6.26 (separate repo): logo impact sound, opening sound also when the
+  intro video is slow to start.
+
 ## 3.199: famous games first in previews; preview sound waits for the intro (2026-12-24)
 - Home/Play preview: owner wants the first ~200 previews to be the most
   popular games of all time. New `popular_games.py` (hand-written list of
