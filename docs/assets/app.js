@@ -3474,7 +3474,7 @@ function streamCheckLabel(check) {
 }
 // RV-09: graphics per game (PS2, GameCube, Wii). The owner picks; the PC
 // applies it at the next launch. Others see the current choice.
-const GRAPHICS_SYS = new Set(["ps2", "gc", "wii"]);
+const GRAPHICS_SYS = new Set(["ps2", "gc", "wii", "ps3", "xbox", "xbox360", "n3ds", "switch", "switch2", "dreamcast", "naomi", "naomi2", "naomigd", "atomiswave"]);
 function graphicsChooser(sys, file) {
   const box = el("div", { className: "gfx-choice", hidden: true });
   if (!GRAPHICS_SYS.has(sys)) return box;
@@ -3499,7 +3499,7 @@ function graphicsChooser(sys, file) {
         return b;
       })) : "",
       el("p", { textContent: owner ? cur.label + "." : `${cur.label}. The owner can change it.` }),
-      el("p", { className: "hint", textContent: "Applied when the game starts. This is the emulator's own picture, separate from the stream preset. Maximum ran at full speed on Burnout 3, Mario Kart: Double Dash and Donkey Kong Country Returns; if a heavier game slows down, pick Enhanced or Default." }),
+      el("p", { className: "hint", textContent: "Applied when the game starts. This is the emulator's own picture, separate from the stream preset. Maximum is every game's setting on this console: the most demanding game tested kept full speed at it. If a game slows down, pick Enhanced or Original." }),
       status);
   };
   authSettled().catch(() => {}).then(() => fetch(`${API}/stream/graphics?${q}`, { headers: authHdr(), cache: "no-store" }))

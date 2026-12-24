@@ -492,6 +492,11 @@ Maximum. Folds in the old "VRAM guard" leftover from the PC games item.
 - **RV-09: best graphics per game:** per-game Default / Enhanced / Maximum
   profiles proven by frame pacing, starting with titles that already run at
   full speed. LittleBigPlanet stays paused. History is in the archive.
+  **3.182:** done for every streamed console except Wii U (Cemu's
+  resolution is per-game graphic packs): console-wide Maximum set from each
+  console's heaviest game (see CHANGELOG). Not measured exactly: Switch FPS
+  (Lichii's overlay didn't show) and 3DS gameplay (tests stopped on save
+  prompts). Wii U graphic packs are the remaining piece.
   **3.180:** built for PS2, GameCube and Wii (game page choice, applied at
   launch); Maximum proven at full speed on one game each. Still to do: more
   games, PS3/Xbox/Wii U/Switch profiles, texture packs and widescreen patches.

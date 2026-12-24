@@ -2039,15 +2039,68 @@ const STREAM_RESUME_DIR = path.join(DATA, "stream-resume");
 // nothing stored. "tested" lists levels proven on this PC (frame rate + VRAM).
 const GRAPHICS_FILE = path.join(DATA, "graphics.json");
 const GRAPHICS = {
-  ps2: { levels: { default: { up: 1, af: 0 }, enhanced: { up: 2, af: 16 }, maximum: { up: 3, af: 16 } } },
-  gc: { levels: { default: { ir: 1, af: 0 }, enhanced: { ir: 2, af: 4 }, maximum: { ir: 3, af: 4 } } },
-  wii: { levels: { default: { ir: 1, af: 0 }, enhanced: { ir: 2, af: 4 }, maximum: { ir: 3, af: 4 } } },
+  // Maximum = the highest level the console's most demanding game held at
+  // full speed on this PC (2026-12-23, with another game running): PS2 Shadow
+  // of the Colossus (CPU-bound at every scale; 6x slower than 4x), GameCube
+  // Rogue Squadron III (6x dropped to 26-37 FPS, 4x held 59.9), Wii Super
+  // Mario Galaxy 2 (4x 59.9). It is every game's level unless the owner picks
+  // another on the game page ("fallback").
+  ps2: { fallback: "maximum", levels: { default: { up: 1, af: 0 }, enhanced: { up: 2, af: 16 }, maximum: { up: 4, af: 16 } } },
+  gc: { fallback: "maximum", levels: { default: { ir: 1, af: 0 }, enhanced: { ir: 2, af: 4 }, maximum: { ir: 4, af: 4 } } },
+  wii: { fallback: "maximum", levels: { default: { ir: 1, af: 0 }, enhanced: { ir: 2, af: 4 }, maximum: { ir: 4, af: 4 } } },
+  // Other consoles: "scale" is the emulator's own resolution multiplier,
+  // written into the stream container's config before each launch. Tested
+  // 2026-12-23 on each console's heaviest game, with another game running:
+  // PS3 God of War III (CPU-bound; 2x = native speed, 3x lost a few FPS),
+  // Xbox Halo 2 4x (30/30), Xbox 360 Gears of War 3 3x (same as native;
+  // Xenia's Vulkan limit), 3DS 6x (no cost; above the stream's resolution),
+  // Switch Breath of the Wild 3x (the emulator's existing setting), Dreamcast
+  // Shenmue II 6x = flycast's top (30/30).
+  ps3: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 1.5 }, maximum: { scale: 2 } } },
+  xbox: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 2 }, maximum: { scale: 4 } } },
+  xbox360: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 2 }, maximum: { scale: 3 } } },
+  n3ds: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 3 }, maximum: { scale: 6 } } },
+  switch: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 2 }, maximum: { scale: 3 } } },
+  switch2: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 2 }, maximum: { scale: 3 } } },
+  dreamcast: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 3 }, maximum: { scale: 6 } } },
+  naomi: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 3 }, maximum: { scale: 6 } } },
+  naomi2: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 3 }, maximum: { scale: 6 } } },
+  naomigd: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 3 }, maximum: { scale: 6 } } },
+  atomiswave: { fallback: "maximum", levels: { default: { scale: 1 }, enhanced: { scale: 3 }, maximum: { scale: 6 } } },
 };
+// Shell that sets `key<sep>value` in an ini/toml file, adding it under
+// [section] (created if missing) when the key isn't there yet.
+const setCfgKey = (file, key, value, section, sep = " = ") => {
+  const k = key.replace(/[\\.[\]]/g, "\\$&");
+  return `f='${file}'; if [ -f "$f" ]; then ` +
+    `if grep -qE '^${k} *=' "$f"; then sed -i -E 's|^${k} *=.*|${key}${sep}${value}|' "$f"; ` +
+    `else grep -qF '[${section}]' "$f" || printf '\\n[${section}]\\n' >> "$f"; sed -i -E '/^\\[${section.replace(/\./g, "\\.")}\\]/a ${key}${sep}${value}' "$f"; fi; fi; `;
+};
+const FLYCAST_CFG = "/home/ubuntu/.config/flycast/emu.cfg";
+const CITRON_CFG = "/home/ubuntu/.config/lichii/qt-config.ini";
+// Citron/yuzu resolution_setup: 2 = 1x, 4 = 2x, 5 = 3x, 6 = 4x.
+const CITRON_SETUP = { 1: 2, 2: 4, 3: 5, 4: 6 };
+const GRAPHICS_CFG = {
+  ps3: (v) => `sed -i -E 's/^( *Resolution Scale:).*/\\1 ${v.scale * 100}/; s/^( *Anisotropic Filter Override:).*/\\1 ${v.scale > 1 ? 16 : 0}/' /home/ubuntu/.config/rpcs3/config.yml; `,
+  xbox: (v) => setCfgKey("/home/ubuntu/.local/share/xemu/xemu/xemu.toml", "surface_scale", v.scale, "display.quality"),
+  xbox360: (v) => `sed -i -E 's/^draw_resolution_scale_x = [0-9]+/draw_resolution_scale_x = ${v.scale}/; s/^draw_resolution_scale_y = [0-9]+/draw_resolution_scale_y = ${v.scale}/' /home/ubuntu/.local/share/Xenia/xenia-canary.config.toml; `,
+  n3ds: (v) => `f=/home/ubuntu/.config/azahar-emu/qt-config.ini; sed -i -E 's/^resolution_factor=.*/resolution_factor=${v.scale}/; s/^resolution_factor\\\\default=.*/resolution_factor\\\\default=false/' "$f"; `,
+  switch: (v) => `sed -i -E 's/^resolution_setup=.*/resolution_setup=${CITRON_SETUP[v.scale] || 2}/' ${CITRON_CFG}; `,
+  dreamcast: (v) => setCfgKey(FLYCAST_CFG, "rend.Resolution", 480 * v.scale, "config"),
+};
+GRAPHICS_CFG.switch2 = GRAPHICS_CFG.switch;
+for (const id of ["naomi", "naomi2", "naomigd", "atomiswave"]) GRAPHICS_CFG[id] = GRAPHICS_CFG.dreamcast;
 const GRAPHICS_LABELS = {
-  default: "Default (the console's own resolution)",
+  default: "Original (the console's own resolution)",
   enhanced: "Enhanced (2× resolution, sharper textures)",
-  maximum: "Maximum (3× resolution, sharper textures)",
+  maximum: "Maximum (4× resolution, sharper textures)",
 };
+function graphicsLabel(sys, id) {
+  if (id === "default") return GRAPHICS_LABELS.default;
+  const v = GRAPHICS[sys].levels[id];
+  const x = v.up || v.ir || v.scale || 1;
+  return `${id === "maximum" ? "Maximum" : "Enhanced"} (${x}× resolution${v.af ? ", sharper textures" : ""})`;
+}
 let graphicsChoice = null;
 function graphicsAll() {
   if (!graphicsChoice) { try { graphicsChoice = JSON.parse(fs.readFileSync(GRAPHICS_FILE, "utf8")); } catch { graphicsChoice = {}; } }
@@ -2057,25 +2110,36 @@ function graphicsFor(sys, file) {
   const g = GRAPHICS[sys];
   if (!g) return null;
   const v = graphicsAll()[`${sys}/${file}`];
-  return g.levels[v] ? v : "default";
+  return g.levels[v] ? v : (g.fallback || "default");
 }
 function graphicsSet(sys, file, level) {
   const all = graphicsAll(), k = `${sys}/${file}`;
-  if (level === "default") delete all[k]; else all[k] = level;
+  if (level === (GRAPHICS[sys].fallback || "default")) delete all[k]; else all[k] = level;
   fs.writeFileSync(GRAPHICS_FILE + ".tmp", JSON.stringify(all, null, 1)); fs.renameSync(GRAPHICS_FILE + ".tmp", GRAPHICS_FILE);
 }
 // Returns { pre, arg }: shell run inside the launch command after the
 // emulator's config is prepared (PCSX2's launch copies PCSX2.ini fresh each
 // time, so the change must come after that copy), and extra emulator args.
 // fps: show the emulator's frame-rate overlay (owner checks).
-function graphicsLaunch(sys, file, fps) {
+function graphicsLaunch(sys, file, fps, test) {
   const level = graphicsFor(sys, file);
   if (!level) return { pre: "", arg: "" };
-  const v = GRAPHICS[sys].levels[level];
+  // test: owner-only raw values for finding a console's highest full-speed level.
+  const v = test && typeof test === "object" ? { up: +test.up || 1, ir: +test.ir || 1, af: +test.af || 0 } : GRAPHICS[sys].levels[level];
   if (sys === "ps2") {
     const ini = `${PCSX2_STREAM_HOME}/PCSX2/inis/PCSX2.ini`;
     const osd = fps ? "; s/^OsdShowFPS = .*/OsdShowFPS = true/; s/^OsdShowSpeed = .*/OsdShowSpeed = true/; s/^OsdShowResolution = .*/OsdShowResolution = true/" : "";
     return { pre: `sed -i -E 's/^upscale_multiplier = .*/upscale_multiplier = ${v.up}/; s/^MaxAnisotropy = .*/MaxAnisotropy = ${v.af}/${osd}' ${ini}; `, arg: "" };
+  }
+  if (GRAPHICS_CFG[sys]) {
+    let pre = GRAPHICS_CFG[sys](test && typeof test === "object" ? { scale: Math.min(10, Math.max(1, +test.scale || 1)) } : GRAPHICS[sys].levels[level]);
+    // fps overlays for owner checks; turned off again on the next normal launch.
+    if (sys === "ps3") pre += `sed -i -E '/Performance Overlay:/,/Enabled:/ s/Enabled: (true|false)/Enabled: ${fps ? "true" : "false"}/' /home/ubuntu/.config/rpcs3/config.yml; `;
+    if (sys === "xbox") pre += setCfgKey("/home/ubuntu/.local/share/xemu/xemu/xemu.toml", "show_menubar", fps ? "true" : "false", "display.ui");
+    if (GRAPHICS_CFG[sys] === GRAPHICS_CFG.switch) pre += `sed -i -E 's/^UIGameList\\\\show_perf_overlay=(true|false)/UIGameList\\\\show_perf_overlay=${fps ? "true" : "false"}/' ${CITRON_CFG}; `;
+    if (sys === "xbox360") pre += `sed -i -E 's/^show_profiler = (true|false)/show_profiler = ${fps ? "true" : "false"}/' /home/ubuntu/.local/share/Xenia/xenia-canary.config.toml; `;
+    if (GRAPHICS_CFG[sys] === GRAPHICS_CFG.dreamcast) pre += setCfgKey(FLYCAST_CFG, "rend.ShowFPS", fps ? "yes" : "no", "config");
+    return { pre, arg: "" };
   }
   return { pre: "", arg: ` -C Graphics.Settings.InternalResolution=${v.ir} -C Graphics.Settings.MaxAnisotropy=${v.af}${fps ? " -C Graphics.Settings.ShowFPS=True" : ""}` };
 }
@@ -2470,11 +2534,12 @@ async function launchStreamGame(req, res, sys, body) {
     jobState(job, "starting", "Starting the emulator…");
     let gfxPre = "";
     if (GRAPHICS[sys] && !cfg.hostSession) {
-      const gl = graphicsLaunch(sys, game.file, body?.fps === true && isAdmin(launcher));
+      const owner = isAdmin(launcher);
+      const gl = graphicsLaunch(sys, game.file, body?.fps === true && owner, owner ? body?.gfxTest : null);
       resumeArg += gl.arg; gfxPre = gl.pre; job.graphics = graphicsFor(sys, game.file);
     }
     const shellPath = containerPath.replace(/'/g, `'\\''`);
-    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + (gfxPre ? cfg.launch(shellPath, resumeArg).replace(PCSX2_STREAM_SETUP, PCSX2_STREAM_SETUP + gfxPre) : cfg.launch(shellPath, resumeArg))]);
+    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + (!gfxPre ? cfg.launch(shellPath, resumeArg) : sys === "ps2" ? cfg.launch(shellPath, resumeArg).replace(PCSX2_STREAM_SETUP, PCSX2_STREAM_SETUP + gfxPre) : gfxPre + cfg.launch(shellPath, resumeArg))]);
     if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
     job.spawned = Date.now();
@@ -4062,7 +4127,7 @@ const server = http.createServer(async (req, res) => {
           if (!GRAPHICS[sys].levels[level]) { jsonRes(res, 400, { error: "Unknown level." }); return; }
           graphicsSet(sys, file, level);
         }
-        jsonRes(res, 200, { level: graphicsFor(sys, file), levels: Object.keys(GRAPHICS[sys].levels).map((id) => ({ id, label: GRAPHICS_LABELS[id] })) });
+        jsonRes(res, 200, { level: graphicsFor(sys, file), levels: Object.keys(GRAPHICS[sys].levels).map((id) => ({ id, label: graphicsLabel(sys, id) })) });
       };
       if (req.method === "GET") { handle(u0.searchParams.get("sys"), u0.searchParams.get("file") || "", undefined); return; }
       readBody(req, 4096).then((buf) => { let b = {}; try { b = JSON.parse(buf.toString() || "{}"); } catch { /* */ }

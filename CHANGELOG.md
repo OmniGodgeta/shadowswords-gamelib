@@ -4,6 +4,26 @@
 
 
 
+## 3.182 — highest graphics on every streamed console (RV-09) (2026-12-23)
+- Each console now runs every game at its **Maximum** level by default; the
+  owner can still pick Enhanced or Original per game on its page. Maximum is
+  the highest setting the console's most demanding game held at full speed
+  on this PC, measured with another game running:
+  PS2 4× (Shadow of the Colossus: slow at every scale, 6× slower still),
+  GameCube/Wii 4× (Rogue Squadron III dropped to 26–37 FPS at 6×; Galaxy 2
+  59.9), PS3 2× + 16× AF (God of War III, processor-bound: 2× = native),
+  Xbox 4× (Halo 2 30/30), Xbox 360 3× (Gears of War 3, same as native),
+  3DS 6×, Switch 3× (Breath of the Wild), Dreamcast/NAOMI/Atomiswave 6×
+  (Shenmue II 30/30). Labels show each console's real multiplier.
+- The settings are written into each stream container's emulator config
+  just before launch (RPCS3 config.yml, xemu.toml, Xenia toml, Azahar and
+  Lichii qt-config.ini, flycast emu.cfg).
+- Owner-only test launches (`gfxTest`) and FPS overlays for RPCS3, flycast,
+  Xenia and xemu, switched off again on the next normal launch.
+- Earlier per-game Maximum choices were cleared (they're the default now).
+- 3DS library: the one corrupt dump (`Pokemon Ultra Sun Decrypted.3ds`,
+  unreadable header; two good copies remain) deleted at the owner's request.
+
 ## 3.180 — best graphics per game: PS2, GameCube, Wii (RV-09) (2026-12-23)
 - Streamed PS2, GameCube and Wii game pages have **Graphics: Default /
   Enhanced / Maximum** (owner picks; others see the choice). Default is the
