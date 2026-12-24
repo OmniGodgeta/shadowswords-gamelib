@@ -10,6 +10,21 @@
 
 
 
+
+## 3.195: stream console pages and page margins (2026-12-24)
+- Stream console pages (#/stream/ps2 and the rest) opened directly (refresh,
+  a shared link, the app) showed an empty box where the console photo goes:
+  the hero was built before systems.json had loaded (only Home loads it).
+  routeStream now fetches it alongside the game list.
+- Their search box and test-status menu were stacked with no gap and
+  started further left than the grid; they now use the same `grid-tools`
+  row as the console pages.
+- A grid or filter row inside `.wrap` kept its own page margin on top of
+  the wrap's, so it sat twice as far in as the page title (stream console
+  pages, Saves and other pages using that wrapper). One margin now.
+- (3.194 was a short-lived bump while testing; it never got a separate
+  entry.)
+
 ## 3.193: menu controller navigation fixes (2026-12-24)
 - Found while sweeping pages with a headless browser on shadow: the owner's
   daughter was playing on the PC with a DualSense, and her presses reached

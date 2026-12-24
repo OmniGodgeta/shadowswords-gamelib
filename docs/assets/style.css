@@ -216,6 +216,10 @@ body.lite .logo-sheen { display: none; }
 /* ---- generic ---- */
 main { min-height: calc(100dvh - var(--bar-h) - 90px); }
 .wrap { padding: 0 var(--pad) 60px; max-width: 1600px; margin: 0 auto; }
+/* .wrap already gives the page margin: a grid or filter row inside it kept
+   its own as well and sat twice as far in as everything else (stream
+   console pages, Saves) */
+.wrap .tile-grid, .wrap .grid-tools { padding-left: 0; padding-right: 0; }
 .spinner, .empty-state {
   padding: 20vh 0; text-align: center; color: var(--dim);
   font-size: 13px; letter-spacing: .12em; text-transform: uppercase;

@@ -3471,7 +3471,10 @@ async function routeStream(sys) {
   document.title = `${cfg.name} — RetroVerse`;
   spinner();
   let data = { games: [], url: null, nowPlaying: null };
-  try { data = await streamRequest(`/stream/${sys}/list`); }
+  // systems.json too: the hero's console photo comes from it, and a direct
+  // load (refresh, shared link, the app) reached here before Home had loaded
+  // it, leaving an empty box at the top of the page.
+  try { [data] = await Promise.all([streamRequest(`/stream/${sys}/list`), getSystems().catch(() => {})]); }
   catch (e) {
     if (token !== state.render) return;
     view.replaceChildren(el("section", { className: "pane center" }, el("h1", { textContent: cfg.name }),
@@ -3505,7 +3508,7 @@ async function routeStream(sys) {
   }
   if (token !== state.render) return;
   const list = el("div", { className: "tile-grid" });
-  const compatibility = el("select", { className: "chat-input", ariaLabel: "Compatibility filter" },
+  const compatibility = el("select", { ariaLabel: "Compatibility filter" },
     ...[["", "All test statuses"], ["boot", "Boot checked"], ["gameplay", "Gameplay checked"], ["issue", "Known issue"], ["untested", "Untested"]].map(([value, textContent]) => el("option", { value, textContent })));
   const draw = (q) => {
     const ql = (q || "").trim().toLowerCase();
@@ -3519,7 +3522,7 @@ async function routeStream(sys) {
     }));
     if (!games.length) list.replaceChildren(el("p", { className: "hint", textContent: q ? "No matches." : "No games found — is the drive connected on shadow?" }));
   };
-  const search = el("input", { type: "search", className: "chat-input", placeholder: `Search ${cfg.name}…` });
+  const search = el("input", { type: "search", placeholder: `Search ${cfg.name}…` });
   search.oninput = () => draw(search.value);
   compatibility.onchange = () => draw(search.value);
   const np = data.nowPlaying;
@@ -3550,7 +3553,7 @@ async function routeStream(sys) {
         el("b", { textContent: "🎮 Currently running: " }), `${np.name} — started by ${np.who}. `,
         "Picking a game below takes over this session — or use Watch / Join as Player 2 above to join instead.") : null,
       Object.values(data.excluded || {}).some(Boolean) ? el("p", { className: "hint", textContent: `${Object.values(data.excluded).reduce((a,b) => a + b, 0)} entries hidden: ${data.excluded.packages || 0} installers or add-ons, ${data.excluded.images || 0} disc images needing preparation, ${data.excluded.duplicates || 0} duplicate ${data.excluded.duplicates === 1 ? "copy" : "copies"}, ${data.excluded.unreadable || 0} incomplete or unreadable dumps, ${data.excluded.sidecars || 0} metadata sidecars${data.excluded.missingDisc ? `, ${data.excluded.missingDisc} arcade ${data.excluded.missingDisc === 1 ? "game" : "games"} missing ${data.excluded.missingDisc === 1 ? "its" : "their"} GD-ROM disc (.chd)` : ""}. Game files have not been deleted.` }) : null,
-      search, compatibility, list)));
+      el("div", { className: "grid-tools" }, search, compatibility), list)));
   if (sys !== "pc") frag.append(el("div", { className: "wrap" }, streamCardPanel(sys, cfg.name), streamSavesPanel(sys)));
   view.replaceChildren(frag);
   draw("");
