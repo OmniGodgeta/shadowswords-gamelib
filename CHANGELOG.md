@@ -4,6 +4,34 @@
 
 
 
+## PS2 at full speed: OpenGL on the idle RTX 3070; emulators on performance cores (2026-12-24, server + containers)
+- **PS2 lag was the graphics card, not the CPU.** Every stream emulator
+  drew on the RTX 5070 (Vulkan's first device), the card the desktop and
+  its games use, while the RTX 3070 that Selkies encodes on sat idle (0 %).
+  With a desktop game running, Shadow of the Colossus at 4x sampled 20
+  times: Vulkan on the 5070 66-89 % speed much of the time; OpenGL through
+  VirtualGL on the 3070 **100 % in 20 of 20**.
+- Moving Vulkan doesn't work: on the 3070 NVIDIA finds no present queue for
+  the containers' X display ("Failed to create GS device", tried with Mesa's
+  device_select layer; rolled back). VirtualGL renders off-screen on any
+  card, so GL apps can move.
+- `STREAM_GPU`: the server picks the NVIDIA card with no monitor attached
+  (logged as `stream GPU: 10de:2484 at 0000:05:00.0`; none in the
+  5070-only GPU mode) and exports `RV_STREAM_GL_CARD`. `streamVgl()` wraps a
+  launch in `vglrun -d <that card>` when the emulator's own config picks
+  OpenGL. xemu (already VirtualGL) now uses that card instead of `egl`
+  (= 5070): Halo 2 renders on the 3070.
+- PS2: `Renderer = 12` (OpenGL) in selkies-ps2's shared PCSX2.ini (backup
+  `.bak-renderer-20261224`). VirtualGL (`/opt/VirtualGL` + `/usr/lib/lib*faker*.so`)
+  copied from selkies-xemu into selkies-ps2 and selkies-dolphin (container
+  layer, live-only).
+- GameCube/Wii stay on Vulkan: Rogue Squadron III at 4x counted 24-46
+  unique fps on Vulkan vs 23-30 on OpenGL/3070. The wrapper is idle unless
+  Dolphin.ini says `GFXBackend = OGL`.
+- `STREAM_CPU_PIN`: stream emulators start under `taskset -c 0-15` (the
+  12900K's performance cores, read from /sys/devices/cpu_core/cpus);
+  efficiency cores run at 3.9 vs 5.1 GHz.
+
 ## Stream launches 8 s → 3 s (2026-12-24, server)
 - Every launch waited a fixed 3 s + 1.2 s for "the previous game" to close,
   even with nothing running. It now polls (every 0.25 s, same maximum) and

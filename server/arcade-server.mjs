@@ -1618,6 +1618,15 @@ function lichiiLaunch(p) {
     `(sleep 5; while pgrep -f '/opt/lichi[i]/' >/dev/null; do sleep 5; done; chown -R 1000:1000 ${LICHII_NAND}) >/dev/null 2>&1 & disown; ${fullscreenForcer('/opt/lichi[i]/')}`;
 }
 
+// 2026-12-24: when the emulator's own config picks OpenGL, run it through
+// VirtualGL on the idle stream card (RV_STREAM_GL_CARD, see STREAM_GPU), off
+// the desktop's GPU. Vulkan can't present from that card here. Measured:
+// PS2 Shadow of the Colossus at 4x, with a desktop game on the 5070:
+// Vulkan/5070 66-89 % speed, OpenGL/3070 100 % in 20 of 20 samples.
+// Sets $<name> to the vglrun prefix, or empty (config says otherwise, no
+// VirtualGL in the container, one-card mode).
+const streamVgl = (name, pattern, ini) =>
+  `${name}=; if grep -q '${pattern}' '${ini}' 2>/dev/null && [ -x /opt/VirtualGL/bin/vglrun ] && [ -n "$RV_STREAM_GL_CARD" ] && [ -e "$RV_STREAM_GL_CARD" ]; then ${name}="/opt/VirtualGL/bin/vglrun -d $(readlink -f "$RV_STREAM_GL_CARD")"; fi; `;
 const fullscreenForcer = (killPattern) =>
   `(sleep 4; while pgrep -f '${killPattern}' >/dev/null; do DISPLAY=:20 wmctrl -r :ACTIVE: -b add,fullscreen 2>/dev/null; sleep 3; done) & disown`;
 // Prepended to every launch. The streamed desktop session gets Selkies'
@@ -1693,6 +1702,34 @@ const flycastLaunch = (p) =>
   "grep -q '^pvr.rend' /home/ubuntu/.config/flycast/emu.cfg && sed -i 's/^pvr.rend.*/pvr.rend = 4/' /home/ubuntu/.config/flycast/emu.cfg || printf '\\n[config]\\npvr.rend = 4\\n' >> /home/ubuntu/.config/flycast/emu.cfg; " +
   "DISPLAY=:20 HOME=/home/ubuntu XDG_DATA_HOME=/home/ubuntu/.local/share XDG_CONFIG_HOME=/home/ubuntu/.config " +
   `nohup /opt/flycast-extracted/AppRun '${p}' >/tmp/flycast-launch.log 2>&1 & disown; ${fullscreenForcer("flycast")}`;
+// 2026-12-24: stream emulators drew on the RTX 5070 (Vulkan's first device),
+// the card the desktop and its games use, while the RTX 3070 that Selkies
+// already encodes on sat idle (0 %). Pick the NVIDIA card with no monitor
+// attached as VirtualGL's GL device. One NVIDIA card (the 5070-only GPU
+// mode): nothing changes.
+const STREAM_GPU = (() => {
+  try {
+    const drm = "/sys/class/drm", cards = fs.readdirSync(drm).filter((n) => /^card\d+$/.test(n));
+    const info = cards.map((n) => {
+      const dev = path.join(drm, n, "device");
+      const vendor = fs.readFileSync(path.join(dev, "vendor"), "utf8").trim(), device = fs.readFileSync(path.join(dev, "device"), "utf8").trim();
+      const connected = fs.readdirSync(drm).filter((c) => c.startsWith(n + "-"))
+        .some((c) => { try { return fs.readFileSync(path.join(drm, c, "status"), "utf8").trim() === "connected"; } catch { return false; } });
+      return { pci: path.basename(fs.realpathSync(dev)), vendor, device, connected };
+    }).filter((c) => c.vendor === "0x10de");
+    const idle = info.find((c) => !c.connected);
+    if (!idle || !info.some((c) => c.connected) || !/^[0-9a-f:.]+$/i.test(idle.pci)) return null;
+    return { pci: idle.pci, id: `10de:${idle.device.replace(/^0x/, "")}` };
+  } catch { return null; }
+})();
+console.log(`stream GPU: ${STREAM_GPU ? `${STREAM_GPU.id} at ${STREAM_GPU.pci}` : "default (one NVIDIA card)"}`);
+const STREAM_GPU_ENV = STREAM_GPU
+  // Vulkan can't be moved: on the 3070 NVIDIA finds no present queue for
+  // the container's X display ("Failed to create GS device", tested with
+  // Mesa's device_select). GL apps run through VirtualGL, which renders
+  // off-screen on any card, so only they move.
+  ? `RV_STREAM_GL_CARD=/dev/dri/by-path/pci-${STREAM_GPU.pci}-card`
+  : "";
 const SESSION_ENV =
   "export SHARUN_ALLOW_LD_PRELOAD=1 " +
   "LD_PRELOAD=/usr/lib/x86_64-linux-gnu/selkies_input_interposer.so:/usr/lib/x86_64-linux-gnu/libudev.so.1.0.0-fake " +
@@ -1701,7 +1738,7 @@ const SESSION_ENV =
   // 2026-12-24: the containers' X display gives glvnd no vendor hint, so
   // plain OpenGL fell back to Mesa llvmpipe (CPU). Emulators mostly draw
   // with Vulkan or VirtualGL already; this makes every GL path use NVIDIA.
-  "__GLX_VENDOR_LIBRARY_NAME=nvidia; ";
+  "__GLX_VENDOR_LIBRARY_NAME=nvidia " + STREAM_GPU_ENV + "; ";
 const STREAM_SYSTEMS = {
   bigscreen: {
     container: "selkies-esde", hostPort: 8102, hostSession: true,
@@ -1734,7 +1771,7 @@ const STREAM_SYSTEMS = {
     killPattern: "pcsx2",
     // RV-21: the stream's own config home (PCSX2_STREAM_HOME), so the desktop
     // PCSX2's settings are never changed. -statefile resumes a kept state.
-    launch: (p, extra = "") => `${PCSX2_STREAM_SETUP}DISPLAY=:20 XDG_CONFIG_HOME=${PCSX2_STREAM_HOME} nohup /opt/pcsx2-extracted/AppRun -fullscreen -batch${extra} -- '${p}' >/tmp/pcsx2-launch.log 2>&1 & disown; ${fullscreenForcer('pcsx2')}`,
+    launch: (p, extra = "") => `${streamVgl("PS2VGL", "^Renderer = 12$", "/home/ubuntu/.config/PCSX2/inis/PCSX2.ini")}${PCSX2_STREAM_SETUP}DISPLAY=:20 XDG_CONFIG_HOME=${PCSX2_STREAM_HOME} nohup $PS2VGL /opt/pcsx2-extracted/AppRun -fullscreen -batch${extra} -- '${p}' >/tmp/pcsx2-launch.log 2>&1 & disown; ${fullscreenForcer('pcsx2')}`,
   },
   gc: {
     container: "selkies-dolphin",
@@ -1744,7 +1781,7 @@ const STREAM_SYSTEMS = {
     exts: new Set([".iso", ".rvz", ".gcz", ".ciso", ".wbfs"]),
     url: DOLPHIN_URL,
     killPattern: "dolphin-emu",
-    launch: (p, extra = "") => `DISPLAY=:20 nohup /opt/dolphin-extracted/AppRun -b -e '${p}'${extra} >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
+    launch: (p, extra = "") => `${streamVgl("DOLVGL", "^GFXBackend = OGL$", "/home/ubuntu/.config/dolphin-emu/Dolphin.ini")}DISPLAY=:20 nohup $DOLVGL /opt/dolphin-extracted/AppRun -b -e '${p}'${extra} >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
   },
   wii: {
     container: "selkies-dolphin",
@@ -1754,7 +1791,7 @@ const STREAM_SYSTEMS = {
     exts: new Set([".iso", ".rvz", ".gcz", ".ciso", ".wbfs"]),
     url: DOLPHIN_URL,
     killPattern: "dolphin-emu",
-    launch: (p, extra = "") => `DISPLAY=:20 nohup /opt/dolphin-extracted/AppRun -b -e '${p}'${extra} >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
+    launch: (p, extra = "") => `${streamVgl("DOLVGL", "^GFXBackend = OGL$", "/home/ubuntu/.config/dolphin-emu/Dolphin.ini")}DISPLAY=:20 nohup $DOLVGL /opt/dolphin-extracted/AppRun -b -e '${p}'${extra} >/tmp/dolphin-launch.log 2>&1 & disown; ${fullscreenForcer('dolphin-emu')}`,
   },
   xbox: {
     container: "selkies-xemu",
@@ -1773,7 +1810,7 @@ const STREAM_SYSTEMS = {
     // (installed in the container, 2026-12-17) renders on the NVIDIA card
     // through EGL and copies frames to the display. Falls back to plain
     // launch if vglrun is missing (e.g. after a rebuild).
-    launch: (p) => `VGL=; [ -x /opt/VirtualGL/bin/vglrun ] && VGL="/opt/VirtualGL/bin/vglrun -d egl"; DISPLAY=:20 nohup $VGL /opt/xemu-extracted/AppRun -full-screen -dvd_path '${p}' >/tmp/xemu-launch.log 2>&1 & disown; ${fullscreenForcer('xemu-extracted')}`,
+    launch: (p) => `VGL=; VGLDEV=egl; [ -n "$RV_STREAM_GL_CARD" ] && [ -e "$RV_STREAM_GL_CARD" ] && VGLDEV=$(readlink -f "$RV_STREAM_GL_CARD"); [ -x /opt/VirtualGL/bin/vglrun ] && VGL="/opt/VirtualGL/bin/vglrun -d $VGLDEV"; DISPLAY=:20 nohup $VGL /opt/xemu-extracted/AppRun -full-screen -dvd_path '${p}' >/tmp/xemu-launch.log 2>&1 & disown; ${fullscreenForcer('xemu-extracted')}`,
   },
   wiiu: {
     container: "selkies-cemu",
@@ -2237,6 +2274,17 @@ function backupStreamSaves(container, reason, job = null) {
     return r;
   }).finally(() => streamSavesBusy.delete(container));
 }
+// 2026-12-24: the i9-12900K has 8 performance cores (CPUs 0-15 with
+// hyper-threading) and 8 efficiency cores (16-23, 3.9 vs 5.1 GHz). Emulator
+// threads that landed on an efficiency core ran PS2/GameCube below full
+// speed. Stream emulators start pinned to the performance cores; children
+// inherit it. Read from sysfs so another CPU just runs unpinned.
+const STREAM_CPU_PIN = (() => {
+  try {
+    const p = fs.readFileSync("/sys/devices/cpu_core/cpus", "utf8").trim();
+    return /^[0-9,-]+$/.test(p) ? ["taskset", "-c", p] : [];
+  } catch { return []; }
+})();
 const dockerCall = args => new Promise(resolve => execFile("docker", args, { timeout: 10000, maxBuffer: 128 * 1024 }, (error, stdout) => resolve({ error, stdout: String(stdout || "") })));
 const bigScreenUnit = "retroverse-bigscreen-session";
 const userServiceCall = args => new Promise(resolve => execFile("systemctl", ["--user", ...args], {
@@ -2562,7 +2610,7 @@ async function launchStreamGame(req, res, sys, body) {
       resumeArg += gl.arg; gfxPre = gl.pre; job.graphics = graphicsFor(sys, game.file);
     }
     const shellPath = containerPath.replace(/'/g, `'\\''`);
-    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, "bash", "-c", SESSION_ENV + (!gfxPre ? cfg.launch(shellPath, resumeArg) : sys === "ps2" ? cfg.launch(shellPath, resumeArg).replace(PCSX2_STREAM_SETUP, PCSX2_STREAM_SETUP + gfxPre) : gfxPre + cfg.launch(shellPath, resumeArg))]);
+    const started = cfg.hostSession ? await startHostSession(cfg, game) : await dockerCall(["exec", cfg.container, ...STREAM_CPU_PIN, "bash", "-c", SESSION_ENV + (!gfxPre ? cfg.launch(shellPath, resumeArg) : sys === "ps2" ? cfg.launch(shellPath, resumeArg).replace(PCSX2_STREAM_SETUP, PCSX2_STREAM_SETUP + gfxPre) : gfxPre + cfg.launch(shellPath, resumeArg))]);
     if (job.cancelled) { requestStreamStop(sys, "launch cancelled", job.id); if (!asyncResponse) fail("Launch cancelled.", 409); return; }
     if (started.error) { fail("The emulator could not be started. Check that this console's streaming container is running."); return; }
     job.spawned = Date.now();
