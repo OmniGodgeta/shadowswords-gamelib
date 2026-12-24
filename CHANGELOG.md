@@ -2,6 +2,22 @@
 
 
 
+
+## 3.189 — 9 more consoles on Big Screen with new cores (RV-30) (2026-12-24)
+- Owner OK'd the download: 9 libretro cores from the libretro buildbot
+  (nightly, linux x86_64, 2026-12-24) in `~/.local/opt/libretro-cores`
+  (`SHA256SUMS.txt`, `DOWNLOADED.txt`): vecx, freeintv, o2em, freechaf,
+  pokemini, fuse, tic80, theodore, neocd. ES-DE finds them through
+  `~/.config/retroarch/libretro` (a link, desktop and Big Screen profile);
+  BIOS files come from the pack via RetroArch's system folder.
+- Booted in Big Screen and now **▶ Play on Big Screen**: Vectrex (Armor
+  Attack), Intellivision (4-TRIS), Odyssey² and Videopac, Channel F,
+  Pokémon Mini (Lunchtime), ZX Spectrum (Manic Miner), TIC-80 (12 Paces
+  Joe), Thomson MO/TO (TO8 start menu).
+- Still library only: Neo Geo CD (CHDs stop at the CD-player screen in
+  NeoCD and FinalBurn Neo wants .cue), Electron (folder is ElectrEm's files,
+  no tape/disk images).
+
 ## 3.188 — 20 more consoles play on Big Screen (RV-30/31) (2026-12-24)
 - Booted one game per console inside the Big Screen sandbox and looked at the
   frame. Now **▶ Play on Big Screen**: Arcadia 2001, Mega Duck, Casio Loopy,
