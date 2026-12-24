@@ -4105,7 +4105,10 @@ const server = http.createServer(async (req, res) => {
       p.turns ||= [];
       if (cid) { p.members.set(cid, { cid, uid: u ? u.id : null, uname: u ? u.name : null,
         who: u ? u.display : String(b.who || "Guest").slice(0, 40), at: now(),
-        muted: !!b.muted, watcher: !!b.watcher }); markLive(); }
+        muted: !!b.muted, watcher: !!b.watcher,
+        // one id per page load: a reloaded member is a new session, so the
+        // others replace their old link at once instead of waiting it out
+        sess: /^[0-9a-z]{4,24}$/i.test(String(b.sess || "")) ? String(b.sess) : "" }); markLive(); }
       p.at = now();
       markLive();
       prunePartyTurns(p);

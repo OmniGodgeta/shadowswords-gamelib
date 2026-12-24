@@ -159,7 +159,8 @@ const scenarios = {
   // Three-way voice call; mute shows; a closed tab leaves at once; a reloaded
   // tab rejoins the call.
   async party(b) {
-    const pst = (p) => p.page.evaluate(() => ({ id: PARTY.id, n: PARTY.members.length, muted: PARTY.members.some((m) => m.muted),
+    // typeof guard: right after a reload the page's script hasn't run yet
+    const pst = (p) => p.page.evaluate(() => typeof PARTY === "undefined" ? {} : ({ id: PARTY.id, n: PARTY.members.length, muted: PARTY.members.some((m) => m.muted),
       up: [...PARTY.pcs.values()].filter((pc) => pc.connectionState === "connected").length }));
     const ps = [];
     for (const n of ["A", "B", "C"]) { ps.push(await player(b, n, BASE + "#/")); await sleep(2000); }
@@ -180,7 +181,11 @@ const scenarios = {
     await ps[2].ctx.close();
     t = await all((s) => s.n === 2, 15000, ps.slice(0, 2)); check(t >= 0, `closed tab left the call in ${t} ms`);
     await ps[1].page.reload();
-    t = await all((s) => s.id === id && s.up === 1, 40000, ps.slice(0, 2)); check(t >= 0, `reloaded tab back in the call in ${t} ms`);
+    t = await all((s) => s.id === id && s.up === 1, 40000, ps.slice(0, 2));
+    if (t < 0) log("  states after reload: " + JSON.stringify(await Promise.all(ps.slice(0, 2).map((p) => p.page.evaluate(() => ({
+      cid: CID, restore: window.__partyRestore || "never ran", saved: sessionStorage.getItem("ssw:party"), local: !!PARTY.local, mic: !!PARTY.micTrack, after: PARTY.after, members: PARTY.members.map((m) => m.cid),
+      pcs: [...PARTY.pcs].map(([c, pc]) => [c, pc.connectionState, pc.signalingState, pc.iceConnectionState, pc.getTransceivers().map((t) => t.direction + ":" + t.mid).join("|")]) }))))));
+    check(t >= 0, `reloaded tab back in the call in ${t} ms`);
     await ps[0].page.evaluate(() => partyLeave());
     await ps[1].page.evaluate(() => partyLeave());
   },

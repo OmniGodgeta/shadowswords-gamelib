@@ -4414,7 +4414,9 @@ const PARTY = { id: null, name: "", owner: null, members: [], turns: [], stream:
   local: null, micTrack: null, alive: false, pollT: 0, pingT: 0, after: 0, muted: false, watcher: false, streamAccess: null };
 let _partyCallBox = null;
 const partyWho = () => AUTH.user?.display || prefs().netplayName || "Guest";
+const PARTY_SESS = Math.random().toString(36).slice(2, 12);   // this page load
 async function partyPost(path, body, extraHeaders = {}) {
+  if (path === "/party" && body && typeof body === "object") body = { ...body, sess: PARTY_SESS };
   const r = await fetch(`${API}${path}`, { method: "POST",
     headers: { "content-type": "application/json", ...authHdr(), ...extraHeaders }, body: JSON.stringify(body) });
   if (!r.ok) { let e = {}; try { e = await r.json(); } catch { /* */ } throw new Error(e.error || `HTTP ${r.status}`); }
@@ -4443,8 +4445,11 @@ function partyRestoreAfterReload() {
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem("ssw:party") || "null"); } catch { /* */ }
   if (!saved?.id || !/^[0-9a-f]{4,32}$/i.test(saved.id)) return;
+  window.__partyRestore = "joining";
   partyJoin(saved.id).then(() => saved.call ? partyJoinCall(!!saved.watcher) : null)
-    .catch(() => { try { sessionStorage.removeItem("ssw:party"); } catch { /* */ } });
+    .then(() => { window.__partyRestore = "ok"; })
+    .catch((e) => { window.__partyRestore = "failed: " + (e?.message || e); npLog(`party restore failed: ${e?.message || e}`);
+      try { sessionStorage.removeItem("ssw:party"); } catch { /* */ } });
 }
 function partyAdopt(d) {
   PARTY.id = d.id; PARTY.name = d.name || PARTY.name; PARTY.owner = d.owner || PARTY.owner;
@@ -4668,7 +4673,7 @@ async function partyResume() {
 function partySendSig(to, payload) {
   if (!PARTY.id) return;
   fetch(`${API}/party/sig`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
-    body: JSON.stringify({ id: PARTY.id, from: CID, to, payload }) }).catch(() => {});
+    body: JSON.stringify({ id: PARTY.id, from: CID, to, payload: { ...payload, sess: PARTY_SESS } }) }).catch(() => {});
 }
 function partyPeerDead(pc) {
   return !pc || pc.connectionState === "failed" || pc.connectionState === "closed" || pc.iceConnectionState === "failed";
@@ -4679,9 +4684,13 @@ function partyPeerStale(pc, now = Date.now()) {
   if (partyPeerDead(pc)) return true;
   const down = pc.connectionState === "disconnected" || pc.iceConnectionState === "disconnected";
   const stuck = pc.connectionState === "connecting" || pc.iceConnectionState === "checking";
-  if (!down && !stuck) { pc._downSince = 0; return false; }
+  // Never negotiated: made for a stray message and never offered/answered.
+  // It used to sit in "new" forever and block a real offer (RV-39: a
+  // reloaded tab never got back on the call, ~1 run in 5).
+  const unused = pc.connectionState === "new" && !pc.localDescription && !pc.remoteDescription;
+  if (!down && !stuck && !unused) { pc._downSince = 0; return false; }
   if (!pc._downSince) pc._downSince = now;
-  return now - pc._downSince >= (down ? 4000 : 20000);
+  return now - pc._downSince >= (down ? 4000 : unused ? 5000 : 20000);
 }
 function partyPeerFor(cid) {
   let pc = PARTY.pcs.get(cid);
@@ -4693,6 +4702,7 @@ function partyPeerFor(cid) {
   if (pc) return pc;
   pc = new RTCPeerConnection({ iceServers: iceServers() });
   pc._pendingIce = [];
+  pc._sess = PARTY.members.find((m) => m.cid === cid)?.sess || "";
   pc.onicecandidate = (e) => { if (e.candidate) partySendSig(cid, { ice: e.candidate.toJSON?.() || e.candidate }); };
   pc.ontrack = (e) => {
     let a = document.getElementById("party-audio-" + cid);
@@ -4760,8 +4770,19 @@ async function partyOffer(cid) {
 }
 async function partyHandleSig(m) {
   if (!m?.from || m.from === CID) return;
-  const pc = partyPeerFor(m.from);
   const p = m.payload || {};
+  // ICE or an answer for a link we don't have is left over from before a
+  // reload or a replaced link: drop it rather than make an empty connection.
+  if (!p.sdp?.type?.startsWith("offer") && !PARTY.pcs.has(m.from)) return;
+  // An offer from a newer session of that member (they reloaded): start over
+  // on a fresh link instead of renegotiating the dead one.
+  const old = PARTY.pcs.get(m.from);
+  if (p.sdp?.type === "offer" && p.sess && old?._sess && old._sess !== p.sess) {
+    try { old.close(); } catch { /* */ }
+    PARTY.pcs.delete(m.from);
+  }
+  const pc = partyPeerFor(m.from);
+  if (p.sess) pc._sess = p.sess;
   if (p.sdp) {
     if (p.sdp.type === "offer") {
       // Both sides can offer at once. Rollback instead of answering with no
@@ -4783,6 +4804,7 @@ async function partyHandleSig(m) {
           PARTY.pcs.delete(m.from);
           if (attempt === 1) return;
           target = partyPeerFor(m.from);
+          if (p.sess) target._sess = p.sess;
         }
       }
     } else if (p.sdp.type === "answer" && p.gen && pc._offerGen && p.gen !== pc._offerGen) {
@@ -4800,8 +4822,12 @@ async function partyHandleSig(m) {
 }
 function partyReconcile() {
   const ids = new Set(PARTY.members.map((m) => m.cid));
+  const sessOf = new Map(PARTY.members.map((m) => [m.cid, m.sess || ""]));
   for (const [cid, pc] of [...PARTY.pcs]) {
-    if (!ids.has(cid) || partyPeerStale(pc)) {
+    const s = sessOf.get(cid);
+    // a member who reloaded comes back as a new session: their old link is dead
+    const reborn = s && pc._sess && s !== pc._sess;
+    if (!ids.has(cid) || reborn || partyPeerStale(pc)) {
       try { pc.close(); } catch { /* */ }
       PARTY.pcs.delete(cid);
       document.getElementById("party-audio-" + cid)?.remove();
@@ -4809,8 +4835,10 @@ function partyReconcile() {
   }
   if (!PARTY.local && !PARTY.watcher) return;   // not on the call yet
   for (const m of PARTY.members) {
-    if (m.cid === CID || PARTY.pcs.has(m.cid)) continue;
-    if (CID < m.cid) partyOffer(m.cid).catch(() => {});
+    if (m.cid === CID || CID >= m.cid) continue;
+    const pc = PARTY.pcs.get(m.cid);
+    // offer when there is no link, or the link was never negotiated
+    if (!pc || (pc.signalingState === "stable" && !pc.localDescription && !pc.remoteDescription)) partyOffer(m.cid).catch(() => {});
   }
 }
 async function partyPollLoop() {

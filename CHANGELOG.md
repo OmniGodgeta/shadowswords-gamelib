@@ -16,6 +16,23 @@
 
 
 
+
+## 3.201: RV-39 multiplayer audit, part 1: voice party rejoin (2026-12-24)
+- tools/netplay-e2e.mjs party failed on a check reading PARTY right after a
+  reload (script not loaded yet); with that fixed, a real bug showed: about
+  1 run in 5, a reloaded tab never got back on the voice call. Cause: a
+  stray pre-reload signalling message (ICE) made an empty connection; the
+  offering side then never offered (a link "existed") and the stale check
+  ignored never-negotiated links. Fixes: ICE/answers for a link we don't
+  have are dropped; the offerer also offers on a never-negotiated link; such
+  a link counts as stale after 5 s.
+- Rejoin was slow (~4.8 s): the other side kept its old link until it timed
+  out. Each page load now sends a party session id (`sess`, server live)
+  with its join and every signal; a new session replaces the old link at
+  once. Rejoin now 0.9-1.9 s (8/8 + full suite passing).
+- A failed restore after reload is now logged (netplay log) and visible as
+  `window.__partyRestore` for tests.
+
 ## 3.200: Big Screen says whether PS4 games can start (2026-12-24)
 - Big Screen page shows "PS4 games: ready (x GB free)" or "busy right now"
   with what is needed and free. Server (live): `GET /stream/ps4-ready` reads
