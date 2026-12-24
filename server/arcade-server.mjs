@@ -547,7 +547,9 @@ function cleanAlbumName(x) {
   return a.replace(/\s{2,}/g, " ").trim();
 }
 const lc = (x) => String(x || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "");
-const ARTIST_FIX = { "acdc": "AC/DC", "gamefreak": "Pokémon", "junichimasuda": "Pokémon", "50cents": "50 Cent" };
+const ARTIST_FIX = { "acdc": "AC/DC", "gamefreak": "Pokémon", "junichimasuda": "Pokémon", "50cents": "50 Cent",
+  // the Halo collection's tags name its uploader, not a composer
+  "wherethebuffaloroam1968": "Halo" };
 function prettyArtist(a, folder) {
   let x = cleanText(a).replace(/\s*[-–]\s*(?:studio\s+)?discography.*$/i, "").trim();
   if (ARTIST_FIX[lc(x)]) return ARTIST_FIX[lc(x)];

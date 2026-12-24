@@ -4,6 +4,13 @@
 
 
 
+## Music: Halo soundtracks (2026-12-24, server + music drive)
+- The Halo collection's `.rar` (3.4 GB) was extracted beside itself on the
+  Game SSD (436 MP3s, archive kept): 19 Halo albums now show in Music. Their
+  tags name the uploader as artist, so `ARTIST_FIX` maps it to "Halo".
+- The Metal Gear Solid folder is empty (no archive left in it), so there is
+  nothing to show.
+
 ## PS Vita playable: 309 games on the PC and in Big Screen (2026-12-24, host + Big Screen)
 - The owner's 324 NoNpDrm dumps (502 GB on the Programs drive) were never
   installed in the Linux Vita3K, and ES-DE listed no Vita games. Vita3K

@@ -519,8 +519,8 @@ Each one was open in the archived roadmap and wasn't listed above.
 - **Arcade names and sets (RV-16):** 693 incomplete sets need replacing (owner's
   downloads, `ARCADE-ROMSET-AUDIT.md`, `tools/arcade-incoming-prompt.md`).
   MAME tiles have no box art yet.
-- **Music (RV-14):** Bob Marley has no cover art. The Halo and MGS
-  soundtrack folders hold a `.rar` instead of audio (extract to show them).
+- **Music (RV-14):** Bob Marley has no cover art. ~~Halo .rar~~ extracted
+  2026-12-24 (19 albums); the MGS folder is empty.
 - **PC games (RV-17):** Geometry Wars 3 with several seats, heavier games
   (check VRAM before each), a 1280×720 window mode, and a VRAM guard before
   launch.
