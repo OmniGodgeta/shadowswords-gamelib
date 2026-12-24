@@ -53,8 +53,45 @@ export function splitWbfsMissingPart(full) {
     return !['.wbf1', '.WBF1'].some(ext => fs.existsSync(base + ext));
   } catch { return false; }
 }
+// Largest uncompressed member of a zip, from its central directory (no
+// decompression). null when the zip can't be read.
+export function zipLargestMember(full) {
+  let fd;
+  try {
+    fd = fs.openSync(full, 'r');
+    const size = fs.fstatSync(fd).size, tail = Math.min(size, 65557), buf = Buffer.alloc(tail);
+    fs.readSync(fd, buf, 0, tail, size - tail);
+    const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    if (eocd < 0) return null;
+    const count = buf.readUInt16LE(eocd + 10), cdSize = buf.readUInt32LE(eocd + 12), cdOff = buf.readUInt32LE(eocd + 16);
+    if (cdSize > 4 * 1024 * 1024 || cdOff === 0xffffffff) return null;
+    const cd = Buffer.alloc(cdSize);
+    fs.readSync(fd, cd, 0, cdSize, cdOff);
+    let pos = 0, largest = 0;
+    for (let i = 0; i < count && pos + 46 <= cd.length; i++) {
+      if (cd.readUInt32LE(pos) !== 0x02014b50) return null;
+      largest = Math.max(largest, cd.readUInt32LE(pos + 24));
+      pos += 46 + cd.readUInt16LE(pos + 28) + cd.readUInt16LE(pos + 30) + cd.readUInt16LE(pos + 32);
+    }
+    return largest;
+  } catch { return null; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* */ } }
+}
+// 2026-12-24: a Naomi / Naomi 2 / Atomiswave GD-ROM game's zip holds only
+// small boot and protection files (nothing over 2 MiB); the game itself is
+// a .chd beside it or in a folder named after the set. Without one, Flycast
+// exits at once ("process gone"). Cartridge games carry 4-16 MiB chips.
+const GD_ARCADE = new Set(['naomi', 'naomi2', 'naomigd', 'naomi_extra', 'atomiswave']);
+export function arcadeDiscMissing(full) {
+  if (path.extname(full).toLowerCase() !== '.zip') return false;
+  const largest = zipLargestMember(full);
+  if (largest === null || largest > 2 * 1024 * 1024) return false;
+  const dir = path.dirname(full), set = path.basename(full, path.extname(full));
+  try { if (fs.readdirSync(path.join(dir, set)).some(f => f.toLowerCase().endsWith('.chd'))) return false; } catch { /* no set folder */ }
+  try { if (fs.readdirSync(dir).some(f => f.toLowerCase().endsWith('.chd'))) return false; } catch { /* */ }
+  return true;
+}
 export function streamCatalog(sys, cfg, site) {
-  const games = [], excluded = { packages: 0, images: 0, duplicates: 0, unreadable: 0, sidecars: 0 };
+  const games = [], excluded = { packages: 0, images: 0, duplicates: 0, unreadable: 0, sidecars: 0, missingDisc: 0 };
   let metadata = [];
   try { metadata = JSON.parse(fs.readFileSync(path.join(site, 'data', sys + '.json'), 'utf8')); } catch { /* metadata is optional */ }
   const byFile = new Map(metadata.map(g => [g.file, g]));
@@ -69,6 +106,7 @@ export function streamCatalog(sys, cfg, site) {
   const add = (full, rel, folder) => {
     try { fs.accessSync(full, fs.constants.R_OK); } catch { excluded.unreadable++; return; }
     if (splitWbfsMissingPart(full)) { excluded.unreadable++; return; }
+    if (GD_ARCADE.has(sys) && arcadeDiscMissing(full)) { excluded.missingDisc++; return; }
     let name = path.basename(full).replace(/\.[^.]+$/, '').replace(/\.xiso$/i, ''), serial;
     if (sys === 'ps3') {
       if (!folder) { excluded[path.extname(full).toLowerCase() === '.pkg' ? 'packages' : 'images']++; return; }

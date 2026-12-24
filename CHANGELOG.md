@@ -4,6 +4,18 @@
 
 
 
+## 3.185 — arcade games that can't start are hidden (2026-12-24)
+- **Naomi 2 launches died at once ("process gone")**: 7 of its 14 games
+  (Virtua Fighter 4 / Evo / Final Tuned, Initial D Export 1-3, Beach
+  Spikers) are GD-ROM games whose zip holds only boot files, and their .chd
+  discs aren't in the collection. Stream catalogs for naomi, naomi2,
+  naomigd, naomi_extra and atomiswave now hide a zip with no member over
+  2 MiB when no .chd sits beside it or in a folder named after the set
+  (`arcadeDiscMissing`, reads only the zip's central directory). The hidden
+  count says so. Naomi 2: 7 playable (Club Kart 2003 checked); naomigd
+  hides 1.
+- Live server: `~/stream-support.mjs` updated (server restart).
+
 ## 3.184 — streams show on Home; Watch & listen lists players; Ask to stream; streams on the GPU (2026-12-24)
 - **A game streamed from the PC never showed on Home**: the stream page
   reports no presence. `/play/stats` now adds every running stream (who,
@@ -13,6 +25,11 @@
 - **Watch & listen** now lists everyone playing. Players who aren't sharing
   get **Ask to stream**: they see "Someone wants to watch" with "Let them
   watch", which turns on their watch party (invite `kind: "stream"`).
+- **Xbox Fable asked for a disc**: `Fable.iso` was a full Redump image
+  (video partition first; the game's XDVDFS starts at 0x18300000) that xemu
+  can't read. The game partition was copied out to `Fable.iso` and the
+  original kept as `Fable.redump.iso.bak`. It now boots to the intro, full
+  screen. The other 98 Xbox ISOs were already XISO.
 - **Every stream launch sets `__GLX_VENDOR_LIBRARY_NAME=nvidia`**: in all
   ten stream containers plain OpenGL resolved to Mesa llvmpipe (CPU).
   Vulkan and VirtualGL paths were already on the GPU; GL ones now are too.

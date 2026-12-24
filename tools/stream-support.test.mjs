@@ -26,7 +26,7 @@ test('PS3 play shelf excludes packages, ISOs, incomplete dumps and duplicate ser
   fs.writeFileSync(path.join(root,'wrong-console.pkg'),'package');fs.writeFileSync(path.join(root,'raw.iso'),'image');
   const c=streamCatalog('ps3',{hostRoot:root,folderMarker:'PS3_GAME',exts:new Set(['.pkg','.iso'])},root);
   assert.equal(c.games.length,1);assert.equal(c.games[0].name,'Real title');assert.match(c.games[0].img,/^\/stream\/art\?/);
-  assert.deepEqual(c.excluded,{packages:1,images:1,duplicates:1,unreadable:1,sidecars:0});
+  assert.deepEqual(c.excluded,{packages:1,images:1,duplicates:1,unreadable:1,sidecars:0,missingDisc:0});
 });
 test('Xbox release folders become readable titles and distinct discs remain selectable',t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'retroverse-xbox-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -133,4 +133,18 @@ test('a lone first half of a split WBFS is hidden as an incomplete dump',t=>{
   const c=streamCatalog('wii',{hostRoot:root,exts:new Set(['.wbfs'])},root);
   assert.deepEqual(c.games.map(g=>g.file).sort(),['Small.wbfs','Split.wbfs']);
   assert.equal(c.excluded.unreadable,1);
+});
+
+test('GD-ROM arcade zips without their .chd are hidden; cartridges and present discs stay', async () => {
+  const { arcadeDiscMissing } = await import('../server/stream-support.mjs');
+  const { execFileSync } = await import('node:child_process');
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gd-'));
+  const zip = (name, bytes) => { const f = path.join(dir, 'x.bin'); fs.writeFileSync(f, Buffer.alloc(bytes)); execFileSync('python3', ['-I', '-c', 'import zipfile,sys; zipfile.ZipFile(sys.argv[1],"w").write(sys.argv[2],"chip.bin")', path.join(dir, name), f]); fs.unlinkSync(f); return path.join(dir, name); };
+  const gd = zip('vf4.zip', 1024), cart = zip('clubk.zip', 3 * 1024 * 1024);
+  assert.equal(arcadeDiscMissing(gd), true);
+  assert.equal(arcadeDiscMissing(cart), false);
+  fs.mkdirSync(path.join(dir, 'vf4')); fs.writeFileSync(path.join(dir, 'vf4', 'gds-0012.chd'), '');
+  assert.equal(arcadeDiscMissing(gd), false);
+  fs.rmSync(dir, { recursive: true });
 });
