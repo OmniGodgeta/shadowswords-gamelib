@@ -25,6 +25,19 @@ ship) and **done when** (acceptance). Delivery rules are at the bottom.
 
 Nothing below can be finished by an agent alone.
 
+**Owner to-do list (kept here so agents keep working on the rest, 2026-12-24):**
+- Plug the phone in (USB debugging) for the phone checks below, plus:
+  N64 Mario Kart on the phone with the 3.186 lighter settings, and a Vita
+  game from Big Screen on the phone.
+- A second player (the friend) for: shared-stream seat, Ask to stream end
+  to end, netplay over the internet (watch the ping badge for spikes).
+- RetroAchievements key (RV-08).
+- Which Steam games to stream (RV-17).
+- Arcade: replace the 693 incomplete sets (`ARCADE-ROMSET-AUDIT.md`).
+- One sudo command: `sudo ufw allow 41641/udp` (direct Tailscale for the phone).
+- Bob Marley cover art and MAME box art need a download: say yes and which
+  source.
+
 - **App 1.6.22 release OK.** It adds the opening style picker (Ember / Pixel)
   and "Sound with the opening". Then pick a style on the phone and confirm
   the sound plays only when the ringer is on.

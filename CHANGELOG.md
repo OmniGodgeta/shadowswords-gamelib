@@ -4,6 +4,17 @@
 
 
 
+## GameCube/Wii: Dolphin's 60 FPS codes enabled (2026-12-24, container; unverified)
+- Dolphin ships 60 FPS / 60 Hz codes for 35 games (Super Mario Sunshine,
+  Pokémon Colosseum and XD, Pikmin 1/2, …). `tools/dolphin-60fps.py` writes
+  them as enabled per-game settings into selkies-dolphin
+  `~/.local/share/dolphin-emu/GameSettings`, and Dolphin.ini has
+  `[Core] EnableCheats = True` (Gecko/AR codes need it; backup
+  `.bak-cheats-20261224`). Aspect-ratio and slow-motion variants skipped.
+- **Not proven:** Sunshine boots and plays its intro, but the title flyover
+  still counted ~30 unique fps and Dolphin's log/FPS overlay showed nothing
+  about the code. Needs a check in real gameplay.
+
 ## Fix: owner's desktop PCSX2 back on Vulkan; stream GPU found with the screen asleep (2026-12-24, server)
 - selkies-ps2's `~/.config/PCSX2` is the owner's real `~/.config/PCSX2`
   (bind mount), so the earlier `Renderer = 12` also switched the desktop
