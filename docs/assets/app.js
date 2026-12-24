@@ -3241,21 +3241,29 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 // PC). Must match server/selkies-esde/setup.py; browser-playable ones omitted.
 // Consoles whose only play path is Big Screen (server/selkies-esde/setup.py
 // `systems`; the rest of that list also plays in the browser).
-const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc", "gx4000", "atari800", "x68000", "apple2", "msx", "msx1", "msx2"]) : new Set();
+// RV-30: consoles with no browser or stream page that boot a game on Big Screen
+// (tested 2026-12-23/24 in the Big Screen sandbox, one game each).
+const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc", "gx4000", "atari800", "x68000", "apple2", "msx", "msx1", "msx2",
+  "arcadia", "megaduck", "casloopy", "gmaster", "crvision", "pv1000", "supervision", "myvision", "advision", "vsmile",
+  "gamecom", "oric", "bbcmicro", "atarist", "sufami", "n64dd", "model3", "psvita", "ps4", "ngage"]) : new Set();
 // RV-32: why a console in the library can't be played here. build.py's
 // LIBRARY_ONLY_WHY (systems.json `why`) wins; this covers the rest.
+const NO_CORE = "Its emulator core isn't installed on this PC yet";
 const SYSTEM_WHY = {
-  bbcmicro: "Standalone MAME runs it on this PC, but not from Big Screen yet",
   electron: "Standalone MAME runs it on this PC, but not from Big Screen yet",
-  oric: "Standalone MAME runs it on this PC, but not from Big Screen yet",
-  psvita: "No PlayStation Vita emulator (Vita3K) is set up on this PC yet",
-  ps4: "PS4 emulation (shadPS4) is early and isn't set up on this PC",
-  atarijaguarcd: "Needs BigPEmu, which isn't set up on this PC yet",
-  ngage: "Needs EKA2L1, which isn't set up on this PC yet",
-  model2: "No Sega Model 2 emulator is set up on this PC yet",
-  model3: "No Sega Model 3 emulator (Supermodel) is set up on this PC yet",
-  n64dd: "64DD disks need an emulator with 64DD support; none is set up here yet",
+  atarijaguarcd: "BigPEmu is installed on the PC, but Big Screen can't start it yet",
+  model2: "Model2Emu's full-screen mode fails under Wine on this PC",
   naomi_extra: "This set doesn't run in the NAOMI stream yet",
+  neogeocd: "The discs are CHD files, which need the NeoCD core; it isn't installed yet",
+  scv: "MAME needs a sound-chip ROM that isn't in the BIOS pack",
+  supracan: "MAME needs two internal ROMs that aren't in the BIOS pack",
+  coco: "MAME's CoCo BASIC ROMs in the BIOS pack don't match",
+  leapster: "MAME needs the Leapster BIOS, which isn't in the BIOS pack",
+  studio2: "MAME needs the Studio II BIOS, which isn't in the BIOS pack",
+  archimedes: "MAME needs the Archimedes RISC OS ROMs, which aren't in the BIOS pack",
+  samcoupe: "Needs SimCoupé or MAME's SAM Coupé ROM; neither is set up here",
+  vectrex: NO_CORE, intellivision: NO_CORE, odyssey2: NO_CORE, videopac: NO_CORE, channelf: NO_CORE,
+  pokemini: NO_CORE, zxspectrum: NO_CORE, tic80: NO_CORE, moto: NO_CORE,
 };
 const systemWhy = (id, m = meta(id)) => (m.why || SYSTEM_WHY[id] || "No emulator is set up for it on this PC yet").replace(/\.$/, "");
 const STREAM_SYSTEMS = SELF_HOSTED ? [

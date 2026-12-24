@@ -1,6 +1,36 @@
 # Changelog
 
 
+
+## 3.188 — 20 more consoles play on Big Screen (RV-30/31) (2026-12-24)
+- Booted one game per console inside the Big Screen sandbox and looked at the
+  frame. Now **▶ Play on Big Screen**: Arcadia 2001, Mega Duck, Casio Loopy,
+  Game Master, CreatiVision, PV-1000, Supervision, My Vision, Adventure
+  Vision, V.Smile, Game.com, Oric, BBC Micro, Atari ST, Sufami Turbo, 64DD,
+  Sega Model 3, PS Vita, PS4, N-Gage.
+- Why they failed before (fixed on the PC, so the desktop ES-DE gains too):
+  - 19 RetroArch cores ES-DE picks by default aren't installed. ES-DE now
+    uses a working emulator per console (`<alternativeEmulator>` in
+    `~/ES-DE/gamelists/<sys>/gamelist.xml`, backups `.bak-altemu-20261224`):
+    MAME standalone for 8, Supermodel for Model 3, Hatari for Atari ST.
+  - ES-DE passes MAME a `-rompath` with only the game's folder, so BIOS
+    machines failed. New `tools/rv-mame` (→ `~/.local/bin`) adds the BIOS
+    pack, and copies read-only tape/disk images (Big Screen's library is
+    read-only) to a temp folder. ES-DE's MAME rule points at it
+    (`custom_systems/es_find_rules.xml`, backup `.before-rvmame-20261224`).
+  - MAME `skip_warnings 1` (desktop and Big Screen `~/.mame/ui.ini`); Big
+    Screen's MAME rompath also reads `~/.mame/roms`, where BIOS copies for
+    Pokémon Mini/Channel F/Intellivision/Odyssey² now live.
+  - Hatari had no TOS: `~/.config/hatari/hatari.cfg` (desktop and Big
+    Screen) points at the BIOS pack's `tos.img`, full screen.
+- Still library only, each with its reason on the console page: Vectrex,
+  Intellivision, Odyssey²/Videopac, Channel F, Pokémon Mini, ZX Spectrum,
+  TIC-80, Thomson MO/TO (cores not installed), SCV, Super A'Can, CoCo,
+  Leapster, Studio II, Archimedes, SAM Coupé (BIOS missing), Neo Geo CD (CHD
+  needs NeoCD), Jaguar CD (BigPEmu is a desktop Flatpak), Electron, Model 2.
+- MAME's "known problems" notice still shows the first time a console starts;
+  any key or pad button clears it and it isn't shown again.
+
 ## Tools: library gap report (2026-12-24)
 - `tools/library-gaps.py` compares every ROM folder (consoles before PS3/Xbox, plus home computers) with RetroArch's No-Intro/Redump databases and writes one missing-games list per system; `tools/library-gaps-readme.py` writes the summary. Output for the owner: `~/Documents/RetroVerse-library-gaps/`. Ignores betas, protos, demos, hacks, pirate copies, multicarts, translations and modern re-releases; matches any region/revision and free-form file names.
 - Bloodborne verified on the Big Screen stream with a pad: Cross at the title, then network notice, New Game, brightness setup.

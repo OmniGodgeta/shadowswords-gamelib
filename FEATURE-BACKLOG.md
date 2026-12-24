@@ -390,6 +390,18 @@ console page links there. Played through the stream with a pad (007, B.A.T.).
 Still open: a check on the real phone. Controls: Select+Up/Down/Left/Right
 types Y·1 / N·2 / S·4 / J·3, Select+Start shows the on-screen keyboard, and
 disk games load slowly (up to ~2 min). GX4000 (cartridges, same core) next.
+**Waves 2–3 tested (2026-12-24, 3.188):** Big Screen is now the owner's own
+ES-DE (107 consoles), so every system was booted there, one game each, frame
+checked. Playable on Big Screen: Arcadia, Mega Duck, Casio Loopy, Game
+Master, CreatiVision, PV-1000, Supervision, My Vision, Adventure Vision,
+V.Smile, Game.com, Oric, BBC Micro, Atari ST, Sufami Turbo, 64DD (plus Model 3,
+Vita, PS4, N-Gage from RV-31). Not working, reason on each console page:
+Vectrex, Intellivision, Odyssey²/Videopac, Channel F, Pokémon Mini, ZX
+Spectrum, TIC-80, Thomson MO/TO need libretro cores (download not yet
+approved by the owner); SCV, Super A'Can, CoCo, Leapster, Studio II,
+Archimedes, SAM Coupé lack BIOS files; Neo Geo CD (CHD needs NeoCD core);
+Electron (not yet booted). Tester: `bstest.py` in the session scratchpad (not
+kept); method in CHANGELOG 3.188.
 **Done when:** every system in waves 1–3 is either listed with a dated tested
 game, or recorded as not working with the reason. The playable-system count
 only counts tested systems.

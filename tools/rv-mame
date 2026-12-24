@@ -1,0 +1,26 @@
+#!/bin/sh
+# MAME for ES-DE (desktop and Big Screen).
+# - ES-DE passes -rompath with only the game's folder, so machines whose BIOS
+#   lives in the BIOS pack fail with "Required files are missing": add the
+#   BIOS folders to any -rompath.
+# - Big Screen mounts the library read-only and MAME refuses a tape or disk
+#   image it cannot open for writing: give it a temporary copy instead.
+extra="$HOME/.mame/roms;$HOME/Games/bios"
+tmp="${XDG_RUNTIME_DIR:-/tmp}/rv-mame.$$"
+n=$#; rp=0; media=0
+for a in "$@"; do
+  if [ "$rp" = 1 ]; then a="$a;$extra"; rp=0; fi
+  if [ "$media" = 1 ] && [ -f "$a" ] && [ ! -w "$a" ]; then
+    mkdir -p "$tmp" && cp "$a" "$tmp/" && chmod u+w "$tmp/$(basename "$a")" && a="$tmp/$(basename "$a")"
+  fi
+  media=0
+  case "$a" in
+    -rompath) rp=1 ;;
+    -cass|-cass1|-cass2|-cassette|-flop|-flop1|-flop2|-floppydisk|-floppydisk1|-floppydisk2|-hard|-hard1) media=1 ;;
+  esac
+  set -- "$@" "$a"
+done
+shift "$n"
+/usr/bin/mame "$@"; rc=$?
+rm -rf "$tmp"
+exit $rc
