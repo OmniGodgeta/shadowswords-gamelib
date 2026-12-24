@@ -518,6 +518,10 @@ browser as the owner: the dialog says "The PC is busy: …" with Start anyway.
   prompts). Wii U graphic packs are the remaining piece.
   **2026-12-24:** Wii U done: 1080p in all 72 resolution packs (MK8, 3D
   World checked at 60 fps). **RV-09 done.**
+  Switch, 2026-12-24: Super Mario Odyssey's menu counted 26-30 unique fps
+  with the GPU at 9 % (menus animate only part of the screen); in-game
+  frame rate still needs a controller in gameplay. Dolphin 60 FPS codes
+  likewise await an in-game check.
   **3.180:** built for PS2, GameCube and Wii (game page choice, applied at
   launch); Maximum proven at full speed on one game each. Still to do: more
   games, PS3/Xbox/Wii U/Switch profiles, texture packs and widescreen patches.
