@@ -538,6 +538,10 @@ Each one was open in the archived roadmap and wasn't listed above.
 - **Header and menu (RV-13):** a check in the real phone app.
 - **Direct connections:** allow UDP 41641 in ufw (needs sudo) so the phone
   stops falling back to a Tailscale relay (seen 2026-12-17).
+  2026-12-24: the PC reaches the owner's PC directly over Tailscale; PC Wi-Fi
+  power saving is off, and 600 pings to the router over 2 minutes had none
+  over 50 ms (max 8 ms in a short run). The 50-1000 ms netplay swings come
+  from the other end or a relay hop at the time, not this PC's Wi-Fi.
 - **Console photos (RV-11):** CPS2, NAOMI 2, SuFami Turbo and Aleck64 have no
   free photo on Wikimedia Commons (checked again 2026-12-23).
 

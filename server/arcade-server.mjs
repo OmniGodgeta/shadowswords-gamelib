@@ -1628,7 +1628,7 @@ function lichiiLaunch(p) {
 // Sets $<name> to the vglrun prefix, or empty (config says otherwise, no
 // VirtualGL in the container, one-card mode).
 const streamVgl = (name, pattern, ini) =>
-  `${name}=; if grep -q '${pattern}' '${ini}' 2>/dev/null && [ -x /opt/VirtualGL/bin/vglrun ] && [ -n "$RV_STREAM_GL_CARD" ] && [ -e "$RV_STREAM_GL_CARD" ]; then ${name}="/opt/VirtualGL/bin/vglrun -d $(readlink -f "$RV_STREAM_GL_CARD")"; fi; `;
+  `${name}=; if ${ini ? `grep -q '${pattern}' '${ini}' 2>/dev/null` : "true"} && [ -x /opt/VirtualGL/bin/vglrun ] && [ -n "$RV_STREAM_GL_CARD" ] && [ -e "$RV_STREAM_GL_CARD" ]; then ${name}="/opt/VirtualGL/bin/vglrun -d $(readlink -f "$RV_STREAM_GL_CARD")"; fi; `;
 const fullscreenForcer = (killPattern) =>
   `(sleep 4; while pgrep -f '${killPattern}' >/dev/null; do DISPLAY=:20 wmctrl -r :ACTIVE: -b add,fullscreen 2>/dev/null; sleep 3; done) & disown`;
 // Prepended to every launch. The streamed desktop session gets Selkies'
@@ -1718,7 +1718,11 @@ const STREAM_GPU = (() => {
     const info = cards.map((n) => {
       const dev = path.join(drm, n, "device");
       const vendor = fs.readFileSync(path.join(dev, "vendor"), "utf8").trim(), device = fs.readFileSync(path.join(dev, "device"), "utf8").trim();
-      const connected = fs.readdirSync(drm).filter((c) => c.startsWith(n + "-"))
+      // boot_vga marks the card the desktop starts on. A "connected" monitor
+      // check failed whenever the screen was asleep (2026-12-24).
+      let connected = false;
+      try { connected = fs.readFileSync(path.join(dev, "boot_vga"), "utf8").trim() === "1"; } catch { /* no flag */ }
+      if (!connected) connected = fs.readdirSync(drm).filter((c) => c.startsWith(n + "-"))
         .some((c) => { try { return fs.readFileSync(path.join(drm, c, "status"), "utf8").trim() === "connected"; } catch { return false; } });
       return { pci: path.basename(fs.realpathSync(dev)), vendor, device, connected };
     }).filter((c) => c.vendor === "0x10de");
@@ -1776,7 +1780,10 @@ const STREAM_SYSTEMS = {
     killPattern: "pcsx2",
     // RV-21: the stream's own config home (PCSX2_STREAM_HOME), so the desktop
     // PCSX2's settings are never changed. -statefile resumes a kept state.
-    launch: (p, extra = "") => `${streamVgl("PS2VGL", "^Renderer = 12$", "/home/ubuntu/.config/PCSX2/inis/PCSX2.ini")}${PCSX2_STREAM_SETUP}DISPLAY=:20 XDG_CONFIG_HOME=${PCSX2_STREAM_HOME} nohup $PS2VGL /opt/pcsx2-extracted/AppRun -fullscreen -batch${extra} -- '${p}' >/tmp/pcsx2-launch.log 2>&1 & disown; ${fullscreenForcer('pcsx2')}`,
+    launch: (p, extra = "") => `${streamVgl("PS2VGL", null, null)}${PCSX2_STREAM_SETUP}` +
+      // OpenGL only in the stream's own ini (rewritten each launch): the shared
+      // ~/.config/PCSX2 is the owner's desktop PCSX2, which stays on Vulkan.
+      `[ -n "$PS2VGL" ] && sed -i 's/^Renderer = .*/Renderer = 12/' ${PCSX2_STREAM_HOME}/PCSX2/inis/PCSX2.ini; DISPLAY=:20 XDG_CONFIG_HOME=${PCSX2_STREAM_HOME} nohup $PS2VGL /opt/pcsx2-extracted/AppRun -fullscreen -batch${extra} -- '${p}' >/tmp/pcsx2-launch.log 2>&1 & disown; ${fullscreenForcer('pcsx2')}`,
   },
   gc: {
     container: "selkies-dolphin",

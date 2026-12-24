@@ -4,6 +4,20 @@
 
 
 
+## Fix: owner's desktop PCSX2 back on Vulkan; stream GPU found with the screen asleep (2026-12-24, server)
+- selkies-ps2's `~/.config/PCSX2` is the owner's real `~/.config/PCSX2`
+  (bind mount), so the earlier `Renderer = 12` also switched the desktop
+  PCSX2 to OpenGL. Restored to Vulkan (14). The stream now sets OpenGL only
+  in its own ini, rewritten at each launch, when VirtualGL and the stream
+  card are there.
+- The same share means the 60 FPS game settings (and no unsafe-settings
+  warning) also apply to the desktop PCSX2 and Big Screen: the 60 fps goal
+  covers this PC too.
+- `STREAM_GPU` used "has a connected monitor" to find the desktop card; with
+  the screen asleep neither card counted and streams fell back to the 5070
+  ("default (one NVIDIA card)" after a restart). It now reads `boot_vga`
+  first. Checked: PS2 stream ini 12, desktop ini 14, 3070 at 42 %.
+
 ## PS2: 60 FPS patches for 344 games (2026-12-24, container)
 - PCSX2 ships community patches, among them a "60 FPS" patch for 344
   games that run at 30 (or lower) on the console. `tools/ps2-60fps.py`
