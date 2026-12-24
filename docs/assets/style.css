@@ -1083,6 +1083,9 @@ body.lite .btn, body.lite .badge, body.lite .stat-n, body.lite #live-badge { box
 @media (max-width: 720px) {
   .hero { min-height: auto; display: block; padding-top: 0; }
   .hero-art { position: relative; inset: auto; height: 46vw; min-height: 180px; }
+  /* the Play hero's collage stretched behind the whole section on phones,
+     so its title and buttons sat on busy box art: a strip above, like the rest */
+  .hero.hero-top .hero-art { position: relative; inset: auto; height: 46vw; min-height: 180px; overflow: hidden; }
   .hero::before { background: linear-gradient(0deg, var(--bg) 8%, transparent 60%); }
   .hero-body { padding: 16px var(--pad) 8px; }
   .hero-kicker { margin-bottom: 6px; font-size: 11px; }
@@ -2192,3 +2195,9 @@ body.lite .bar::after { animation: none; }
 /* RV-09 graphics choice on streamed game pages */
 .gfx-choice { margin-top: 14px; }
 .gfx-levels { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+/* Live TV channel logos (curated channels) */
+.tv-art .tv-logo { position: absolute; inset: 18% 14% 30%; width: 72%; height: 52%; object-fit: contain;
+  filter: drop-shadow(0 4px 14px rgba(0,0,0,.6)); }
+.tv-art.has-logo .tv-channel-name { display: none; }
+.tv-art.has-logo .tv-number { position: absolute; top: 10px; left: 12px; font-size: 13px; opacity: .7; }

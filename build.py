@@ -120,6 +120,30 @@ DISC_TRACK = {".bin", ".iso", ".img", ".raw"}
 DISC_RE = re.compile(r"\s*[\(\[](disc|disk|side|track|cd)\s*\w+[\)\]]", re.I)
 
 
+# Adult games (2026-12-24): kept in their console's list, but marked
+# "adult": 1 and left out of everything picked for you at random or shown on
+# shared pages (preview clips, Recently added, collections, spotlight, the
+# box-art gallery, Surprise me). The owner's daughter uses the site. Title
+# and genre only, so a game with an innocent title is not caught.
+ADULT_RE = re.compile(
+    r"strip[ _-]?(poker|blackjack|21|pok)|soft ?porn|\bporno?\b|hentai|erotic|\bsex(0?rs?)?\b|\bxxx\b|\bnude"
+    r"|bachelor(ette)? party|leather goddesses|bubble bath babes|mission for adult|adult (one|two)\b|bishoujo sexy",
+    re.I)
+ADULT_GENRES = {"adult", "adults", "erotic", "hentai"}
+
+
+def is_adult(name: str, genre: str = "") -> bool:
+    return str(genre).strip().lower() in ADULT_GENRES or bool(ADULT_RE.search(name or ""))
+
+
+# Systems whose games sit deeper than the default 3 folder levels. The ZX
+# Spectrum set is collection/genre/letter/game/files: at depth 3 only the 12
+# loose zips at the top were found, ~30,000 tape and snapshot games missed
+# (2026-12-24). Not raised everywhere: deeper scans of PS3/Vita dump folders
+# would key their data files as games.
+SCAN_DEPTH = {"zxspectrum": 5}
+
+
 def scan_system(root: Path, only_ext: set[str] | None = None) -> list[str]:
     """Return one representative rom path per distinct game under a system dir.
 
@@ -133,7 +157,7 @@ def scan_system(root: Path, only_ext: set[str] | None = None) -> list[str]:
 
     for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
         parts = Path(dirpath).relative_to(root).parts
-        if len(parts) >= 3:
+        if len(parts) >= SCAN_DEPTH.get(root.name, 3):
             dirnames[:] = []
         dirnames[:] = [d for d in dirnames if d.lower() not in JUNK_DIR and not d.startswith(".")]
         # Wii U "loadiine"-style extracted dumps are one game spread across
@@ -1420,6 +1444,7 @@ def main():
     if "--no-net" not in sys.argv:
         fetch_youtube_videos()
     systems_index, search_rows, jobs = [], [], []
+    adult_count = 0         # games marked "adult" (see ADULT_RE)
     all_games = []          # {name,sys,gid,img,year,genre,players} for collections
     newest = []             # (mtime, name, sys, gid, img)
     game_index = {}         # (sys, rel) -> (gid, img, name) — resolves /play/stats rows
@@ -1552,9 +1577,15 @@ def main():
 
             if rec.get("genre"):
                 genres[rec["genre"]] = genres.get(rec["genre"], 0) + 1
+            adult = is_adult(name, rec.get("genre", "")) or is_adult(rel)
+            if adult:
+                rec["adult"] = 1
+                adult_count += 1
             games.append(rec)
             game_index[(sid, rel)] = (gid, rec.get("img"), name)
             search_rows.append([name, sid, gid, rec.get("year", 0), 1 if "img" in rec else 0])
+            if adult:
+                continue                         # not in collections / added / spotlight
             all_games.append((name, sid, gid, rec.get("img"), rec.get("year", 0),
                               rec.get("genre", ""), rec.get("players", "")))
 
@@ -1581,7 +1612,7 @@ def main():
                 if vf.suffix.lower() not in (".mp4", ".webm"):
                     continue
                 g = by_stem.get(vf.stem)
-                if not g:
+                if not g or g.get("adult"):
                     continue
                 found.append({
                     "sys": sid, "file": g["file"], "name": g["name"], "gid": g["id"],
@@ -1594,7 +1625,7 @@ def main():
                 print(f"{sid:16} {'':6}  videos={len(found)}")
 
         # era-spanning box-art gallery: a spread of covers from every system
-        arted = [g for g in games if g.get("img")]
+        arted = [g for g in games if g.get("img") and not g.get("adult")]
         if arted:
             step = max(1, len(arted) // 9)
             for g in arted[::step][:9]:
@@ -1637,6 +1668,7 @@ def main():
         print(f"{sid:16} {len(games):6}  art={with_art:<5} {'PLAY' if core else ''}"
               + (f"  arcade: {arcade_hidden} sets folded/hidden" if arcade_hidden else ""))
 
+    print(f"adult-marked games (kept out of random picks and shared shelves): {adult_count}")
     systems_index.sort(key=lambda s: s["name"])
     total = sum(s["count"] for s in systems_index)
     search_rows.sort(key=lambda r: r[0].lower())

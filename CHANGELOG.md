@@ -12,6 +12,38 @@
 
 
 
+
+## 3.197: covers, counts, transitions, faster repeat loads (2026-12-24)
+Owner feedback from testing the app:
+- Recently streamed showed placeholders: entries only kept a name. Art now
+  comes from the console's stream list and is remembered on the entry.
+- Live TV featured channels show their logos (assets/live-tv.json `logo`;
+  falls back to the number if the image fails).
+- Play page: the title "Roll a join, pass a beer" is now "Every console,
+  one controller". The text counts everything ("65,855 games across 113
+  consoles. 21,283 of them play right here in your browser on 45 consoles;
+  the rest stream from shadow or open on Big Screen"), and on phones the
+  collage is a strip above the text instead of sitting behind it. Home's
+  line matches.
+- Catalogue: the ZX Spectrum set sits four folders deep and the scan
+  stopped at three, so 12 games were listed out of ~30,000 files. build.py
+  `SCAN_DEPTH` lets that system go deeper: 11,422 Spectrum games, catalogue
+  54,436 -> 65,855 (variants and regions of a game count once).
+- Adult games: no filter existed, and random previews could show one (the
+  owner's daughter uses the site). build.py marks 142 by title or genre
+  (`adult: 1`); they stay on their console's page but are left out of
+  preview clips, Recently added, collections, spotlight, the box-art
+  gallery, collages and Surprise me. Title and genre only: a game with an
+  innocent title is not caught.
+- Page transitions: content fades and slides in when you move to another
+  page (one MutationObserver on #view; not for re-renders of the same page,
+  lite mode or reduced motion).
+- Faster repeat loads (server, live): ETag + 304 for game lists, box art and
+  covers, so after the 5-minute window a phone gets "unchanged" (0 bytes)
+  instead of the whole list again (nes.json is ~240 KB). Stream covers
+  (hashed names) and the logo are cached for a day; the logo was downloaded
+  twice on every page load.
+
 ## 3.196: black save pictures cleared, PS4 memory guard (2026-12-24)
 - Owner asked to delete stuck saves: 14 save-state folders (16 files: Mario
   Kart 64 on four accounts, Donkey Kong Country, Sonic, TMNT, Super Smash

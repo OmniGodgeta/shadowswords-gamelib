@@ -194,6 +194,21 @@ function serveStatic(req, res, urlPath) {
     const accept = String(req.headers["accept-encoding"] || "");
     const enc = COMPRESSIBLE.has(ext) && st.size > 1024
       ? (/\bbr\b/.test(accept) ? "br" : /\bgzip\b/.test(accept) ? "gzip" : "") : "";
+    const cc = rel.startsWith("/media/") || rel.startsWith("/assets/stream-covers/") || rel.startsWith("/assets/img/")
+      ? "public, max-age=86400"                 // box art, stream covers (hashed names), logo: cache hard
+      : rel.startsWith("/data/")
+        ? "public, max-age=300, must-revalidate" // browse data: a rebuild should land fast
+        : versioned && rel.startsWith("/assets/")
+          ? "public, max-age=31536000, immutable" // app.js?v=3.124: a new version is a new URL
+          : "no-store";                            // index.html, sw.js, unversioned: always fresh
+    // Validator for everything cacheable: after max-age a phone asks "still
+    // the same?" and gets a 304 instead of the whole file again (game lists
+    // are up to ~240 KB compressed).
+    const etag = cc === "no-store" ? null : `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${enc ? "-" + enc : ""}"`;
+    if (etag && req.headers["if-none-match"] === etag) {
+      res.writeHead(304, { etag, "cache-control": cc, ...(COMPRESSIBLE.has(ext) ? { vary: "Accept-Encoding" } : {}) }).end();
+      return;
+    }
     let body = null;
     if (enc) { try { body = compressedBody(full, st, enc); } catch { body = null; } }
     res.writeHead(200, {
@@ -205,13 +220,8 @@ function serveStatic(req, res, urlPath) {
         "cross-origin-opener-policy": "same-origin",
         "cross-origin-embedder-policy": "credentialless",
       } : {}),
-      "cache-control": rel.startsWith("/media/")
-        ? "public, max-age=86400"                 // box art: content-stable, cache hard
-        : rel.startsWith("/data/")
-          ? "public, max-age=300, must-revalidate" // browse data: a rebuild should land fast
-          : versioned && rel.startsWith("/assets/")
-            ? "public, max-age=31536000, immutable" // app.js?v=3.124: a new version is a new URL
-            : "no-store",                            // index.html, sw.js, unversioned: always fresh
+      "cache-control": cc,
+      ...(etag ? { etag } : {}),
     });
     if (req.method === "HEAD") return res.end();
     if (body) res.end(body);

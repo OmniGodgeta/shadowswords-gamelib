@@ -2219,6 +2219,39 @@ function pushStreamRecent(sys, file, name) {
   LS.set("stream-recent", l.slice(0, 24));
 }
 
+// Recently streamed entries only kept a name, so the shelf showed the
+// placeholder for every game. Art comes from the console's stream list
+// (which has covers) and is remembered on the entry afterwards.
+const streamImgUrl = (img) => img && img.startsWith("/stream/") ? API + img : img;
+let _streamArtFill = null;
+function streamRecentArt(r) {
+  const art = coverArt({ name: r.name, sys: r.sys, img: r.img ? streamImgUrl(r.img) : null });
+  if (!r.img && r.sys && r.file) {
+    (_streamArtFill ||= { bySys: {}, timer: 0 });
+    (_streamArtFill.bySys[r.sys] ||= []).push({ r, art });
+    clearTimeout(_streamArtFill.timer);
+    _streamArtFill.timer = setTimeout(fillStreamRecentArt, 50);
+  }
+  return art;
+}
+async function fillStreamRecentArt() {
+  const job = _streamArtFill; _streamArtFill = null;
+  if (!job) return;
+  const found = {};
+  for (const [sys, items] of Object.entries(job.bySys).slice(0, 8)) {
+    let games = [];
+    try { games = (await streamRequest(`/stream/${sys}/list`)).games || []; } catch { continue; }
+    for (const { r, art } of items) {
+      const g = games.find((x) => x.file === r.file);
+      if (!g?.img) continue;
+      found[sys + "\0" + r.file] = g.img;
+      if (art.isConnected) art.replaceWith(coverArt({ name: r.name, sys, img: streamImgUrl(g.img) }));
+    }
+  }
+  if (Object.keys(found).length)
+    LS.set("stream-recent", streamRecentList().map((x) => found[x.sys + "\0" + x.file] ? { ...x, img: found[x.sys + "\0" + x.file] } : x));
+}
+
 function streamedHistoryShelf() {
   const recent = streamRecentList();
   if (!SELF_HOSTED || !recent.length) return null;
@@ -2226,7 +2259,7 @@ function streamedHistoryShelf() {
     title: "Recently streamed", count: recent.length,
     note: "Reopen a game page, then choose Play on this PC. In-game saves must be loaded inside the emulator or game.",
     tiles: recent.map(r => el("a", {className:"tile wide",href:streamGameHref(r.sys,r.file)},
-      coverArt({name:r.name,sys:r.sys}),
+      streamRecentArt(r),
       el("div", {className:"tile-cap"},el("div", {className:"t",textContent:r.name}),
         el("div", {className:"s",textContent:`${STREAM_SYSTEMS.find(c=>c.id===r.sys)?.name || r.sys} · Reopen game page`}),
         el("div", {className:"s",textContent:Number.isFinite(r.t) ? `Last opened ${new Date(r.t).toLocaleDateString()}` : "Date unknown"}))))
@@ -2453,7 +2486,7 @@ function collage(imgs) {
 async function collageArt(n = 20) {
   const picks = [];
   for (const id of COLLAGE_SYSTEMS) {
-    try { for (const g of await getSystem(id)) if (g.img) picks.push(g.img); } catch { /**/ }
+    try { for (const g of await getSystem(id)) if (g.img && !g.adult) picks.push(g.img); } catch { /**/ }
     if (picks.length > n * 3) break;
   }
   for (let i = picks.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0;[picks[i], picks[j]] = [picks[j], picks[i]]; }
@@ -2800,6 +2833,27 @@ function hoverPreview(tile, art, sys, vid) {
 
 const spinner = () => view.replaceChildren(el("div", { className: "spinner", textContent: "Loading…" }));
 
+// Page transitions: when a page replaces the view's content, fade and slide
+// it in. One observer covers every route instead of touching each render.
+// The "Loading…" spinner is skipped (it would animate twice), and so is a
+// re-render of the same page (filters, live refresh). Off for lite mode and
+// reduced motion.
+{
+  let lastHash = null;
+  new MutationObserver((muts) => {
+    if (document.body.classList.contains("lite") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!muts.some((m) => m.removedNodes.length && m.addedNodes.length)) return;
+    const first = view.firstElementChild;
+    if (!first || first.classList.contains("spinner")) return;
+    const h = location.hash.split("?")[0];
+    if (h === lastHash && !muts.some((m) => [...m.removedNodes].some((n) => n.classList?.contains("spinner")))) return;
+    lastHash = h;
+    view.getAnimations?.().forEach((a) => a.cancel());
+    view.animate?.([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+      { duration: 240, easing: "cubic-bezier(.2,.7,.2,1)" });
+  }).observe(view, { childList: true });
+}
+
 function tileGrid(container, list, shown, opts = {}) {
   const grid = el("div", { className: "tile-grid" });
   // append (never rebuild) on "show more" so already-shown tiles don't re-animate
@@ -3014,7 +3068,7 @@ async function routeHome() {
   const frag = document.createDocumentFragment();
   const heroCopy = {
     title: "Come in, grab a controller.",
-    desc: `${total.toLocaleString()} games in the catalog. ${browserGames.toLocaleString()} across ${playable.length} browser-supported systems. Continue where you left off, or grab a pad.`,
+    desc: `${total.toLocaleString()} games across ${systems.length} consoles, ${browserGames.toLocaleString()} of them playable right in your browser. Continue where you left off, or grab a pad.`,
     actions: [
       { label: "▶ Play now", href: "#/play", primary: true },
       { label: "🎲 Surprise me", href: "#/play/random" },
@@ -3224,11 +3278,22 @@ async function liveTvShelf() {
   return shelf({ title: "Live TV", count: channels.length, moreHref: "#/tv",
     note: "Live channels open in VLC in the Android app.", tiles });
 }
+// Channel logo when the channel has one (falls back to the number if the
+// image fails), else the number and name.
+function tvArt(c) {
+  const art = el("div", { className: "tile-art tv-art" + (c.logo ? " has-logo" : "") },
+    el("strong", { className: "tv-number", textContent: c.number || "TV" }),
+    el("span", { className: "tv-channel-name", textContent: c.name }));
+  if (c.logo) {
+    const im = el("img", { className: "tv-logo", src: c.logo, loading: "lazy", alt: "", referrerPolicy: "no-referrer" });
+    im.onerror = () => { im.remove(); art.classList.remove("has-logo"); };
+    art.prepend(im);
+  }
+  return art;
+}
 function tvCard(c) {
   return el("a", { className: "tile wide tv-card", href: "#/tv", onclick: (e) => { e.preventDefault(); openTvChannel(c); } },
-    el("div", { className: "tile-art tv-art" },
-      el("strong", { className: "tv-number", textContent: c.number || "TV" }),
-      el("span", { className: "tv-channel-name", textContent: c.name })),
+    tvArt(c),
     el("div", { className: "tile-cap" },
       el("div", { className: "t", textContent: c.name }),
       el("div", { className: "s", textContent: c.group ? c.group : `Channel ${c.number || "—"}` })));
@@ -5258,7 +5323,8 @@ function catalogSupportNote(file) {
 }
 
 function surpriseCandidates(games) {
-  return (games || []).filter((g) => g && g.file && !catalogSupportFile(g.file));
+  // "adult" games (marked by build.py) never come up at random.
+  return (games || []).filter((g) => g && g.file && !g.adult && !catalogSupportFile(g.file));
 }
 
 function catalogSupportFile(file) {
@@ -5527,8 +5593,8 @@ async function routePlay() {
   const frag = document.createDocumentFragment();
   frag.append(hero({
     mod: "hero-top play-hero",
-    title: "Roll a join, pass a beer",
-    desc: `${total.toLocaleString()} games across ${playable.length} systems, emulated right here. Pick a console below, or drop in a ROM from your device.`,
+    title: "Every console, one controller",
+    desc: `${(state.sys.total || total).toLocaleString()} games across ${state.sys.systems.length} consoles. ${total.toLocaleString()} of them play right here in your browser on ${playable.length} consoles; the rest stream from shadow or open on Big Screen.`,
     art: await spotlightArt(24),
     actions: [
       { label: "Pick a ROM file", primary: true, onClick: () => $("#rom-input")?.click() },
