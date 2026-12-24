@@ -1,0 +1,63 @@
+#!/bin/bash
+# rv-vita FILE.psvita — RetroVerse/ES-DE launcher for PS Vita NoNpDrm dumps.
+#
+# Each FILE.psvita holds the path of one dump folder (app/ + patch/ +
+# addcont/). Vita3K can only run a decrypted install, and installing all
+# 324 dumps would copy ~500 GB, so a game is installed (decrypted) the
+# first time it is played: ~30 s for a 2.6 GB game. Installs made here are
+# marked .rv-installed; when space runs short the least recently played of
+# those are removed again (saves live in ux0/user and are kept). The
+# owner's dumps are never written. Installed by tools/vita-setup.sh.
+set -u
+f="$1"
+dump=$(head -n1 "$f" | tr -d '\r')
+[ -d "$dump/app" ] || { echo "rv-vita: not a dump folder: $dump" >&2; exit 1; }
+id=$(basename "$(find "$dump/app" -mindepth 1 -maxdepth 1 -type d | head -n1)")
+pref="$HOME/.local/share/Vita3K/Vita3K"
+app="$pref/ux0/app/$id"
+keep_free_mb=${RV_VITA_KEEP_FREE_MB:-61440}   # leave 60 GB free on /home
+cap_mb=${RV_VITA_CACHE_MB:-204800}            # at most 200 GB of installs
+
+if [ -f "$app/eboot.bin" ]; then
+  touch "$app/.rv-played" 2>/dev/null
+  exec vita3k --frontend sdl -F -r "$id"
+fi
+
+need=$(du -sm "$dump" | cut -f1)
+evict() {  # oldest-played RetroVerse install
+  local oldest
+  oldest=$(for m in "$pref"/ux0/app/*/.rv-installed; do
+             [ -e "$m" ] || continue; d=${m%/.rv-installed}
+             printf '%s %s\n' "$(stat -c %Y "$d/.rv-played" 2>/dev/null || stat -c %Y "$m")" "$d"
+           done | sort -n | head -n1 | cut -d' ' -f2-)
+  [ -n "$oldest" ] || return 1
+  local old_id; old_id=$(basename "$oldest")
+  rm -rf -- "$oldest" "$pref/ux0/patch/$old_id" "$pref/ux0/addcont/$old_id"
+}
+used() {  # MB held by RetroVerse installs
+  local t=0 m
+  for m in "$pref"/ux0/app/*/.rv-installed; do
+    [ -e "$m" ] && t=$((t + $(du -sm "${m%/.rv-installed}" | cut -f1)))
+  done
+  echo "$t"
+}
+mkdir -p "$pref/ux0/app"
+while :; do
+  free=$(df -Pm "$pref/ux0/app" | awk 'NR==2{print $4}')
+  total=$(used); total=${total:-0}
+  if [ "$free" -ge $((need + keep_free_mb)) ] && [ $((total + need)) -le "$cap_mb" ]; then break; fi
+  evict || { echo "rv-vita: not enough disk space to install $id (${need} MB)" >&2; exit 1; }
+done
+# Vita3K installs app, update and DLC from the dump folder, then boots it.
+# With an update or DLC it installs but doesn't boot ("needs an installed
+# app to run, given with -r"), so boot it then.
+log=$(mktemp); trap 'rm -f "$log"' EXIT
+vita3k --frontend sdl -F "$dump" >"$log" 2>&1 &
+pid=$!
+for _ in $(seq 1 600); do [ -f "$app/eboot.bin" ] && break; kill -0 $pid 2>/dev/null || break; sleep 1; done
+[ -d "$app" ] && touch "$app/.rv-installed" "$app/.rv-played"
+wait $pid
+cat "$log" >&2
+if [ -f "$app/eboot.bin" ] && ! grep -q "Booting game" "$log"; then
+  exec vita3k --frontend sdl -F -r "$id"
+fi

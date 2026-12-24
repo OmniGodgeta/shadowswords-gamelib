@@ -4,6 +4,29 @@
 
 
 
+## PS Vita playable: 309 games on the PC and in Big Screen (2026-12-24, host + Big Screen)
+- The owner's 324 NoNpDrm dumps (502 GB on the Programs drive) were never
+  installed in the Linux Vita3K, and ES-DE listed no Vita games. Vita3K
+  only runs decrypted installs, and installing everything would copy
+  ~500 GB onto a drive with 717 GB free.
+- `tools/rv-vita` installs a game the first time it is played (~30 s for
+  2.6 GB; app + update + DLC from the dump folder), then boots it; later
+  launches start at once. RetroVerse installs are marked `.rv-installed`
+  and the least recently played are removed when /home would drop under
+  60 GB free or installs pass 200 GB (saves in ux0/user stay). The dumps
+  are only read.
+- `tools/vita-setup.py`: Vita3K firmware installed from the owner's PUPs
+  (`vita3k --firmware`, 3.73 + fonts), `~/.local/bin/rv-vita`, one
+  `~/Games/vita-launch/<folder name>.psvita` per dump with an app (309), and
+  a `psvita` system in `~/ES-DE/custom_systems/es_systems.xml` (backup
+  `.bak-vita-20261224`).
+- Big Screen (`session.py`): the launch files read-only, Vita firmware
+  read-only, installs shared read-write (installed once for everyone),
+  saves per profile.
+- Checked: Akiba's Trip (US and EU), Arcana Heart 3 (app + 1.02 update),
+  Batman Blackgate (app + update) install and boot on the PC; the EU
+  Akiba's Trip installed and played inside the Big Screen sandbox.
+
 ## Wii U streams at 1080p: graphic packs (2026-12-24, container)
 - The owner's Cemu graphic pack collection (v901, 151 packs, from the
   Programs drive's `Emulators/Nintendo WiiU/graphicPacks`) is copied into

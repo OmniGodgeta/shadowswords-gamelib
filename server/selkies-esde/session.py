@@ -105,6 +105,19 @@ for source in [home / 'Games/roms', home / 'Games/bios', home / '.local/lib/libr
         args += ['--ro-bind', str(source.resolve()), str(source.resolve())]
         if source.is_symlink():
             args += ['--symlink', str(source.resolve()), str(source)]
+# PS Vita (2026-12-24): ~/Games/vita-launch holds one .psvita per dump, and
+# tools/rv-vita installs (decrypts) a game on first play. Firmware is shared
+# read-only and the installs shared read-write, so a game installed from
+# Big Screen is installed for the owner too; saves (ux0/user) stay per profile.
+vita_owner = home / '.local/share/Vita3K/Vita3K'
+vita_mine = profile / '.local/share/Vita3K/Vita3K'
+if (home / 'Games/vita-launch').is_dir() and (vita_owner / 'vs0').is_dir():
+    args += ['--ro-bind', str(home / 'Games/vita-launch'), str(home / 'Games/vita-launch')]
+    for sub, mode in [('os0', '--ro-bind'), ('vs0', '--ro-bind'), ('sa0', '--ro-bind'), ('pd0', '--ro-bind'),
+                      ('ux0/app', '--bind'), ('ux0/patch', '--bind'), ('ux0/addcont', '--bind'), ('ux0/license', '--bind')]:
+        (vita_owner / sub).mkdir(parents=True, exist_ok=True)
+        (vita_mine / sub).mkdir(parents=True, exist_ok=True)
+        args += [mode, str(vita_owner / sub), str(home / '.local/share/Vita3K/Vita3K' / sub)]
 for name in ['downloaded_media', 'themes']:
     source = home / 'ES-DE' / name
     if source.exists():

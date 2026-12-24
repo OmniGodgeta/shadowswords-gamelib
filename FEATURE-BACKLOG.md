@@ -390,6 +390,8 @@ only counts tested systems.
   under Wine:** arcade-style pages, with names from `tools/arcade-meta.py`.
 - **Nokia N-Gage (102), EKA2L1:** feasibility check first.
 - **Atari Jaguar CD (19), BigPEmu:** feasibility check first.
+**Vita done through Big Screen (2026-12-24):** 309 games, installed on
+first play by `tools/rv-vita` (see CHANGELOG); no separate container needed.
 **First slice:** Vita3K. Boot one owned game on the PC under Xvfb on the
 NVIDIA card, then wrap it in a selkies container with save snapshots, which
 RV-05 tools already support by adding a `SYSTEMS` entry.
