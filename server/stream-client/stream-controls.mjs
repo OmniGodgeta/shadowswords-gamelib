@@ -284,9 +284,20 @@ export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragme
     fetch(`${origin}/stream/stats`, {method: 'POST', keepalive, headers: {'content-type': 'application/json', ...(token ? {authorization: `Bearer ${token}`} : {})},
       body: JSON.stringify({sys, job, samples: batch})}).catch(() => {});
   };
+  // The server measures what Selkies can't: the game's own frame rate and the
+  // PC's CPU/GPU load (GET /stream/hoststats, every ~10 s while stats are on).
+  let hostStats = null, hostAt = 0;
+  const pollHost = () => {
+    if (!job || Date.now() - hostAt < 9500) return;
+    hostAt = Date.now();
+    fetch(`${origin}/stream/hoststats?sys=${encodeURIComponent(sys)}&job=${encodeURIComponent(job)}`,
+      {headers: token ? {authorization: `Bearer ${token}`} : {}})
+      .then(r => (r.ok ? r.json() : null)).then(v => { if (v) hostStats = {...v, t: Date.now()}; }).catch(() => {});
+  };
   function onStats(data) {
     if (!hudToggle.box.checked && !autoToggle.box.checked) return;
-    const x = statsSample(data);
+    pollHost();
+    const x = withHost(statsSample(data), hostStats && Date.now() - hostStats.t < 30000 ? hostStats : null);
     const preset = presetNow();
     const cause = videoActive ? streamCause(x, PRESETS[preset]?.fps || 60) : 'ok';
     let autoStep = false;
@@ -299,10 +310,10 @@ export function mountStreamControls({bar, job, origin, sys = 'bigscreen', fragme
     }
     if (hudToggle.box.checked) {
       const f = (v, u) => (v == null ? '–' : `${Math.round(v)}${u}`);
-      hud.textContent = `${f(x.fps, ' fps')} · ${f(x.rtt, ' ms')} · PC ${f(x.cpu, '%')} CPU ${f(x.gpu, '%')} GPU\n${PRESETS[presetNow()]?.name || presetNow()}${autoToggle.box.checked ? ' (auto)' : ''} · ${causeText[cause]}`;
+      hud.textContent = `${f(x.fps, ' fps')} · game ${f(x.gameFps, ' fps')} · ${f(x.rtt, ' ms')} · PC ${f(x.cpu, '%')} CPU ${f(x.gpu, '%')} GPU\n${PRESETS[presetNow()]?.name || presetNow()}${autoToggle.box.checked ? ' (auto)' : ''} · ${causeText[cause]}`;
       hud.hidden = false;
     }
-    samples.push({fps: x.fps, rtt: x.rtt, cpu: x.cpu, gpu: x.gpu, cause, preset: presetNow(), autoStep});
+    samples.push({fps: x.fps, gameFps: x.gameFps, rtt: x.rtt, cpu: x.cpu, gpu: x.gpu, cause, preset: presetNow(), autoStep});
     if (Date.now() - lastSend > 15000 || samples.length >= 20) sendSamples();
   }
   function refreshStats() {
@@ -334,11 +345,21 @@ export function statsSample(data = {}) {
     cpu: cpu || data.cpu?.serverMemoryTotal ? cpu : null, gpu: gpu || data.gpu?.gpuMemoryTotal ? gpu : null,
     underruns: n(data.audioUnderrunSamples) };
 }
+// Server-measured values fill what Selkies reports as zero.
+export function withHost(x, h) {
+  if (!h) return {...x, gameFps: null};
+  return {...x, cpu: x.cpu ?? (Number.isFinite(h.cpu) ? h.cpu : null), gpu: x.gpu ?? (Number.isFinite(h.gpu) ? h.gpu : null),
+    gameFps: Number.isFinite(h.gameFps) ? h.gameFps : null};
+}
 // network: slow round trip; host: the PC is at its limit; emulator: frames are
 // short but neither of those (the game itself runs slow); ok otherwise.
+// gameFps (frames that changed on the PC's screen in one second) only settles
+// a short stream: the game at full speed means the frames are lost on the way.
+// A still screen also counts few frames, so a low gameFps alone means nothing.
 export function streamCause(x, targetFps = 60) {
   if (x.rtt != null && x.rtt > 120) return 'network';
   const short = x.fps != null && x.fps > 0 && x.fps < targetFps * 0.85;
+  if (short && x.gameFps != null && x.gameFps >= targetFps * 0.85) return 'network';
   if (short && ((x.cpu != null && x.cpu >= 90) || (x.gpu != null && x.gpu >= 95))) return 'host';
   if (short && x.rtt != null && x.rtt > 70) return 'network';
   if (short) return 'emulator';

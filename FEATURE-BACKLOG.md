@@ -154,7 +154,8 @@ session on the phone without the owner touching anything.
 - No packet loss: Selkies streams over a WebSocket here (TCP).
 - Left: measure the GC/Xbox lag the owner saw (turn stats on during a real
   phone session over Wi-Fi and read the log line); the host's own emulator
-  fps is not read yet.
+  fps is not read yet. **2026-12-24:** done: the stats bar shows the game's
+  own frame rate and PC CPU/GPU load (`/stream/hoststats`).
 
 ### RV-23: touch controls you can arrange, and a button card per console
 **Outcome:** on-screen controls fit each thumb and each game. Nobody has to

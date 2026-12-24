@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {statsSample, streamCause, autoDecision} from '../server/stream-client/stream-controls.mjs';
+import {statsSample, streamCause, autoDecision, withHost} from '../server/stream-client/stream-controls.mjs';
 
 test('statsSample reads Selkies stats', () => {
   assert.deepEqual(statsSample({clientFps: 59.6, network: {latencyMs: 12}, cpu: {serverCPUUsage: 30, serverMemoryTotal: 64}, gpu: {gpuLoad: 50, gpuMemoryTotal: 12}, audioUnderrunSamples: 0}),
@@ -36,4 +36,17 @@ test('Auto steps back up after 45 s of calm', () => {
   assert.equal(step, null);
   ({step} = autoDecision(st, 'ok', 'lighter', 95000));
   assert.equal(step, 'balanced');
+});
+
+test('host stats: game frame rate settles a short stream, fills CPU/GPU', () => {
+  const full = withHost({fps: 30, rtt: 20, cpu: null, gpu: null}, {gameFps: 60, cpu: 40, gpu: 50});
+  assert.equal(full.cpu, 40); assert.equal(full.gpu, 50); assert.equal(full.gameFps, 60);
+  assert.equal(streamCause(full), 'network');
+  assert.equal(streamCause(withHost({fps: 30, rtt: 20}, {gameFps: 30, cpu: 40, gpu: 50})), 'emulator');
+  assert.equal(streamCause(withHost({fps: 30, rtt: 20}, {gameFps: 30, cpu: 96, gpu: 50})), 'host');
+  // A still screen counts few frames: alone it is not a problem.
+  assert.equal(streamCause(withHost({fps: 60, rtt: 20}, {gameFps: 1})), 'ok');
+  assert.equal(withHost({fps: 60}, null).gameFps, null);
+  // Selkies' own load numbers win when it reports them.
+  assert.equal(withHost({fps: 60, cpu: 70, gpu: 80}, {cpu: 10, gpu: 10}).cpu, 70);
 });

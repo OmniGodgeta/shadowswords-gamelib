@@ -6,6 +6,22 @@
 
 
 
+
+## Stream stats: the game's own frame rate and real PC load (RV-22) (2026-12-24, server + stream overlay)
+- New `GET /stream/hoststats?sys=&job=` (same access rules as
+  `POST /stream/stats`): the server captures one second of the stream
+  display at 60 fps and counts the frames that changed (an idle screen
+  counts 1, glxgears 61), plus host CPU (`/proc/stat`) and the busier
+  NVIDIA card's load. Measured at most every 8 s per container and shared.
+- Stats bar: `60 fps · game 40 fps · 1 ms · PC 24% CPU 21% GPU` (live on
+  Big Screen's menu). CPU/GPU used to show `–` (Selkies reports 0 here).
+- Cause: when the stream is short but the game runs at full speed, it now
+  says network; a still screen's low count alone is never blamed.
+  `stream-sessions.jsonl` lines gain `gameFpsAvg`/`gameFpsMin`.
+- Overlay installed in all 10 containers (`server/stream-client/install.py`),
+  server deployed (live backup in the session scratchpad). Tests:
+  `tools/stream-stats.test.mjs` (5 pass), other stream-controls tests pass.
+
 ## 3.191 — Mega Drive JP (MD+ / 32X+) on Big Screen (2026-12-24)
 - The 147 MD+ and 32X+ games are 7z archives holding the ROM, a .cue and
   the CD-quality soundtrack; RetroArch can't start them from inside the

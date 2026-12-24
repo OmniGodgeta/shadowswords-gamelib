@@ -2376,17 +2376,53 @@ function streamPlayStart(job) {
 }
 function streamPlaySeen(job, t) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.seen = t; saveStreamPlays(); } }
 function streamPlayDone(job) { const p = job && streamPlays.get(job.id); if (p && !p.done) { p.done = Date.now(); saveStreamPlays(); } streamStatsLog(job); }
+// RV-22: what the stats bar can't get from Selkies. The game's own frame
+// rate = frames that changed during one second of the stream display (60 fps
+// capture, small frames, mpdecimate; an idle screen counts 1, glxgears 61).
+// Host CPU from /proc/stat, GPU = the busier NVIDIA card. One measurement per
+// container at most every 8 s, shared by every viewer.
+const hostStatsCache = new Map();
+let cpuPrev = null;
+function hostCpuPercent() {
+  try {
+    const f = fs.readFileSync("/proc/stat", "utf8").split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
+    const idle = f[3] + (f[4] || 0), total = f.reduce((a, b) => a + b, 0);
+    const prev = cpuPrev; cpuPrev = { idle, total };
+    if (!prev || total <= prev.total) return null;
+    return Math.round(100 * (1 - (idle - prev.idle) / (total - prev.total)));
+  } catch { return null; }
+}
+async function streamHostStats(cfg) {
+  const hit = hostStatsCache.get(cfg.container);
+  if (hit && (Date.now() - hit.t < 8000 || hit.pending)) return hit.pending || hit.value;
+  const pending = (async () => {
+    const grab = await dockerCall(["exec", "-e", "DISPLAY=:20", cfg.container, "timeout", "6", "sh", "-c",
+      "g=$(xrandr --current 2>/dev/null | sed -n 's/.*current \\([0-9]*\\) x \\([0-9]*\\).*/\\1x\\2/p'); " +
+      "ffmpeg -nostdin -hide_banner -loglevel error -f x11grab -framerate 60 -video_size ${g:-1280x720} -t 1 -i :20 " +
+      "-vf 'scale=320:-2,mpdecimate=max=0:hi=200:lo=100:frac=0.1' -f framemd5 - | grep -vc '^#'"]);
+    const frames = parseInt(grab.stdout, 10);
+    const gpuTxt = await execText("nvidia-smi", ["--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"], 4000);
+    const gpus = String(gpuTxt || "").split("\n").map((l) => parseInt(l, 10)).filter(Number.isFinite);
+    return { gameFps: Number.isFinite(frames) && frames >= 0 && frames <= 120 ? frames : null,
+      cpu: hostCpuPercent(), gpu: gpus.length ? Math.max(...gpus) : null };
+  })();
+  hostStatsCache.set(cfg.container, { t: Date.now(), pending, value: hit?.value || null });
+  const value = await pending.catch(() => null);
+  hostStatsCache.set(cfg.container, { t: Date.now(), value });
+  return value;
+}
 // RV-22: one line per stream session in DATA/stream-sessions.jsonl, from the
 // samples the stream page sends while its stats are on (POST /stream/stats).
 const STREAM_SESSIONS_LOG = path.join(DATA, "stream-sessions.jsonl");
 function streamStatsAdd(job, x) {
   const num = (v, max) => Number.isFinite(+v) && +v >= 0 && +v <= max ? +v : null;
-  const fps = num(x.fps, 240), rtt = num(x.rtt, 10000), cpu = num(x.cpu, 100), gpu = num(x.gpu, 100);
-  const st = job.stats || (job.stats = { n: 0, fps: 0, fpsMin: null, rtt: 0, rttN: 0, rttMax: 0, cpuMax: 0, gpuMax: 0, causes: {}, presets: {}, autoSteps: 0, device: "" });
+  const fps = num(x.fps, 240), rtt = num(x.rtt, 10000), cpu = num(x.cpu, 100), gpu = num(x.gpu, 100), gameFps = num(x.gameFps, 240);
+  const st = job.stats || (job.stats = { n: 0, fps: 0, fpsMin: null, rtt: 0, rttN: 0, rttMax: 0, cpuMax: 0, gpuMax: 0, game: 0, gameN: 0, gameMin: null, causes: {}, presets: {}, autoSteps: 0, device: "" });
   if (st.n >= 2000) return;
   st.n++;
   if (fps != null) { st.fps += fps; st.fpsMin = st.fpsMin == null ? fps : Math.min(st.fpsMin, fps); }
   if (rtt != null && rtt > 0) { st.rtt += rtt; st.rttN++; st.rttMax = Math.max(st.rttMax, rtt); }
+  if (gameFps != null) { st.game = (st.game || 0) + gameFps; st.gameN = (st.gameN || 0) + 1; st.gameMin = st.gameMin == null ? gameFps : Math.min(st.gameMin, gameFps); }
   if (cpu != null) st.cpuMax = Math.max(st.cpuMax, cpu);
   if (gpu != null) st.gpuMax = Math.max(st.gpuMax, gpu);
   const word = (v) => String(v || "").replace(/[^a-z-]/gi, "").slice(0, 20);
@@ -2402,6 +2438,7 @@ function streamStatsLog(job) {
   const p = streamPlays.get(job.id);
   const line = { at: new Date().toISOString(), sys: job.sys, game: job.name || "", secs: p ? streamPlaySecs(p) : null, device: st.device,
     samples: st.n, fpsAvg: Math.round(st.fps / st.n), fpsMin: st.fpsMin, rttAvg: st.rttN ? Math.round(st.rtt / st.rttN) : null, rttMax: st.rttMax || null,
+    gameFpsAvg: st.gameN ? Math.round(st.game / st.gameN) : null, gameFpsMin: st.gameMin ?? null,
     cpuMax: st.cpuMax, gpuMax: st.gpuMax, causes: st.causes, presets: st.presets, autoSteps: st.autoSteps };
   fs.appendFile(STREAM_SESSIONS_LOG, JSON.stringify(line) + "\n", () => {});
 }
@@ -4560,6 +4597,19 @@ const server = http.createServer(async (req, res) => {
           timeout: 8000, env: { ...process.env, XDG_RUNTIME_DIR: `/run/user/${process.getuid()}`, DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` },
         }, error => jsonRes(res, error ? 503 : 200, error ? { error: "Could not return to ES-DE. Try Exit and start again." } : { ok: true }));
       }).catch(() => jsonRes(res, 400, { error: "Invalid request." }));
+      return;
+    }
+    if (P === "/stream/hoststats" && req.method === "GET") {
+      if (rateLimited(req, res, 30, 60000, "streamhoststats")) return;
+      const sys = String(u0.searchParams.get("sys") || "");
+      const cfg = STREAM_SYSTEMS[sys];
+      const job = cfg && latestStreamJob.get(cfg.container);
+      if (!job || job.id !== u0.searchParams.get("job") || job.stopped) { jsonRes(res, 409, { error: "No such running session." }); return; }
+      if (job.secure) {
+        const access = STREAM_ACCESS.identify(streamTokenFromRequest(req));
+        if (!access || access.session.job !== job.id || access.session.sys !== sys) { jsonRes(res, 403, { error: "Not part of this session." }); return; }
+      }
+      streamHostStats(cfg).then((v) => jsonRes(res, 200, v || {})).catch(() => jsonRes(res, 200, {}));
       return;
     }
     if (P === "/stream/stats" && req.method === "POST") {
