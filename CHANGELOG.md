@@ -13,6 +13,29 @@
 
 
 
+
+## 3.198: TV shows as shows (2026-12-24)
+- Jellyfin (live, not in git): the "Shows" library was a *movies* library,
+  so 1,732 episodes were listed as movies with file names and video-frame
+  pictures. Removed it (with a scan, so the cached items went too) and added
+  it back as TV shows: 14 series, 1,438+ episodes. Six folders had messy
+  names (or matched the wrong show, "DBS" -> "DBS Sparks") and were
+  identified by hand: Dragon Ball Super, Digimon, Beyblade Metal Fight, Game
+  of Thrones, My Hero Academia, Pokémon, Super Dragon Ball Heroes, Tulsa
+  King. Every show has its poster. Folders on disk untouched; watched state
+  for shows reset. Backup of the old library settings:
+  ~/.cache/rv-jf/virtualfolders-backup-20261224.json. Movies: 812 left, 14
+  without a poster (Atari ad clips and an installer's .bin files in Movies/).
+- Movies page is now "Movies & TV": Continue watching includes episodes,
+  "Next up" and a "TV shows" row. A show opens with its overview, season
+  chips and episode list (watched / stopped-at progress), "Play S1 · E1" or
+  the next one to watch; an episode plays in the movie player and the next
+  episode starts by itself, across seasons.
+- Episodes everywhere show the show's poster and read "Show" / "S1 · E3 ·
+  Title". Home gets a "TV shows" shelf; search finds shows too.
+- Server (live): the Jellyfin proxy also allows read-only `Shows/NextUp`
+  and `Shows/<id>/Seasons|Episodes`.
+
 ## 3.197: covers, counts, transitions, faster repeat loads (2026-12-24)
 Owner feedback from testing the app:
 - Recently streamed showed placeholders: entries only kept a name. Art now

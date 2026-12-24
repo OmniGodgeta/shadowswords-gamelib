@@ -2201,3 +2201,19 @@ body.lite .bar::after { animation: none; }
   filter: drop-shadow(0 4px 14px rgba(0,0,0,.6)); }
 .tv-art.has-logo .tv-channel-name { display: none; }
 .tv-art.has-logo .tv-number { position: absolute; top: 10px; left: 12px; font-size: 13px; opacity: .7; }
+
+/* 3.198: a show's seasons + episodes (seriesDetail) */
+.mv-series .mv-body { max-height: min(70vh, 720px); overflow-y: auto; }
+.ep-seasons { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+.ep-seasons button { flex: none; border: 1px solid var(--line, #333); background: transparent; color: var(--muted); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.ep-seasons button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+.ep-list { display: grid; gap: 6px; }
+.ep-row { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; text-align: left; width: 100%; border: 0; border-radius: 10px; background: rgba(255,255,255,.04); color: var(--text); padding: 10px 12px; font: inherit; cursor: pointer; overflow: hidden; transition: background .15s; }
+.ep-row:hover, .ep-row:focus-visible { background: rgba(255,255,255,.1); }
+.ep-row.seen { opacity: .62; }
+.ep-n { font-weight: 800; color: var(--accent); text-align: center; font-variant-numeric: tabular-nums; }
+.ep-t { display: grid; gap: 2px; min-width: 0; }
+.ep-t b { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ep-t small { color: var(--muted); font-size: 12px; }
+.ep-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--p); background: var(--accent); }
+.mv-series .mv-acts { margin-bottom: 14px; }

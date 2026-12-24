@@ -3136,8 +3136,8 @@ async function routeHome() {
     el("h2", { textContent: "Watch & listen" }),
     el("a", { href: "#/media", textContent: "See all ›" }));
   frag.append(loungeHead);
-  const moviesAnchor = el("div");
-  frag.append(moviesAnchor);
+  const moviesAnchor = el("div"), showsAnchor = el("div");
+  frag.append(moviesAnchor, showsAnchor);
   const musicAnchor = el("div");
   frag.append(musicAnchor);
   const tvAnchor = el("div");
@@ -3224,6 +3224,7 @@ async function routeHome() {
     anchor.replaceWith(s);
   };
   homeMoviesShelf().then((s) => placeLounge(s, moviesAnchor));
+  homeShowsShelf().then((s) => placeLounge(s, showsAnchor));
   homeMusicShelf().then((s) => placeLounge(s, musicAnchor));
   liveTvShelf().then((s) => placeLounge(s, tvAnchor));
 }
@@ -3239,6 +3240,15 @@ async function homeMoviesShelf() {
     return shelf({ title: "Movies", count: d.TotalRecordCount || items.length, moreHref: "#/movies",
       note: "From the Jellyfin library on the home server.",
       tiles: items.slice(0, 18).map((it) => movieCard(it)) });
+  } catch { return null; }
+}
+async function homeShowsShelf() {
+  try {
+    const d = await fetch(`${JF}Items?IncludeItemTypes=Series&Recursive=true&SortBy=Random&Limit=18&Fields=ProductionYear,OfficialRating,ChildCount`).then((r) => r.ok ? r.json() : null);
+    const items = d?.Items || [];
+    if (!items.length) return null;
+    return shelf({ title: "TV shows", count: d.TotalRecordCount || items.length, moreHref: "#/movies",
+      tiles: items.map((it) => movieCard(it)) });
   } catch { return null; }
 }
 async function homeMusicShelf() {
@@ -7993,8 +8003,19 @@ function controlsPanel(core, sys) {
 
 /* ---- routes: movies ----------------------------------------- */
 const JF = (SELF_HOSTED ? "" : TS) + "/jellyfin/";
-const jfImg = (it) => it.ImageTags && it.ImageTags.Primary
-  ? `${JF}Items/${it.Id}/Images/Primary?maxWidth=320&tag=${it.ImageTags.Primary}` : null;
+// Episodes show their show's poster (an episode's own picture is a video
+// frame, which is what made the shelves look broken before 3.198).
+const jfImg = (it) => it.Type === "Episode" && it.SeriesId && it.SeriesPrimaryImageTag
+  ? `${JF}Items/${it.SeriesId}/Images/Primary?maxWidth=320&tag=${it.SeriesPrimaryImageTag}`
+  : it.ImageTags && it.ImageTags.Primary
+    ? `${JF}Items/${it.Id}/Images/Primary?maxWidth=320&tag=${it.ImageTags.Primary}` : null;
+const epCode = (e) => [e.ParentIndexNumber != null && `S${e.ParentIndexNumber}`, e.IndexNumber != null && `E${e.IndexNumber}`].filter(Boolean).join(" · ");
+// Title + subtitle for a card or player: an episode reads "Show" / "S1 · E3 · Name".
+function jfLabel(it) {
+  if (it.Type === "Episode") return { t: it.SeriesName || it.Name, s: [epCode(it), it.Name].filter(Boolean).join(" · ") };
+  if (it.Type === "Series") return { t: it.Name, s: [it.ProductionYear, it.ChildCount && `${it.ChildCount} season${it.ChildCount === 1 ? "" : "s"}`, it.OfficialRating].filter(Boolean).join(" · ") };
+  return { t: it.Name, s: [it.ProductionYear, it.OfficialRating].filter(Boolean).join(" · ") };
+}
 const fmtTicks = (t) => { const s = Math.floor(t / 1e7), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
   return (h ? `${h}:${String(m).padStart(2, "0")}` : String(m)) + ":" + String(x).padStart(2, "0"); };
 let _jfUser;
@@ -8022,7 +8043,7 @@ function movieLinkoutPane() {
 // old AVI/MPEG-4 files and HEVC both play in a phone WebView) through the
 // arcade-server proxy, which holds the Jellyfin key. The resume point is
 // saved every 15 s and on close, so "Continue watching" picks it up.
-function moviePlay(full, startTicks = 0) {
+function moviePlay(full, startTicks = 0, { next = null } = {}) {
   document.getElementById("movie-modal")?.remove();
   document.getElementById("tv-player-overlay")?.remove();
   const play = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -8031,13 +8052,14 @@ function moviePlay(full, startTicks = 0) {
     SegmentContainer: "ts", MaxStreamingBitrate: "8000000", AllowVideoStreamCopy: "true", AllowAudioStreamCopy: "true" });
   const src = `${JF}Videos/${full.Id}/master.m3u8?${q}`;
   const video = el("video", { className: "tv-video", controls: true, autoplay: true, playsInline: true });
-  const status = el("div", { className: "hint tv-status", textContent: `Loading ${full.Name}…` });
+  const lbl = jfLabel(full);
+  const status = el("div", { className: "hint tv-status", textContent: `Loading ${lbl.t}…` });
   const o = el("div", { id: "tv-player-overlay", className: "tv-player-overlay movie-player",
     onclick: (e) => { if (e.target === o) close(); } },
     el("div", { className: "tv-player-card" },
       el("div", { className: "tv-player-head" },
-        el("div", {}, el("strong", { textContent: full.Name }),
-          el("div", { className: "hint", textContent: [full.ProductionYear, full.OfficialRating].filter(Boolean).join(" · ") })),
+        el("div", {}, el("strong", { textContent: lbl.t }),
+          el("div", { className: "hint", textContent: lbl.s })),
         el("button", { className: "cc-x", ariaLabel: "Close", textContent: "✕", onclick: () => close() })),
       video, status));
   let hls = null, dead = false, timer = 0;
@@ -8060,7 +8082,14 @@ function moviePlay(full, startTicks = 0) {
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   video.onplaying = () => { if (!dead) { status.textContent = ""; status.classList.remove("bad"); } };
-  video.onerror = () => { if (!dead) { status.textContent = "This movie couldn't start. Try again in a moment."; status.classList.add("bad"); } };
+  video.onerror = () => { if (!dead) { status.textContent = "This video couldn't start. Try again in a moment."; status.classList.add("bad"); } };
+  // Shows: the next episode starts by itself (next() resolves it, or null).
+  video.onended = async () => {
+    if (dead || !next) return;
+    const n = await Promise.resolve(next()).catch(() => null);
+    if (dead || !n) return;
+    report({ stop: true, played: true }); close(); moviePlay(n.ep, 0, { next: n.next });
+  };
   video.onloadedmetadata = () => { if (!hls && startSecs > 0) video.currentTime = startSecs; };
   loadHls().then((Hls) => {
     if (dead) return;
@@ -8078,12 +8107,14 @@ function moviePlay(full, startTicks = 0) {
 function movieCard(it) {
   const art = el("div", { className: "tile-art" });
   const src = jfImg(it);
-  if (src) art.append(el("img", { src, loading: "lazy", alt: it.Name }));
+  if (src) art.append(el("img", { src, loading: "lazy", alt: it.SeriesName || it.Name }));
   else art.append(el("div", { className: "ph", textContent: it.Name }));
-  const a = el("a", { className: "tile wide", href: "javascript:void 0", onclick: () => movieDetail(it) }, art,
+  const lbl = jfLabel(it);
+  const a = el("a", { className: "tile wide", href: "javascript:void 0",
+    onclick: () => it.Type === "Series" ? seriesDetail(it) : movieDetail(it) }, art,
     el("div", { className: "tile-cap" },
-      el("div", { className: "t", textContent: it.Name }),
-      el("div", { className: "s", textContent: [it.ProductionYear, it.OfficialRating].filter(Boolean).join(" · ") })));
+      el("div", { className: "t", textContent: lbl.t }),
+      el("div", { className: "s", textContent: lbl.s })));
   return a;
 }
 async function movieDetail(it) {
@@ -8098,7 +8129,8 @@ async function movieDetail(it) {
       back && el("div", { className: "mv-back", style: `background-image:url("${back}")` }),
       el("button", { className: "mv-x", textContent: "✕", onclick: () => o.remove() }),
       el("div", { className: "mv-body" },
-        el("h2", { textContent: full.Name }),
+        el("h2", { textContent: jfLabel(full).t }),
+        full.Type === "Episode" && el("div", { className: "mv-meta", textContent: jfLabel(full).s }),
         el("div", { className: "mv-meta", textContent: [full.ProductionYear,
           full.RunTimeTicks && Math.round(full.RunTimeTicks / 600000000) + " min",
           (full.Genres || []).slice(0, 3).join(", "), full.OfficialRating].filter(Boolean).join("  ·  ") }),
@@ -8110,10 +8142,74 @@ async function movieDetail(it) {
   uiRoot().append(o);
 }
 
+// A show: its seasons as chips, the episodes of the chosen season as a list.
+// Opens on the season of the next episode to watch. Playing an episode goes
+// on to the next one by itself, across seasons.
+async function seriesDetail(it) {
+  document.getElementById("movie-modal")?.remove();
+  const uid = await jfUser();
+  const uq = uid ? `UserId=${uid}&` : "";
+  const [full, seasons, nextUp] = await Promise.all([
+    fetch(uid ? `${JF}Users/${uid}/Items/${it.Id}` : `${JF}Items/${it.Id}`).then((r) => r.ok ? r.json() : it).catch(() => it),
+    fetch(`${JF}Shows/${it.Id}/Seasons?${uq}Fields=ItemCounts`).then((r) => r.json()).then((d) => d.Items || []).catch(() => []),
+    uid ? fetch(`${JF}Shows/NextUp?UserId=${uid}&SeriesId=${it.Id}&Limit=1`).then((r) => r.json()).then((d) => (d.Items || [])[0]).catch(() => null) : null,
+  ]);
+  const epCache = new Map();
+  const episodes = (sid) => epCache.get(sid) || (epCache.set(sid, fetch(`${JF}Shows/${it.Id}/Episodes?${uq}SeasonId=${sid}&Fields=Overview`)
+    .then((r) => r.json()).then((d) => d.Items || []).catch(() => [])), epCache.get(sid));
+  // next(ep): the episode after it, then the next season's first.
+  const after = (ep) => async () => {
+    const si = seasons.findIndex((x) => x.Id === ep.SeasonId);
+    const list = await episodes(ep.SeasonId), i = list.findIndex((x) => x.Id === ep.Id);
+    let n = list[i + 1];
+    if (!n && si >= 0 && seasons[si + 1]) n = (await episodes(seasons[si + 1].Id))[0];
+    return n ? { ep: n, next: after(n) } : null;
+  };
+  const playEp = (ep) => moviePlay(ep, ep.UserData?.PlaybackPositionTicks || 0, { next: after(ep) });
+  const back = full.BackdropImageTags && full.BackdropImageTags[0]
+    ? `${JF}Items/${full.Id}/Images/Backdrop/0?maxWidth=1200&tag=${full.BackdropImageTags[0]}` : jfImg(full);
+  const list = el("div", { className: "ep-list" });
+  const chips = el("div", { className: "ep-seasons", role: "tablist" });
+  const showSeason = async (sea) => {
+    chips.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.id === sea.Id)));
+    list.replaceChildren(spinnerEl());
+    const eps = await episodes(sea.Id);
+    list.replaceChildren(...eps.map((ep) => {
+      const pos = ep.UserData?.PlaybackPositionTicks || 0, dur = ep.RunTimeTicks || 0;
+      return el("button", { className: "ep-row" + (ep.UserData?.Played ? " seen" : ""), onclick: () => playEp(ep) },
+        el("span", { className: "ep-n", textContent: ep.IndexNumber ?? "•" }),
+        el("span", { className: "ep-t" }, el("b", { textContent: ep.Name }),
+          el("small", { textContent: [dur && Math.round(dur / 600000000) + " min", ep.UserData?.Played && "watched",
+            pos > 0 && `stopped at ${fmtTicks(pos)}`].filter(Boolean).join(" · ") })),
+        pos > 0 && dur > 0 && el("i", { className: "ep-prog", style: `--p:${Math.min(100, pos / dur * 100).toFixed(1)}%` }));
+    }));
+    if (!eps.length) list.replaceChildren(el("p", { className: "hint", textContent: "No episodes found in this season." }));
+  };
+  seasons.forEach((sea) => chips.append(el("button", { role: "tab", textContent: sea.Name, dataset: { id: sea.Id }, onclick: () => showSeason(sea) })));
+  const o = el("div", { id: "movie-modal", role: "dialog", ariaModal: "true", tabIndex: -1,
+    onclick: (e) => { if (e.target.id === "movie-modal") o.remove(); } },
+    el("div", { className: "mv-card mv-series" },
+      back && el("div", { className: "mv-back", style: `background-image:url("${back}")` }),
+      el("button", { className: "mv-x", textContent: "✕", onclick: () => o.remove() }),
+      el("div", { className: "mv-body" },
+        el("h2", { textContent: full.Name }),
+        el("div", { className: "mv-meta", textContent: [full.ProductionYear, `${seasons.length} season${seasons.length === 1 ? "" : "s"}`,
+          (full.Genres || []).slice(0, 3).join(", "), full.OfficialRating].filter(Boolean).join("  ·  ") }),
+        full.Overview && el("p", { className: "mv-ov", textContent: full.Overview }),
+        nextUp && el("div", { className: "mv-acts" }, el("button", { className: "btn btn-primary",
+          textContent: `▶ ${nextUp.UserData?.PlaybackPositionTicks ? "Resume" : "Play"} ${epCode(nextUp)}`, onclick: () => playEp(nextUp) })),
+        seasons.length > 1 && chips, list)));
+  uiRoot().append(o);
+  o.addEventListener("keydown", (e) => { if (e.key === "Escape") o.remove(); });
+  o.focus();
+  const start = (nextUp && seasons.find((x) => x.Id === nextUp.SeasonId)) || seasons[0];
+  if (start) showSeason(start); else list.replaceChildren(el("p", { className: "hint", textContent: "No episodes found for this show." }));
+}
+
 async function routeMovies() {
   const token = ++state.render;
   spinner();
-  document.title = "Movies — RetroVerse";
+  document.title = "Movies & TV — RetroVerse";
   const probe = await fetch(`${JF}Items?IncludeItemTypes=Movie&Recursive=true&Limit=0&EnableTotalRecordCount=true`)
     .then((r) => r.ok ? r.json() : null).catch(() => null);
   if (token !== state.render) return;
@@ -8146,11 +8242,13 @@ async function routeMovies() {
   (async () => {
     const uid = await jfUser();
     const frag2 = document.createDocumentFragment();
-    if (uid) {
-      const cw = await movieShelf("Continue watching",
-        `${JF}Users/${uid}/Items/Resume?IncludeItemTypes=Movie&Limit=20&Fields=ProductionYear,OfficialRating&EnableImageTypes=Primary`);
-      if (cw) frag2.append(cw);
-    }
+    const [cw, nu, tv] = await Promise.all([
+      uid && movieShelf("Continue watching",
+        `${JF}Users/${uid}/Items/Resume?IncludeItemTypes=Movie,Episode&Limit=20&Fields=ProductionYear,OfficialRating&EnableImageTypes=Primary`),
+      uid && movieShelf("Next up", `${JF}Shows/NextUp?UserId=${uid}&Limit=20`),
+      movieShelf("TV shows", `${JF}Items?IncludeItemTypes=Series&Recursive=true&SortBy=SortName&Limit=60&Fields=ProductionYear,OfficialRating,ChildCount`),
+    ]);
+    for (const x of [cw, nu, tv]) if (x) frag2.append(x);
     const la = await movieShelf("Just added",
       `${JF}Items?IncludeItemTypes=Movie&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=20&Fields=ProductionYear,OfficialRating`);
     if (la) frag2.append(la);
@@ -10162,13 +10260,13 @@ async function routeSearch(qRaw) {
   }
 
   // also search movies (best-effort); not for kids accounts (RV-37)
-  if (!kidLib()) fetch(`${JF}Items?IncludeItemTypes=Movie&Recursive=true&SearchTerm=${encodeURIComponent(q)}&Limit=12&Fields=ProductionYear,OfficialRating`)
+  if (!kidLib()) fetch(`${JF}Items?IncludeItemTypes=Movie,Series&Recursive=true&SearchTerm=${encodeURIComponent(q)}&Limit=12&Fields=ProductionYear,OfficialRating,ChildCount`)
     .then((r) => r.json()).then((d) => {
       if (token !== state.render || !d.Items || !d.Items.length) return;
       const grid = el("div", { className: "tile-grid" });
       d.Items.forEach((it) => grid.append(movieCard(it)));
       mvBox.replaceChildren(el("section", { className: "shelf", style: "padding:22px 0 0" },
-        el("div", { className: "shelf-head" }, el("h2", { textContent: `Movies — “${qRaw}”` }),
+        el("div", { className: "shelf-head" }, el("h2", { textContent: `Movies & TV — “${qRaw}”` }),
           el("span", { className: "count", textContent: `${d.Items.length}` }))), grid);
     }).catch(() => {});
 }

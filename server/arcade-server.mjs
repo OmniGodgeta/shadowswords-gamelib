@@ -3811,12 +3811,13 @@ async function discordInfo(req, res) {
 // Jellyfin 12 accepts only the Authorization header (X-Emby-Token and
 // ?api_key= now get 401). Responses are piped, not buffered, so HLS segments
 // and ranged video reads start at once and memory stays flat.
-const JF_ONLY_GET = /^(Users(\/[^/]+\/Items(\/Resume|\/[^/]+)?)?|Items(\/[^/]+(\/Images\/.+|\/PlaybackInfo)?)?|Genres|Videos\/[^/]+\/.+|Audio\/[^/]+\/.+|System\/Info\/Public)$/;
+const JF_ONLY_GET = /^(Users(\/[^/]+\/Items(\/Resume|\/[^/]+)?)?|Items(\/[^/]+(\/Images\/.+|\/PlaybackInfo)?)?|Genres|Shows\/(NextUp|[0-9a-f]{32}\/(Seasons|Episodes))|Videos\/[^/]+\/.+|Audio\/[^/]+\/.+|System\/Info\/Public)$/;
 async function jellyfinProxy(req, res, rest, u) {
   const base = cfg().jellyfinUrl || "http://127.0.0.1:8096";
   const key = cfg().jellyfinKey;
   if (!key) return jsonRes(res, 501, { error: "jellyfin not configured" });
-  // The server key is an admin key: expose only what the Movies page reads.
+  // The server key is an admin key: expose only what the Movies page reads
+  // (and, since 3.198, TV: next up, a show's seasons and episodes).
   if (!JF_ONLY_GET.test(rest) || rest.includes("..")) { res.writeHead(404, CORS).end(); return; }
   const target = base.replace(/\/$/, "") + "/" + rest + (u.search || "");
   const ac = new AbortController();
