@@ -532,8 +532,13 @@ browser as the owner: the dialog says "The PC is busy: …" with Start anyway.
 ## Smaller leftovers from v1 (added 2026-12-23)
 
 Each one was open in the archived roadmap and wasn't listed above.
-- **Arcade multiplayer (RV-12):** not yet seen: a coin on a non-free-play
-  NAOMI/Atomiswave game, a 4-player Atomiswave title, and the D-pad in game.
+- **Arcade multiplayer (RV-12):** 2026-12-24 checks on the streamed seats
+  (virtual pad, owner as Player 1): Metal Slug 6 (Atomiswave) Start → Mode
+  Select → Soldier Select → Mission 1, A shoots, **D-pad walks in game**;
+  MvC2 (NAOMI) reaches character select. **Coins:** Flycast forces free play
+  (`ForceFreePlay`, on by default, both games show FREE PLAY), so no stream
+  needs coins and Back = Coin is harmless; nothing more to test. Still open:
+  a 4th seat on a 4-player game (Power Stone 2; seats 2 and 3 already proven).
 - **Arcade names and sets (RV-16):** 693 incomplete sets need replacing (owner's
   downloads, `ARCADE-ROMSET-AUDIT.md`, `tools/arcade-incoming-prompt.md`).
   MAME tiles have no box art yet.
