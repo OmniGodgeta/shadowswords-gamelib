@@ -501,7 +501,8 @@ graphics level automatically when there's room for the game but not for
 Maximum. Folds in the old "VRAM guard" leftover from the PC games item.
 **Status (2026-12-24, 3.187):** done (see CHANGELOG): VRAM per card, AI
 model, stream count and CPU load; reasons shown; owner Start anyway /
-Unload the AI model and start; graphics drop to default when tight.
+Unload the AI model and start; graphics drop to default when tight. Checked in a
+browser as the owner: the dialog says "The PC is busy: …" with Start anyway.
 
 ---
 
@@ -534,9 +535,10 @@ Each one was open in the archived roadmap and wasn't listed above.
   MAME tiles have no box art yet.
 - **Music (RV-14):** Bob Marley has no cover art. ~~Halo .rar~~ extracted
   2026-12-24 (19 albums); the MGS folder is empty.
-- **PC games (RV-17):** Geometry Wars 3 with several seats, heavier games
-  (check VRAM before each), a 1280×720 window mode, and a VRAM guard before
-  launch.
+- **PC games (RV-17):** Geometry Wars 3 with several seats and more games
+  (owner picks which Steam games). ~~1280×720 mode~~ (session.py sets it),
+  ~~VRAM guard~~ (RV-38) done. Native OpenGL games (Factorio, KSP) could
+  now render on the GPU through VirtualGL instead of being left out.
 - ~~Browser saves (RV-05)~~: 3.178 proved GBA, N64, PS1 and Genesis across
   two devices, and saves now load by themselves on a new device. DS unproven.
 - **Keyboard on streams:** computer games (CPC, BBC, Apple II, X68000…) ask
