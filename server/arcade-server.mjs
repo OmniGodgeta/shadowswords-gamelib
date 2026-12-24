@@ -1697,7 +1697,11 @@ const SESSION_ENV =
   "export SHARUN_ALLOW_LD_PRELOAD=1 " +
   "LD_PRELOAD=/usr/lib/x86_64-linux-gnu/selkies_input_interposer.so:/usr/lib/x86_64-linux-gnu/libudev.so.1.0.0-fake " +
   "PULSE_SERVER=unix:/tmp/runtime-ubuntu/pulse/native XDG_RUNTIME_DIR=/tmp/runtime-ubuntu " +
-  "PIPEWIRE_RUNTIME_DIR=/tmp/runtime-ubuntu; ";
+  "PIPEWIRE_RUNTIME_DIR=/tmp/runtime-ubuntu " +
+  // 2026-12-24: the containers' X display gives glvnd no vendor hint, so
+  // plain OpenGL fell back to Mesa llvmpipe (CPU). Emulators mostly draw
+  // with Vulkan or VirtualGL already; this makes every GL path use NVIDIA.
+  "__GLX_VENDOR_LIBRARY_NAME=nvidia; ";
 const STREAM_SYSTEMS = {
   bigscreen: {
     container: "selkies-esde", hostPort: 8102, hostSession: true,
@@ -3295,8 +3299,21 @@ function playStats(req, res) {
     sys: x.sys || null, file: x.file || null,
     watch: x.watch || null, netplay: !!x.netplay && roomLive(x.room), room: roomLive(x.room) ? (x.room || null) : null, idle: !x.game,
   });
-  jsonRes(res, 200, { top, trending, reported, playingNow: playing.length,
-    nowPlaying: playing.map(pack).slice(0, 16),
+  // 2026-12-24: games streamed from this PC run in their own page, which
+  // reports no presence, so a running stream never showed on Home. List
+  // each running stream with its party code: Watch joins that party as a
+  // watcher (the stream itself still checks party membership).
+  const streams = [];
+  for (const job of latestStreamJob.values()) {
+    if (!job || job.phase !== "running" || job.stopped || job.stopping) continue;
+    const np = streamNowPlaying[STREAM_SYSTEMS[job.sys]?.container];
+    if (!np || playing.some((x) => x.game === np.name && x.sys === job.sys)) continue;
+    streams.push({ cid: null, uid: null, who: np.who || "Someone", uname: null, game: np.name, sys: job.sys,
+      file: null, watch: null, netplay: false, room: null, idle: false, stream: true,
+      party: job.partyId && PARTY.has(job.partyId) ? job.partyId : null });
+  }
+  jsonRes(res, 200, { top, trending, reported, playingNow: playing.length + streams.length,
+    nowPlaying: [...streams, ...playing.map(pack)].slice(0, 16),
     online: live.map(pack).slice(0, 40) });
 }
 
@@ -3314,6 +3331,8 @@ async function playInvite(req, res) {
     sys: b.sys, file: b.file, name: b.name || b.file,
     watch: b.watch || null, room: b.room || null, np: b.np !== false,
     party: (typeof b.party === "string" && /^[0-9a-f]{4,32}$/i.test(b.party)) ? b.party : null,
+    // "stream": a friend asks the player to turn on their watch party.
+    kind: b.kind === "stream" ? "stream" : null,
     at: now(),
   };
   s.invites.push(inv);

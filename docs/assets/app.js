@@ -2858,6 +2858,32 @@ function familyBlock(f, { play = false, offline = {} } = {}) {
       ...f.systems.map((s) => consoleTile(s, { play, offline: offline[s.id] || 0 }))));
 }
 
+// A game streamed from the PC: join the streamer's party as a watcher, then
+// open the stream (the stream checks party membership).
+async function watchLiveStream(x) {
+  if (!x.party) { toast(`${x.who} hasn't started a party for this stream yet`); return; }
+  if (PARTY.id !== x.party) {
+    await partyJoinByCode(x.party, true);
+    if (PARTY.id !== x.party) return;
+  }
+  openStreamTicket(x.sys);
+}
+async function askToStream(x) {
+  try {
+    const r = await fetch(`${API}/play/invite`, { method: "POST", headers: { "content-type": "application/json", ...authHdr() },
+      body: JSON.stringify({ to: x.cid, toUser: x.uid || null, from: CID, fromName: AUTH.user?.display || prefs().netplayName || "A friend",
+        sys: x.sys, file: x.file, name: x.game, kind: "stream" }) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    toast(`Asked ${x.who} to let you watch`);
+  } catch (e) { toast(`Couldn't send the request: ${e?.message || "server unavailable"}`); }
+}
+// Watch / Ask to stream buttons for one live player (Home, Play, party list).
+function liveWatchActs(x) {
+  if (x.stream) return [el("button", { className: "btn btn-primary sm", textContent: "Watch", onclick: () => watchLiveStream(x) })];
+  if (x.watch) return [el("a", { className: "btn btn-ghost sm", href: `#/watch/${x.watch}`, textContent: "Watch" })];
+  if (x.cid && x.cid !== CID && x.sys && x.file) return [el("button", { className: "btn btn-ghost sm", textContent: "Ask to stream", onclick: (e) => { e.currentTarget.disabled = true; askToStream(x); } })];
+  return [];
+}
 function livePeopleShelf(live, title = "On the floor") {
   const cards = live.map((x) => {
     const playHref = x.sys && x.file
@@ -2865,14 +2891,14 @@ function livePeopleShelf(live, title = "On the floor") {
     return el("div", { className: "live-card" },
       el("div", { className: "live-who" }, el("span", { className: "live-dot" }), x.who),
       el("div", { className: "live-game", textContent: x.game }),
-      el("div", { className: "live-sys", textContent: x.sys ? sysName(x.sys) : "" }),
+      el("div", { className: "live-sys", textContent: (x.sys ? sysName(x.sys) : "") + (x.stream ? " · streamed from the PC" : "") }),
       el("div", { className: "live-acts" },
-        el("a", { className: "btn btn-primary sm", href: playHref,
+        x.stream ? null : el("a", { className: "btn btn-primary sm", href: playHref,
           onclick: x.netplay && x.room ? (e) => { if (joinPresence(x)) e.preventDefault(); } : null,
           textContent: x.netplay && x.room ? "Join as P2" : "Play too" }),
-        // Only offer Watch when the player is actually streaming; a dead
-        // "Watch unavailable" button was confusing.
-        x.watch ? el("a", { className: "btn btn-ghost sm", href: `#/watch/${x.watch}`, textContent: "Watch" }) : null));
+        // Watch only when the player is actually streaming (a dead "Watch
+        // unavailable" button was confusing); otherwise offer to ask.
+        ...liveWatchActs(x)));
   });
   return el("section", { className: "shelf" },
     el("div", { className: "shelf-head" },
@@ -4018,7 +4044,8 @@ function playStream(c) {
 
 // Watch & listen (RV-13; replaces the Lounge). The Lounge chat moved to #/chat.
 async function routeMedia() {
-  ++state.render;
+  const token = ++state.render;
+  const liveAnchor = el("div");
   document.title = "Watch & listen — RetroVerse";
   const card = (href, k, icon, title, sub) => el("a", { className: "lounge-card", href, dataset: { k } },
     el("div", { className: "lg-k", textContent: icon }),
@@ -4030,7 +4057,15 @@ async function routeMedia() {
     el("div", { className: "lounge-grid" },
       card("#/movies", "movies", "🎬", "Movies", "The Jellyfin library — popcorn, couch, dim the scanlines."),
       card("#/music", "music", "🎧", "Music", "Albums on the home server. Plays in the background while you browse."),
-      card("#/tv", "tv", "📺", "Live TV", "News and public channels."))));
+      card("#/tv", "tv", "📺", "Live TV", "News and public channels.")),
+    liveAnchor));
+  // Friends playing right now: Watch a stream, or ask them to share.
+  fetch(`${API}/play/stats`, { cache: "no-store" }).then((r) => r.json()).then((ps) => {
+    if (token !== state.render) return;
+    const live = ((ps && ps.nowPlaying) || []).filter((x) => x.cid !== CID);
+    liveAnchor.replaceWith(live.length ? livePeopleShelf(live, "Playing now")
+      : el("p", { className: "hint", style: "margin-top:22px", textContent: "Nobody is playing right now. When friends play or stream, they show up here." }));
+  }).catch(() => liveAnchor.remove());
 }
 async function routeChat() {
   ++state.render;
@@ -4773,8 +4808,8 @@ function openPartyChat() {
             : el("strong", { textContent: x.who || "Someone" }),
           el("small", { textContent: `${x.game || "Playing"}${x.netplay ? " · room open" : ""}` })),
         el("div", { className: "party-friend-actions" },
-          join,
-          x.watch ? el("a", { className: "btn btn-ghost sm", href: `#/watch/${x.watch}`, textContent: "Watch" }) : null));
+          x.stream ? null : join,
+          ...liveWatchActs(x)));
       friends.append(row);
     }
       if (partyChatPanel?.isConnected) friendTimer = setTimeout(drawFriends, 5000);
@@ -7025,7 +7060,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     watchBtn.hidden = false;
     // Start (or re-copy) the watch party. `silent` skips the clipboard/toast so
     // a host can be watchable without the user pressing anything.
-    const startWatchParty = async (silent) => {
+    const startWatchParty = window.__startWatchParty = async (silent) => {
       if (window.__watchId) {
         if (!silent) {
           try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#/watch/${window.__watchId}`); } catch { /* */ }
@@ -7207,7 +7242,7 @@ function emuCleanup() {
   clearInterval(window.__watchT); clearInterval(window.__npSnapT); clearInterval(window.__ejsBarT);
   if (window.__watchId) fetch(`${API}/watch/${window.__watchId}`, { method: "DELETE", keepalive: true }).catch(() => {});
   try { wnpStop(); } catch { /* */ }
-  window.__watchId = null; window.__inNetplay = false; window.__npRoom = null;
+  window.__watchId = null; window.__startWatchParty = null; window.__inNetplay = false; window.__npRoom = null;
   try { delete window.__playPing; } catch { /* */ }
   try { delete window.__sswStartWatch; } catch { window.__sswStartWatch = null; }
   try { delete window.__sswShowChrome; } catch { /* */ }
@@ -7341,6 +7376,23 @@ function ackInvite(id) {
 }
 function showInvite(inv) {
   if (document.getElementById("invite-overlay")) return;
+  if (inv.kind === "stream") {
+    const o = el("div", { id: "invite-overlay", className: "help-overlay", onclick: (e) => { if (e.target.id === "invite-overlay") { o.remove(); ackInvite(inv.id); } } },
+      el("div", { className: "help-card" },
+        el("h3", { textContent: "Someone wants to watch" }),
+        el("p", { textContent: `${inv.fromName || "A friend"} would like to watch you play ${inv.name || "your game"}.` }),
+        el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:12px" },
+          el("button", { className: "btn btn-primary", textContent: "Let them watch",
+            onclick: async () => {
+              o.remove(); ackInvite(inv.id);
+              if (!window.__startWatchParty) { toast("Open your game first, then press Watch in its menu"); return; }
+              try { await window.__startWatchParty(true); toast("You're live — friends can watch from Home"); }
+              catch { toast("Couldn't start sharing — try Watch in the game menu"); }
+            } }),
+          el("button", { className: "btn btn-ghost", textContent: "Not now", onclick: () => { ackInvite(inv.id); o.remove(); } }))));
+    uiRoot().append(o);
+    return;
+  }
   const o = el("div", { id: "invite-overlay", className: "help-overlay", onclick: (e) => { if (e.target.id === "invite-overlay") { o.remove(); ackInvite(inv.id); } } },
     el("div", { className: "help-card" },
       el("h3", { textContent: "You're invited" }),

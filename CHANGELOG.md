@@ -4,6 +4,19 @@
 
 
 
+## 3.184 — streams show on Home; Watch & listen lists players; Ask to stream; streams on the GPU (2026-12-24)
+- **A game streamed from the PC never showed on Home**: the stream page
+  reports no presence. `/play/stats` now adds every running stream (who,
+  game, console, party code) to `nowPlaying`. Its card says "streamed from
+  the PC" and **Watch** joins the streamer's party as a watcher, then opens
+  the stream.
+- **Watch & listen** now lists everyone playing. Players who aren't sharing
+  get **Ask to stream**: they see "Someone wants to watch" with "Let them
+  watch", which turns on their watch party (invite `kind: "stream"`).
+- **Every stream launch sets `__GLX_VENDOR_LIBRARY_NAME=nvidia`**: in all
+  ten stream containers plain OpenGL resolved to Mesa llvmpipe (CPU).
+  Vulkan and VirtualGL paths were already on the GPU; GL ones now are too.
+
 ## Big Screen is your own ES-DE, on the GPU; Switch speed fix (2026-12-24, server side)
 - **Big Screen drew everything on the CPU** (Mesa llvmpipe): the sandbox
   bound no GPU device nodes and its cleared environment lost
