@@ -175,6 +175,17 @@ function gfxResFor(sys) {
 function saveGfxRes(sys, val) { const s = LS.get("gfxRes", null) || {}; s[sys] = val; LS.set("gfxRes", s); }
 function gfxCoreOptions(sys) {
   const res = gfxResFor(sys);
+  // 2026-12-24: "Mario Kart 64 lags in picture and sound" on Android. A
+  // phone can't keep up with mupen64plus copying every frame's colour and
+  // depth buffers back into emulated RAM (needed only for effects such as
+  // Pokémon Snap's camera); slowdown also starves the audio. Phones skip
+  // both copies and multisampling; PCs keep the accurate defaults.
+  if (sys === "n64" && (IN_APP || /Android|iPhone|iPad/i.test(navigator.userAgent))) return {
+    "mupen64plus-EnableCopyColorToRDRAM": "Off",
+    "mupen64plus-EnableCopyDepthToRDRAM": "Off",
+    "mupen64plus-MultiSampling": "0",
+    ...(res === "2x" ? { "mupen64plus-43screensize": "640x480" } : {}),
+  };
   if (sys === "n64" && res === "2x") return { "mupen64plus-43screensize": "640x480" };
   if (sys === "n64" && res === "4x") return { "mupen64plus-43screensize": "1280x960" };
   if (sys === "psx" && res !== "native") return {

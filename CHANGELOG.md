@@ -4,6 +4,15 @@
 
 
 
+## 3.186 — N64 lighter on phones (2026-12-24)
+- "Mario Kart 64 lags in picture and sound" on Android: on phones (the app
+  or an Android/iOS browser) N64 now starts with mupen64plus's colour and
+  depth buffer copies to RDRAM off and no multisampling. Those copies run
+  every frame and only matter for a few effects (e.g. Pokémon Snap's
+  camera); slowdown also starved the audio. Phones never get the 4×
+  internal resolution (2× is kept if chosen). PCs keep the accurate
+  defaults. Option names and the `Off` value checked in the cached core.
+
 ## PS2 at full speed: OpenGL on the idle RTX 3070; emulators on performance cores (2026-12-24, server + containers)
 - **PS2 lag was the graphics card, not the CPU.** Every stream emulator
   drew on the RTX 5070 (Vulkan's first device), the card the desktop and
