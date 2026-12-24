@@ -7,6 +7,18 @@
 
 
 
+
+## PS2 streams: widescreen patches (RV-09) (2026-12-24, server side)
+- The PS2 stream's own PCSX2.ini (copied from the desktop's at each launch)
+  now turns on PCSX2's bundled widescreen and no-interlacing patches. Phones
+  are 16:9: a patched game draws true 16:9 instead of a stretched 4:3. The
+  picture stays on Stretch, so games without a patch look as before (tried
+  "Auto 4:3/3:2" first: the owner's French Burnout 3 has no patch and got
+  black bars). The desktop PCSX2 is unchanged.
+- 162 of the owner's 185 PS2 games (by serial) have a patch file, and 54 of
+  the first 60 checked have a 16:9 one (the CRC must match the copy).
+  Checked: Dark Cloud 2 (`Enabled patch: Widescreen 16:9`, full-width title).
+
 ## Stream stats: the game's own frame rate and real PC load (RV-22) (2026-12-24, server + stream overlay)
 - New `GET /stream/hoststats?sys=&job=` (same access rules as
   `POST /stream/stats`): the server captures one second of the stream

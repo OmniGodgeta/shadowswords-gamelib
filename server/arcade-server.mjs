@@ -2073,7 +2073,13 @@ const PCSX2_STREAM_SETUP = (() => {
   const links = ["bios", "cache", "cheats", "covers", "gamesettings", "inputprofiles", "logs", "memcards", "patches", "resources", "snaps", "textures", "videos"];
   return `mkdir -p ${own}/inis ${own}/sstates && ` +
     links.map((d) => `ln -sfn ${shared}/${d} ${own}/${d}`).join(" && ") +
-    ` && cp ${shared}/inis/PCSX2.ini ${own}/inis/PCSX2.ini && sed -i -e 's/^SaveStateOnShutdown = .*/SaveStateOnShutdown = true/' -e 's/^ConfirmShutdown = .*/ConfirmShutdown = false/' ${own}/inis/PCSX2.ini` +
+    ` && cp ${shared}/inis/PCSX2.ini ${own}/inis/PCSX2.ini && sed -i -e 's/^SaveStateOnShutdown = .*/SaveStateOnShutdown = true/' -e 's/^ConfirmShutdown = .*/ConfirmShutdown = false/' ` +
+    // Phones are 16:9: PCSX2's bundled widescreen patches where a game has
+    // one (true 16:9 instead of a stretched 4:3; the picture stays on
+    // Stretch, so games without a patch look as before), and no-interlacing
+    // patches against shimmer. Stream copy only; the desktop PCSX2 is unchanged.
+    `-e 's/^EnableWideScreenPatches = .*/EnableWideScreenPatches = true/' -e 's/^EnableNoInterlacingPatches = .*/EnableNoInterlacingPatches = true/' ` +
+    `${own}/inis/PCSX2.ini` +
     "; ";
 })();
 // When a game stops, its state is kept on this PC per account and game:
