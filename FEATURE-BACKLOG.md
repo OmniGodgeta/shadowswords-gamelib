@@ -537,8 +537,10 @@ Each one was open in the archived roadmap and wasn't listed above.
   Select → Soldier Select → Mission 1, A shoots, **D-pad walks in game**;
   MvC2 (NAOMI) reaches character select. **Coins:** Flycast forces free play
   (`ForceFreePlay`, on by default, both games show FREE PLAY), so no stream
-  needs coins and Back = Coin is harmless; nothing more to test. Still open:
-  a 4th seat on a 4-player game (Power Stone 2; seats 2 and 3 already proven).
+  needs coins and Back = Coin is harmless; nothing more to test. **4 seats:**
+  Power Stone 2 with three friends (`FOURTH=1` in `tools/stream-handoff-e2e.mjs`):
+  seats 2, 3 and 4 each joined as their own player ("NEW CHALLENGER", 3P/4P
+  cursors). **RV-12 done.**
 - **Arcade names and sets (RV-16):** 693 incomplete sets need replacing (owner's
   downloads, `ARCADE-ROMSET-AUDIT.md`, `tools/arcade-incoming-prompt.md`).
   MAME tiles have no box art yet.

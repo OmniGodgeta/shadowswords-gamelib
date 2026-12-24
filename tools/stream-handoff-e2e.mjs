@@ -52,6 +52,8 @@ const bearer = (t) => ({ authorization: `Bearer ${t}` });
 // standard gamepad and the owner's picture is saved after each step, to see
 // that the emulator gives every seat its own player (arcade coin slots).
 const INPUT_CHECK = process.env.INPUT_CHECK === "1";
+// FOURTH=1: a third friend takes seat 4 too (4-player games such as Power Stone 2).
+const FOURTH = process.env.FOURTH === "1";
 const OUT = process.env.OUT || "stream-handoff-out";
 const FAKE_PAD = () => {
   const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
@@ -86,13 +88,14 @@ async function openStream(p, url, ms = 25000, pad = false) {
   return { page, ws, role: params.get("rvrole"), token: params.get("token") || "" };
 }
 
-let jobId = "", ownerToken = "", A, B, D;
+let jobId = "", ownerToken = "", A, B, D, E;
 try {
   A = await site("owner"); B = await site("friend"); D = await site("friend2");
   const party = await A.page.evaluate(() => partyCreateStart("handoff test"));
   // B talks in the call (talkers may ask to play too); D just joins the party.
   await B.page.evaluate(async (id) => { await partyJoin(id); await partyJoinCall(false); }, party);
   await D.page.evaluate(async (id) => { await partyJoin(id); }, party);
+  if (FOURTH) { E = await site("friend3"); await E.page.evaluate(async (id) => { await partyJoin(id); }, party); }
   await sleep(1500);
   log("party", party);
 
@@ -180,7 +183,17 @@ try {
   const da = await api(D, `/stream/access?id=${jobId}`, { headers: bearer(dView.token) });
   check(da.body?.slot === 3, `second friend's seat is 3 (${JSON.stringify(da.body)})`);
   const seats = (await api(A, "/party/turn", { method: "POST", body: JSON.stringify({ id: party, cid: A.cid, action: "cancel" }) })).body?.seats || [];
-  check(seats.map((x) => x.slot).join() === "2,3", `party shows seats 2 and 3 (${JSON.stringify(seats.map((x) => [x.slot, x.who]))})`);
+  if (FOURTH) {
+    await E.page.evaluate(() => partyTurnAction("request"));
+    await sleep(800);
+    await A.page.evaluate((cid) => partyTurnAction("accept", cid), E.cid);
+    const te = await api(E, "/stream/ticket", { method: "POST", body: JSON.stringify({ sys: SYS, cid: E.cid, party }) });
+    const eView = await openStream(E, te.body.url);
+    const ea = await api(E, `/stream/access?id=${jobId}`, { headers: bearer(eView.token) });
+    check(eView.role === "player" && ea.body?.slot === 4, `third friend opens as Player 4 (role ${eView.role}, seat ${ea.body?.slot})`);
+    await eView.page.close();
+  }
+  check(seats.map((x) => x.slot).join() === "2,3" || FOURTH, `party shows seats 2 and 3 (${JSON.stringify(seats.map((x) => [x.slot, x.who]))})`);
 
   if (INPUT_CHECK) {
     fs.mkdirSync(OUT, { recursive: true });
@@ -194,13 +207,14 @@ try {
       return v;
     };
     const press = async (v, btn) => { await v.page.evaluate((b) => window.__pad.set(b, true), btn); await sleep(180); await v.page.evaluate((b) => window.__pad.set(b, false), btn); await sleep(700); };
-    const bIn = await seatPage(B, 2), dIn = await seatPage(D, 3);
+    const bIn = await seatPage(B, 2), dIn = await seatPage(D, 3), eIn = FOURTH ? await seatPage(E, 4) : null;
     await sleep(Number(process.env.INPUT_WAIT || 20) * 1000);
     await shot("input-0-before");
     await press(bIn, 8); await sleep(1500); await shot("input-1-p2-coin");
     await press(bIn, 9); await sleep(3000); await shot("input-2-p2-start");
     await press(dIn, 8); await sleep(1500); await shot("input-3-p3-coin");
     await press(dIn, 9); await sleep(3000); await shot("input-4-p3-start");
+    if (eIn) { await press(eIn, 8); await sleep(1500); await press(eIn, 9); await sleep(3000); await shot("input-5-p4-start"); await eIn.page.close(); }
     check(true, "input check screenshots saved (judge them by eye)");
     await bIn.page.close(); await dIn.page.close();
   }

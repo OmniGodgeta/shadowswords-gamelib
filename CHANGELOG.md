@@ -1,8 +1,11 @@
 # Changelog
 
-
-
-
+## Tools, 2026-12-24 (no site version change)
+- `tools/stream-handoff-e2e.mjs`: `FOURTH=1` adds a third friend who takes
+  seat 4. Power Stone 2 (NAOMI): players 2, 3 and 4 each joined from their own
+  stream. Metal Slug 6 (Atomiswave): Start, A and the D-pad work in game.
+  Flycast forces free play, so streamed arcade games never need coins.
+  RV-12 done.
 
 ## GameCube/Wii: Dolphin's 60 FPS codes enabled (2026-12-24, container; unverified)
 - Dolphin ships 60 FPS / 60 Hz codes for 35 games (Super Mario Sunshine,
