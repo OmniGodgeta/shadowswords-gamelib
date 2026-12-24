@@ -2527,12 +2527,35 @@ function hero({ kicker, title, desc, meta: metaLine, art, actions = [], mod }) {
 // Home showcase: rotating game preview video (muted, from the ES-DE snaps) with
 // a slider to flip to an era-ordered box-art gallery. Falls back to art-only
 // when there is no video server (the public GitHub Pages mirror).
+// Resolves when the boot intro is over, so preview sound never plays under it:
+// the site's own intro (#intro, ~2.6 s) in a browser; in the app, its opening
+// video, which sends "ssw-intro-done" (app 1.6.25+; older apps: 7 s fallback).
+let _introGate;
+function introOver() {
+  return _introGate ||= new Promise((done) => {
+    const pageIntro = () => {
+      const el = document.getElementById("intro");
+      if (!el) return done();
+      new MutationObserver((_, mo) => { if (!document.getElementById("intro")) { mo.disconnect(); done(); } })
+        .observe(document.body, { childList: true });
+    };
+    if (!IN_APP || window.__sswIntroDone) return pageIntro();
+    const t = setTimeout(pageIntro, 7000);
+    addEventListener("ssw-intro-done", () => { clearTimeout(t); pageIntro(); }, { once: true });
+  });
+}
+let _introIsOver = false;
+introOver().then(() => { _introIsOver = true; });
+
 function heroShowcase(vids, { title, desc, actions, mod = "" }) {
   const stage = el("div", { className: "hero-art sc-stage" });
   const chip = el("div", { className: "sc-chip", hidden: true });
   const toggle = el("div", { className: "sc-toggle" });
   let mode = "video";                       // home always starts on Preview
-  let i = (Math.random() * vids.length) | 0;
+  // Famous games first (build.py marks ~200 clips "pop"), shuffled so every
+  // visit opens on a different one; then everything else, shuffled.
+  vids = [...shuffleInPlace(vids.filter((v) => v.pop)), ...shuffleInPlace(vids.filter((v) => !v.pop))];
+  let i = 0;
   let timer = 0;
   let sound = prefs().previewSound !== false;
   // lower the site music player while a preview with its own audio is playing
@@ -2553,8 +2576,21 @@ function heroShowcase(vids, { title, desc, actions, mod = "" }) {
     const src = VIDEO_BASE + encodeURIComponent(v.sys) + "/" + encodeURIComponent(v.vid);
     const vd = el("video", { className: "sc-v", src, autoplay: true, loop: false,
       playsInline: true, preload: "metadata", poster: v.img ? artUrl(v.img) : null });
-    vd.muted = !sound; vd.defaultMuted = !sound; vd.volume = sound ? 0.65 : 0;
+    const loud = sound && _introIsOver;
+    vd.muted = !loud; vd.defaultMuted = !loud; vd.volume = loud ? 0.65 : 0;
     PREVIEW_VIDS.add(vd);
+    // Still in the boot intro: play silently, turn the sound on once it ends.
+    if (sound && !_introIsOver) introOver().then(() => {
+      if (!vd.isConnected || !sound || vd.__unlock) return;
+      vd.muted = false; vd.volume = 0.65;
+      vd.play?.().catch(() => {
+        // no tap yet, so the browser refused sound: silent until the first tap
+        vd.muted = true; vd.play?.().catch(() => {});
+        const unlock = () => { if (!vd.isConnected) return; vd.muted = false; vd.volume = 0.65; vd.play?.().catch(() => {}); };
+        vd.__unlock = unlock;
+        document.addEventListener("pointerdown", unlock, { once: true });
+      });
+    });
     vd.onended = next;
     vd.onerror = () => setMode("art", false);   // don't let a bad clip lock us to art
     timer = setTimeout(next, 34000);

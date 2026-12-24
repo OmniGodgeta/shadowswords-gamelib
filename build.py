@@ -1402,6 +1402,27 @@ SPOTLIGHT = [
 ]
 
 
+def popular_first(game_videos, all_videos):
+    """The clips of popular_games.POPULAR (in its order, marked "pop": rank)
+    first, then the usual spread of every console. The site plays the popular
+    ones before the rest."""
+    from popular_games import POPULAR, title_re, fold, BAD
+    top, seen = [], set()
+    for sid, title in POPULAR:
+        r = title_re(title)
+        cands = [v for v in all_videos.get(sid, ())
+                 if (sid, v["gid"]) not in seen and r.search(fold(v["name"]))
+                 and not BAD.search(v["name"] + " " + v["file"])]
+        if not cands:
+            continue
+        v = min(cands, key=lambda v: (len(v["name"]), "(usa" not in v["file"].lower()))
+        seen.add((sid, v["gid"]))
+        top.append({**v, "pop": len(top) + 1})
+    rest = [v for v in game_videos if (v["sys"], v["gid"]) not in seen]
+    print(f"preview clips: {len(top)} popular first, {len(rest)} others")
+    return top + rest
+
+
 def write_spotlight(all_games):
     """data/spotlight.json — a curated set of famous titles (with cover art) that
     span eras, used for the Play page's backdrop collage. [name, sys, gid, img]."""
@@ -1445,6 +1466,7 @@ def main():
         fetch_youtube_videos()
     systems_index, search_rows, jobs = [], [], []
     adult_count = 0         # games marked "adult" (see ADULT_RE)
+    all_videos = {}         # sid -> every matched preview clip
     all_games = []          # {name,sys,gid,img,year,genre,players} for collections
     newest = []             # (mtime, name, sys, gid, img)
     game_index = {}         # (sys, rel) -> (gid, img, name) — resolves /play/stats rows
@@ -1620,6 +1642,7 @@ def main():
                     "play": bool(core),
                 })
             found.sort(key=lambda v: -(v["year"] or 0))
+            all_videos[sid] = found              # for the popular-first pick below
             game_videos.extend(found[:14])
             if found:
                 print(f"{sid:16} {'':6}  videos={len(found)}")
@@ -1676,6 +1699,7 @@ def main():
         {"systems": systems_index, "total": total}, ensure_ascii=False, separators=(",", ":")))
     (DATA_OUT / "search.json").write_text(json.dumps(search_rows, ensure_ascii=False, separators=(",", ":")))
     game_videos.sort(key=lambda v: -(v["year"] or 0))
+    game_videos = popular_first(game_videos, all_videos)
     (DATA_OUT / "gamevideos.json").write_text(json.dumps(game_videos, ensure_ascii=False, separators=(",", ":")))
     art_gallery.sort(key=lambda g: (SYS_ERA.get(g["sys"], 1995), g["year"] or 0, g["name"].lower()))
     (DATA_OUT / "artgallery.json").write_text(json.dumps(art_gallery, ensure_ascii=False, separators=(",", ":")))

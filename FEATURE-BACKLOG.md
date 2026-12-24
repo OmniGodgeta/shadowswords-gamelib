@@ -526,6 +526,24 @@ model, stream count and CPU load; reasons shown; owner Start anyway /
 Unload the AI model and start; graphics drop to default when tight. Checked in a
 browser as the owner: the dialog says "The PC is busy: …" with Start anyway.
 
+### RV-39: multiplayer audit — optimized and bug free
+Requested by the owner 2026-12-24 (relayed by the Gen1Recomp session, which
+keeps the Gen1Recomp link-play part on its side). In the owner's words:
+"double check that everything is fine for multiplayer, both for emulator
+that runs on retroverse or even those that stream. I want the multiplayer
+optimized and bug free if there's anything left we can do. I don't mind the
+time it takes ... even if it means rewriting code in a different
+programming language." A to-do, not started yet. Scope:
+- Browser netplay (EmulatorJS cores): join/leave/rejoin, host migration,
+  desyncs, input delay and rollback, Wi-Fi spikes (50-1000 ms seen on SNES
+  2026-12), phone<->PC and friend-over-tailnet; measure, then fix.
+- Streamed consoles (Selkies/Sunshine): second player joining a stream,
+  per-player pads, latency, audio, and what happens when a player drops.
+- Big Screen multiplayer from the phone.
+- The netplay server (port 8712): load, reconnects, TURN fallback; a rewrite
+  in a faster language (Go/Rust) is allowed if measurement says it helps.
+- End-to-end tests that run two players headless, so regressions show.
+
 ---
 
 ## After the new themes (carried over from v1)

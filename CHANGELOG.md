@@ -14,6 +14,25 @@
 
 
 
+
+## 3.199: famous games first in previews; preview sound waits for the intro (2026-12-24)
+- Home/Play preview: owner wants the first ~200 previews to be the most
+  popular games of all time. New `popular_games.py` (hand-written list of
+  ~350 famous titles per console, in order of fame); build.py matches them
+  whole-title against every console's ES-DE clips (8,791 files; only 14 per
+  console were used before) and writes those first, marked `pop`: 203 clips
+  (Super Mario World, Ocarina of Time, GoldenEye, Melee, Breath of the
+  Wild, San Andreas, Halo...). The site shuffles the popular ones, plays
+  them first, then everything else shuffled.
+- Preview sound waited for nothing and could play under the boot intro.
+  `introOver()` resolves when the site's own intro (#intro) is gone, and in
+  the app when the opening video sends `ssw-intro-done` (app 1.6.25; older
+  apps: 7 s fallback). Until then the clip plays silently. Checked headless:
+  browser unmutes at 3.1 s as the intro leaves; app-UA stays silent until
+  the signal. (The owner account has "Game sound on home previews" off.)
+- Roadmap: RV-39 multiplayer audit added (owner's request via the
+  Gen1Recomp session).
+
 ## 3.198: TV shows as shows (2026-12-24)
 - Jellyfin (live, not in git): the "Shows" library was a *movies* library,
   so 1,732 episodes were listed as movies with file names and video-frame
