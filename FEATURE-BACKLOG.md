@@ -470,6 +470,21 @@ with a console/game library, server checks on stream launch and save
 deletes, and a per-device PIN lock. No age-rating filter: the game data has
 no ratings.
 
+### RV-38: don't start a stream the PC can't run
+Requested by the owner 2026-12-23. Before a stream launch, the server checks
+what the PC has free and refuses (or queues) the launch with a clear reason
+instead of starting a game that will stutter or crash the GPU:
+- free VRAM on the 5070/3070 against what that console needs (measured per
+  console in RV-09, e.g. PS3 2x ≈ +1.2 GB, Xbox 360 3x ≈ +1.2 GB);
+- a local AI model loaded (Ollama/Hermes busy), with an owner-only "unload
+  it and start" button;
+- how many emulators are already running, and a heavy PC game in front;
+- CPU load, since PS3/Switch emulation is processor-bound.
+Show the reason on the game page ("The PC is busy: 2 games streaming and
+the AI model is loaded"), let the owner override, and lower the RV-09
+graphics level automatically when there's room for the game but not for
+Maximum. Folds in the old "VRAM guard" leftover from the PC games item.
+
 ---
 
 ## After the new themes (carried over from v1)
