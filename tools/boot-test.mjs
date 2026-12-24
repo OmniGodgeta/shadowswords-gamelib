@@ -8,6 +8,7 @@
 //   node tools/boot-test.mjs --browser-only     # the 46 browser consoles
 //   node tools/boot-test.mjs --streams-only     # one console per stream container
 //   node tools/boot-test.mjs --only=snes,ps2    # just these
+//   node tools/boot-test.mjs --only=mame --pin=mame:galaga.zip --report=x  # one game
 //   node tools/boot-test.mjs --break-core=snes --break-stream=ps2
 //       # self-check: make that core / stream fail on purpose (shows red)
 //
@@ -61,6 +62,8 @@ const getJson = async (url, opts) => { const r = await fetch(url, opts); let bod
 // Optional pins: tools/boot-test-games.json { "<sys>": "<part of the game's file name>" }.
 let PINS = {};
 try { PINS = JSON.parse(fs.readFileSync(path.join(REPO, "tools", "boot-test-games.json"), "utf8")); } catch { /* none */ }
+// --pin=<sys>:<part of file name> (repeatable) overrides the file for one run.
+for (const arg of process.argv.slice(2)) { const m = arg.match(/^--pin=([^:]+):(.+)$/); if (m) PINS[m[1]] = m[2]; }
 const skipName = /\b(demo|beta|proto|prototype|sample|bios|test|program|kiosk|pirate|hack|unl)\b/i;
 
 async function playingNow() {

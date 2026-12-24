@@ -1,4 +1,17 @@
 // Shared controls for streams opened through a RetroVerse launch ID.
+// 2026-12-24: streams ran at 30 fps for everyone. The old auto-step saved
+// framerate 30 in this browser's Selkies settings ("<prefix>_framerate");
+// each connect sent it and Selkies made it the session default for every
+// viewer. This classic script runs before the page's module code reads the
+// setting, so raise anything under 60 back to 60 here.
+try {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!/(^|_)framerate(_|$)/.test(k || '')) continue;
+    const v = parseInt(localStorage.getItem(k), 10);
+    if (Number.isFinite(v) && v < 60) localStorage.setItem(k, '60');
+  }
+} catch { /* private browsing: nothing saved */ }
 // RV-26 clips: also send whatever the page plays through Web Audio to a
 // recordable stream. Synchronous, so it is in place before the stream
 // page's own (module) code starts its audio.
@@ -150,6 +163,16 @@
     bar.append(b);
   };
   if (sys === 'bigscreen' && owner) button('Library', async () => { await request('bigscreen/return'); });
+  // 2026-12-24: "Big Screen is not full screen". Browsers start a page
+  // windowed; one tap here fills the screen (Esc or the same button leaves).
+  if (document.fullscreenEnabled) {
+    button('⛶ Full screen', async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen({navigationUI: 'hide'});
+    });
+    const fsBtn = bar.lastElementChild;
+    document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '⛶ Exit full screen' : '⛶ Full screen'; });
+  }
   // RV-26: save what's on screen to the host's RetroVerse screenshots.
   if (owner && token) button('📷 Screenshot', async () => {
     const shotBtn = [...bar.children].find((n) => n.textContent.includes('Screenshot'));

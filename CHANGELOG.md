@@ -4,6 +4,30 @@
 
 
 
+## Streams were stuck at 30 fps — now 60 (2026-12-24, stream client + containers)
+- **Root cause of "GameCube felt like neither 30 nor 60"**: the GameCube
+  stream encoded at **30 fps** (NVENC, 1280x720) for every viewer, and so
+  did Big Screen. The old auto-step (before 3.183) had picked 30 fps on the
+  owner's phone. The Selkies page saved it as `<prefix>_framerate` in that
+  browser and sent it on every connect, and Selkies made it the **session
+  default for every later viewer** (log: "Session default framerate updated
+  to 30" ×13 in selkies-dolphin; brand-new browsers got 30 too).
+- Fix: the RetroVerse overlay (a classic script that runs before Selkies'
+  module code) raises any saved framerate under 60 to 60, and the Selkies
+  service was restarted in all 10 containers to clear the stuck default
+  (`s6-svc -r /etc/service/selkies`, while nobody was playing). Checked:
+  GameCube Melee and Big Screen both log `FPS: 60.0 | Encoder: NVENC`.
+- Streams already encode on NVENC (the RTX 3070's, `Encode Node: 1`).
+
+## Stream page full-screen button; boot test `--pin` (2026-12-24, stream client)
+- "Big Screen is not full screen": every stream page (Big Screen and the
+  consoles) now has **⛶ Full screen** in its top bar wherever the browser
+  allows it (Esc or the same button leaves). Installed in all containers.
+- Big Screen mouse: guests are Selkies viewers (controller seat only, by
+  design); the host has mouse/keyboard and can hand over control. ES-DE
+  itself is driven by controller/keyboard.
+- `tools/boot-test.mjs --pin=<sys>:<file part>` tries one specific game.
+
 ## 3.185 — arcade games that can't start are hidden (2026-12-24)
 - **Naomi 2 launches died at once ("process gone")**: 7 of its 14 games
   (Virtua Fighter 4 / Evo / Final Tuned, Initial D Export 1-3, Beach
