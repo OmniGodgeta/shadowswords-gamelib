@@ -4,6 +4,21 @@
 
 
 
+## Stream keyboard for computer games (2026-12-23, stream overlay; not installed yet)
+- Big Screen and PC streams get **⌨ Keyboard** (host and seated players). It
+  shows a key strip: **Type** (opens the phone keyboard through Selkies' own
+  `#keyboard-input-assist` box, as its dashboard does), sticky **Shift** and
+  **Ctrl**, Esc, Tab, Enter, Space, ⌫, arrows and F1-F5. CPC, MSX, Apple II,
+  X68000 and PC games ask for these keys.
+- Keys are sent as KeyboardEvents on `window`; Selkies reads keys there
+  (capture) and only checks `isTrusted` for Mac/Windows shortcut swaps.
+- `mountKeyStrip` / `sendStreamKey` / `STRIP_KEYS` in `stream-controls.mjs`.
+  Browser-tested (keys and Shift hold reach `window` in order; Type focuses
+  the box); the 20 stream-client tests still pass.
+- **Pending:** `install.py` into the containers and a live check on Big
+  Screen. The PC had just rebooted (RetroVerse off) and Savage Wind was
+  running, so no stream was started.
+
 ## 3.179 — your year: longest session and who you played with (RV-34) (2026-12-23)
 - Play history now records, per year and on this device only, the longest
   single session (browser games from the 15 s heartbeat, streams from the

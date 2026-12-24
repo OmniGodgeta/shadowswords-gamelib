@@ -553,3 +553,60 @@ export function streamClipSource(doc = document, win = window) {
   for (const ctx of win.__rvAudioCtxs || []) if (ctx.__rvDest) tracks.push(...ctx.__rvDest.stream.getAudioTracks());
   return new MediaStream(tracks);
 }
+
+// Keys a phone keyboard lacks, for computer games on Big Screen and PC
+// streams. Selkies reads keys from window keydown/keyup (capture), and only
+// checks isTrusted for Mac/Windows shortcut swaps, so synthetic events reach
+// the game. "Type" opens the phone keyboard through Selkies' own mobile input
+// box (#keyboard-input-assist), the same thing its dashboard does.
+export const STRIP_KEYS = [
+  ['Esc', 'Escape', 'Escape', 27], ['Tab', 'Tab', 'Tab', 9], ['Enter', 'Enter', 'Enter', 13],
+  ['Space', ' ', 'Space', 32], ['⌫', 'Backspace', 'Backspace', 8],
+  ['←', 'ArrowLeft', 'ArrowLeft', 37], ['↑', 'ArrowUp', 'ArrowUp', 38], ['↓', 'ArrowDown', 'ArrowDown', 40], ['→', 'ArrowRight', 'ArrowRight', 39],
+  ['F1', 'F1', 'F1', 112], ['F2', 'F2', 'F2', 113], ['F3', 'F3', 'F3', 114], ['F4', 'F4', 'F4', 115], ['F5', 'F5', 'F5', 116],
+];
+export function sendStreamKey(win, key, code, keyCode, mods = {}) {
+  const init = {key, code, keyCode, which: keyCode, bubbles: true, cancelable: true, ...mods};
+  win.dispatchEvent(new win.KeyboardEvent('keydown', init));
+  win.dispatchEvent(new win.KeyboardEvent('keyup', init));
+}
+export function mountKeyStrip(doc, win) {
+  const strip = doc.createElement('div');
+  strip.setAttribute('role', 'toolbar');
+  strip.ariaLabel = 'Keys';
+  strip.style.cssText = 'position:fixed;z-index:2147483645;left:0;right:0;bottom:max(6px,env(safe-area-inset-bottom));display:flex;gap:5px;overflow-x:auto;padding:4px 8px;justify-content:safe center;font:14px system-ui';
+  strip.hidden = true;
+  const held = {shiftKey: false, ctrlKey: false};
+  const modKeys = {shiftKey: ['Shift', 'ShiftLeft', 16], ctrlKey: ['Control', 'ControlLeft', 17]};
+  const mk = (label, onTap, title) => {
+    const b = doc.createElement('button');
+    b.type = 'button'; b.textContent = label; if (title) b.title = title;
+    b.style.cssText = 'flex:none;min-width:44px;min-height:44px;padding:6px 10px;color:#fff6df;background:#32271dcc;border:1px solid #b88746;border-radius:8px;font:inherit;touch-action:manipulation';
+    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'keydown', 'keyup']) b.addEventListener(t, (e) => e.stopPropagation());
+    b.addEventListener('pointerdown', (e) => e.preventDefault());   // keep the phone keyboard open
+    b.onclick = (e) => { e.stopPropagation(); onTap(b); };
+    strip.append(b);
+    return b;
+  };
+  mk('Type', () => {
+    const box = doc.getElementById('keyboard-input-assist');
+    if (!box) return;
+    box.removeAttribute('aria-hidden'); box.value = ''; box.focus();
+  }, 'Open the phone keyboard');
+  for (const name of Object.keys(modKeys)) {
+    const [key, code, kc] = modKeys[name];
+    mk(name === 'shiftKey' ? 'Shift' : 'Ctrl', (b) => {
+      held[name] = !held[name];
+      win.dispatchEvent(new win.KeyboardEvent(held[name] ? 'keydown' : 'keyup', {key, code, keyCode: kc, which: kc, bubbles: true, ...held}));
+      b.style.background = held[name] ? '#b88746' : '#32271dcc';
+      b.ariaPressed = String(held[name]);
+    }, 'Hold until tapped again');
+  }
+  for (const [label, key, code, kc] of STRIP_KEYS) mk(label, () => sendStreamKey(win, key, code, kc, held));
+  doc.body.append(strip);
+  return {
+    strip,
+    get on() { return !strip.hidden; },
+    toggle() { strip.hidden = !strip.hidden; return !strip.hidden; },
+  };
+}

@@ -498,7 +498,8 @@ Each one was open in the archived roadmap and wasn't listed above.
   two devices, and saves now load by themselves on a new device. DS unproven.
 - **Keyboard on streams:** computer games (CPC, BBC, Apple II, X68000…) ask
   for keys. A phone keyboard over Bluetooth/USB already reaches the stream.
-  An on-screen keyboard button belongs with RV-23.
+  An on-screen keyboard button belongs with RV-23. **Built 2026-12-23**
+  (⌨ Keyboard key strip, see CHANGELOG); install + live check pending.
 - **BBC Micro / Electron / Oric on Big Screen:** standalone MAME boots them
   headless on this PC, but launched from Big Screen's ES-DE it returned at
   once (not debugged; removed from the shelf when the owner stopped Theme 5).

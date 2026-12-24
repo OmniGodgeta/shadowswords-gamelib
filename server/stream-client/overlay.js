@@ -100,7 +100,7 @@
     if (e.origin === location.origin && e.source === window && ['serverSettings', 'pipelineStatusUpdate'].includes(e.data?.type)) early.set(e.data.type, e.data);
   };
   window.addEventListener('message', capture);
-  const {mountStreamControls, streamContext, mountTouchArrange, captureStreamFrame, clipRecorder, streamClipSource} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
+  const {mountStreamControls, streamContext, mountTouchArrange, captureStreamFrame, clipRecorder, streamClipSource, mountKeyStrip} = await import('./stream-controls.mjs?v=__RV_CONTROLS_VERSION__');
   const context = streamContext(location.href);
   if (!context) { window.removeEventListener('message', capture); return; } // Direct desktops have no managed session.
   const {job, sys, token, returnPath} = context;
@@ -185,6 +185,15 @@
       } finally { clipBtn.textContent = '🎬 Save last 30 s'; }
     });
     clipBtn = bar.lastElementChild;
+  }
+  // Computer games (Big Screen's CPC/MSX/Apple II…, PC games) ask for keys.
+  if ((owner || player) && (sys === 'bigscreen' || sys === 'pc')) {
+    const keys = mountKeyStrip(document, window);
+    button('⌨ Keyboard', async () => {
+      const on = keys.toggle();
+      kbBtn.textContent = on ? '⌨ Hide keys' : '⌨ Keyboard';
+    });
+    const kbBtn = bar.lastElementChild;
   }
   let touch = false;
   if (owner || player) button('Touch controls', async () => {
