@@ -4,6 +4,23 @@
 
 
 
+## Wii U streams at 1080p: graphic packs (2026-12-24, container)
+- The owner's Cemu graphic pack collection (v901, 151 packs, from the
+  Programs drive's `Emulators/Nintendo WiiU/graphicPacks`) is copied into
+  selkies-cemu `~/.local/share/Cemu/graphicPacks` (container layer,
+  live-only), and settings.xml enables **1920x1080** (the stream's size) in
+  all 72 resolution packs (`tools/wiiu-graphic-packs.py` builds the block;
+  backup `settings.xml.bak-gpacks-20261224`). Cemu only applies a pack to
+  its own title.
+- Checked: Mario Kart 8 at 1080p (GPU 11 %); Super Mario 3D World 1080p at
+  59.8-60.0 fps.
+- No pack can apply to five loose-file dumps without `meta/meta.xml`
+  (Xenoblade Chronicles X, Smash, Paper Mario Color Splash, Pokkén,
+  Majora's Mask): Cemu gives them a placeholder title ID. Adding a
+  meta.xml made Xenoblade X fail to mount, so it was removed again; those
+  stay at the original 720p. BotW is a repack ISO not in the stream list.
+- This finishes RV-09 (Wii U was the remaining piece).
+
 ## 3.187 — RV-38: don't start a stream the PC can't run (2026-12-24, site + server)
 - Before a new stream starts, the server checks the card that console draws
   on (the 3070 for the OpenGL consoles moved there, the 5070 for the rest)

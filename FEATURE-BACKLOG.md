@@ -500,6 +500,8 @@ Unload the AI model and start; graphics drop to default when tight.
   console's heaviest game (see CHANGELOG). Not measured exactly: Switch FPS
   (Lichii's overlay didn't show) and 3DS gameplay (tests stopped on save
   prompts). Wii U graphic packs are the remaining piece.
+  **2026-12-24:** Wii U done: 1080p in all 72 resolution packs (MK8, 3D
+  World checked at 60 fps). **RV-09 done.**
   **3.180:** built for PS2, GameCube and Wii (game page choice, applied at
   launch); Maximum proven at full speed on one game each. Still to do: more
   games, PS3/Xbox/Wii U/Switch profiles, texture packs and widescreen patches.
