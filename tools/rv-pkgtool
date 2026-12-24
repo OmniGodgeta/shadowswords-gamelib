@@ -1,0 +1,5 @@
+#!/bin/sh
+# LibOrbisPkg PkgTool.Core 0.2.231 (MIT) needs OpenSSL 1.1; a copy from the
+# Steam runtime sits in ~/.local/opt/pkgtool/lib.
+export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 LD_LIBRARY_PATH="$HOME/.local/opt/pkgtool/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$HOME/.local/opt/pkgtool/PkgTool.Core" "$@"

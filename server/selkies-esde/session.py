@@ -73,7 +73,8 @@ EMU_DIRS = ['.config/PCSX2', '.config/ppsspp', '.config/rpcs3', '.config/lichii'
             '.config/flycast', '.local/share/dolphin-emu', '.local/share/duckstation',
             '.local/share/azahar-emu', '.local/share/Cemu', '.local/share/lichii',
             '.local/share/xemu', '.local/share/Vita3K', '.local/share/flycast', '.local/share/PCSX2',
-            '.local/share/supermodel']
+            '.local/share/supermodel', '.config/EKA2L1', '.local/share/EKA2L1',
+            '.local/share/shadPS4']
 for rel in EMU_DIRS:
     src, dst = home / rel, profile / rel
     if src.is_dir() and not dst.exists():
@@ -82,6 +83,11 @@ for rel in EMU_DIRS:
                         '--exclude=ShaderCache', '--exclude=Dump', '--exclude=Load/Textures', '--exclude=logs',
                         '--exclude=dev_hdd0/game', f'{src}/', f'{dst}/'],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+# shadPS4 asks a "Save Migration" question on the first start of a profile
+# without home/1000 (nothing to migrate here); a guest can't answer it from
+# the stream, so the user folders exist before the first game.
+for sub in ['savedata', 'trophy', 'inputs']:
+    (profile / '.local/share/shadPS4/home/1000' / sub).mkdir(parents=True, exist_ok=True)
 args = ['/usr/bin/bwrap', '--die-with-parent', '--new-session', '--unshare-pid',
         '--unshare-ipc', '--unshare-uts', '--ro-bind', '/usr', '/usr',
         '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib',

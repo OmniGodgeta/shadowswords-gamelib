@@ -23,9 +23,6 @@ ship) and **done when** (acceptance). Delivery rules are at the bottom.
 
 ## Waiting on the owner (carried over from v1)
 
-- **PS4 and N-Gage on Big Screen (2026-12-24):** the 7 PS4 games are `.pkg`
-  files; shadPS4 runs extracted folders, so a PKG extraction tool is needed
-  (download needs your OK). N-Gage needs EKA2L1 (not installed, download).
 
 Nothing below can be finished by an agent alone.
 
@@ -407,6 +404,11 @@ only counts tested systems.
   under Wine:** arcade-style pages, with names from `tools/arcade-meta.py`.
 - **Nokia N-Gage (102), EKA2L1:** feasibility check first.
 - **Atari Jaguar CD (19), BigPEmu:** feasibility check first.
+**PS4 and N-Gage on Big Screen (2026-12-24, owner OK'd both downloads):**
+PS4 games unpacked with LibOrbisPkg PkgTool (`tools/ps4-unpack.sh`) and
+started by `tools/rv-ps4`; Bloodborne reaches its title screen. N-Gage via
+EKA2L1 (`tools/rv-ngage`, firmware NEM-4 from the BIOS pack); Ashen reaches
+its title at 61 fps.
 **Model 3 done through Big Screen (2026-12-24):** 24 games via Supermodel
 (`tools/rv-supermodel`, pad config; see CHANGELOG). Model 2 blocked: Model2Emu's
 fullscreen D3D9 fails under Wine/DXVK.

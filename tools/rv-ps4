@@ -1,0 +1,10 @@
+#!/bin/sh
+# RetroVerse: start an unpacked PS4 game. The ES-DE entry is a small "<Title>.ps4"
+# text file holding the game ID (e.g. CUSA00900); the game was unpacked with
+# rv-pkgtool into "Playstation 4/Installed/<ID>" (updates in "<ID>-UPDATE",
+# which shadPS4 picks up by itself).
+INSTALLED="/run/media/shadowswords/Programs and OS/Emulators/Playstation 4/Installed"
+id=$(tr -d ' \r\n' < "$1")
+eboot="$INSTALLED/$id/eboot.bin"
+[ -f "$eboot" ] || { echo "rv-ps4: $eboot not found" >&2; exit 1; }
+exec "$HOME/.local/opt/shadps4/core-0.21.0/Shadps4-sdl.AppImage" --fullscreen true -g "$eboot"

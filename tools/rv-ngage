@@ -1,0 +1,5 @@
+#!/bin/sh
+# RetroVerse: boot an N-Gage game-card zip in EKA2L1 (firmware NEM-4 installed
+# once from the BIOS pack's SYM.ROM), fullscreen. Pad bindings live in
+# ~/.local/share/EKA2L1/bindings/default.yml.
+exec "$HOME/.local/opt/eka2l1/EKA2L1-Linux-x86_64.AppImage" --device NEM-4 --fullscreen --mount "$1" --runng

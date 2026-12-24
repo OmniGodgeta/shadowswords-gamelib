@@ -1,5 +1,27 @@
 # Changelog
 
+## Big Screen: PS4 and N-Gage (2026-12-24, PC + Big Screen; no site version change)
+- Downloads (owner OK): EKA2L1 continuous AppImage (2026-12-23 build,
+  sha256 7c183d2f…) in `~/.local/opt/eka2l1`; LibOrbisPkg PkgTool.Core
+  linux-x64 0.2.231 (MIT, zip sha256 ac897d06…) in `~/.local/opt/pkgtool`,
+  with OpenSSL 1.1 copied from the Steam runtime (`tools/rv-pkgtool`).
+- **PS4:** `tools/ps4-unpack.sh` unpacks a game (+ update) into
+  `Playstation 4/Installed/<ID>` (`<ID>-UPDATE`), adds `param.sfo`, icons and
+  trophies from the package header, and writes `~/Games/roms/ps4/<Title>.ps4`.
+  `tools/rv-ps4` is the default ES-DE PS4 command (custom es_systems, backup
+  `.bak-ps4-20261224`). Bloodborne reaches "Press the X button" in the Big
+  Screen sandbox. Shadow of the Colossus, The Last Guardian, KH 2.8 and KH III
+  are unpacking.
+- shadPS4 asked a "Save Migration" question on a profile's first start;
+  `session.py` now creates `home/1000` first and copies `.local/share/shadPS4`.
+- **N-Gage:** firmware NEM-4 (`SYM.ROM` from the BIOS pack) installed through
+  EKA2L1's device dialog; pad bindings added to its default profile
+  (`tools/eka2l1/bindings-default.yml`: A=5, B=7, X=OK, Y=0, Start/Back =
+  softkeys, LB/RB = * #, LT/RT = 1 3, D-pad/stick = arrows). `tools/rv-ngage`
+  mounts the card zip; ES-DE `ngage` system added (backup
+  `.bak-ngage-20261224`); `session.py` copies EKA2L1's folders. Ashen boots to
+  its title at 61 fps.
+
 ## Server: a slow emulator exit no longer locks the console (2026-12-24, live copy deployed)
 - After an idle stop the server probed once, right after the kill. Dolphin was
   still writing its quick-resume state, so the stop was marked "could not be
