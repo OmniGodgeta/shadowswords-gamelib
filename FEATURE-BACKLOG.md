@@ -569,8 +569,8 @@ Each one was open in the archived roadmap and wasn't listed above.
   2026-12-24 (19 albums); the MGS folder is empty.
 - **PC games (RV-17):** Geometry Wars 3 with several seats and more games
   (owner picks which Steam games). ~~1280×720 mode~~ (session.py sets it),
-  ~~VRAM guard~~ (RV-38) done. Native OpenGL games (Factorio, KSP) could
-  now render on the GPU through VirtualGL instead of being left out.
+  ~~VRAM guard~~ (RV-38) done. ~~Native OpenGL games~~ done 2026-12-24:
+  Factorio, Valheim (native) and KSP (Proton) stream on the GPU.
 - ~~Browser saves (RV-05)~~: 3.178 proved GBA, N64, PS1 and Genesis across
   two devices, and saves now load by themselves on a new device. DS unproven.
 - **Keyboard on streams:** computer games (CPC, BBC, Apple II, X68000…) ask
@@ -578,7 +578,7 @@ Each one was open in the archived roadmap and wasn't listed above.
   An on-screen keyboard button belongs with RV-23. **Built 2026-12-23**
   (⌨ Keyboard key strip, see CHANGELOG); installed and checked live on Big
   Screen.
-- **BBC Micro / Electron / Oric on Big Screen:** standalone MAME boots them
+- ~~**BBC Micro / Electron / Oric on Big Screen**~~ fixed in 3.188 (`rv-mame`; BBC and Oric play, Electron's folder has no game images). Was: standalone MAME boots them
   headless on this PC, but launched from Big Screen's ES-DE it returned at
   once (not debugged; removed from the shelf when the owner stopped Theme 5).
 - **Play speed (RV-10):** a real controller's triggers on the phone.

@@ -4,6 +4,26 @@
 
 
 
+
+## PC games: Factorio, Valheim and KSP stream on the GPU (RV-17) (2026-12-24, server side)
+- OpenGL on the stream display already runs on the RTX 5070 with
+  `__GLX_VENDOR_LIBRARY_NAME=nvidia` (glxinfo on :20), so no VirtualGL is
+  needed. `server/selkies-pc/session.py` gains native Linux games
+  (`"native": true` in games.json).
+- New PC games, each streamed and looked at: **Factorio** (native; the
+  owner's own autosave under Continue), **Valheim** (native, full screen via
+  Unity's `-screen-*` options), **Kerbal Space Program** (Proton; the owner's
+  modded install loads). Heavy Proton games (Monster Hunter, Palworld, No
+  Man's Sky) are left for the owner to pick.
+- **Desktop settings are kept:** the first tests saved the stream's small
+  window into Valheim's Unity prefs and KSP's `settings.cfg`. Both were set
+  back to full screen at 3440×1440 (the pre-test KSP values weren't backed
+  up; copies of the changed files: `*.after-stream-test-20261224`). The
+  session now copies each game's settings files (`"keep"`) before launch
+  and writes them back after the game exits; checked with Valheim (file
+  identical after a stream).
+- `setup.py` finds covers in Steam's newer hashed cache folders (Valheim).
+
 ## 3.190 — Jaguar CD on Big Screen (RV-31) (2026-12-24)
 - BigPEmu was only a desktop Flatpak, which Big Screen's sandbox can't run.
   Its build is an ordinary Linux program whose libraries all resolve on the

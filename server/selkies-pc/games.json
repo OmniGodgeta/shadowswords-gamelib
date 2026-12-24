@@ -19,6 +19,57 @@
       "appid": "310790",
       "dir": "/run/media/shadowswords/Game SSD/SteamLibrary/steamapps/common/Geometry Wars 3 - Dimensions",
       "exe": "GW3.exe"
+    },
+    {
+      "file": "steam-427520",
+      "name": "Factorio",
+      "year": 2020,
+      "desc": "Build and automate a factory on an alien planet. Played with mouse and keyboard; on a phone use a Bluetooth mouse and keyboard or the ⌨ key strip.",
+      "players": "1",
+      "appid": "427520",
+      "dir": "/run/media/shadowswords/Game SSD/SteamLibrary/steamapps/common/Factorio",
+      "exe": "bin/x64/factorio",
+      "native": true,
+      "keep": [
+        "~/.factorio/config/config.ini"
+      ]
+    },
+    {
+      "file": "steam-892970",
+      "name": "Valheim",
+      "year": 2021,
+      "desc": "Viking survival and building. Full controller support. Your own worlds and characters from the PC.",
+      "players": "1",
+      "appid": "892970",
+      "dir": "/run/media/shadowswords/Game SSD/SteamLibrary/steamapps/common/Valheim",
+      "exe": "valheim.x86_64",
+      "native": true,
+      "args": [
+        "-screen-fullscreen",
+        "1",
+        "-screen-width",
+        "1280",
+        "-screen-height",
+        "720",
+        "-window-mode",
+        "borderless"
+      ],
+      "keep": [
+        "~/.config/unity3d/IronGate/Valheim/prefs"
+      ]
+    },
+    {
+      "file": "steam-220200",
+      "name": "Kerbal Space Program",
+      "year": 2015,
+      "desc": "Design rockets and fly them to the Mun and beyond. Played with mouse and keyboard; on a phone use a Bluetooth mouse and keyboard or the ⌨ key strip.",
+      "players": "1",
+      "appid": "220200",
+      "dir": "/home/shadowswords/.local/share/Steam/steamapps/common/Kerbal Space Program",
+      "exe": "KSP_x64.exe",
+      "keep": [
+        "~/.local/share/Steam/steamapps/common/Kerbal Space Program/settings.cfg"
+      ]
     }
   ]
 }

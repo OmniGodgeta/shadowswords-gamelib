@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""RV-17: run one PC game (Steam, through Proton) on the Big Screen stream display.
+"""RV-17: run one PC game (Steam, through Proton or native Linux) on the Big Screen stream display.
 
 usage: session.py <game file id from games.json>
 
 Runs as the transient user unit retroverse-pc-session (KillMode=control-group),
 so Exit stops the game and its Wine processes. Steam itself runs on the owner's
 desktop in its own unit and survives Exit; Steam games need it for Steamworks.
-Only Proton (Vulkan) games: the Selkies display is Xvfb, where OpenGL is CPU-only.
+Native games (games.json "native": true) run their Linux binary directly. Their
+OpenGL draws on the NVIDIA card: with __GLX_VENDOR_LIBRARY_NAME=nvidia, glxinfo
+on :20 reports the RTX 5070 (checked 2026-12-24), same as Big Screen.
 """
 import json
 import os
@@ -62,6 +64,38 @@ env.update({
 # Only /tmp/.X11-unix is swapped (to the stream's X socket); the game keeps
 # the normal home and drives it needs.
 args = ['/usr/bin/bwrap', '--dev-bind', '/', '/', '--bind', str(shared_tmp / '.X11-unix'), '/tmp/.X11-unix',
-        '--die-with-parent', '--',
-        str(home / '.local/bin/launch-proton-game.sh'), game['appid'], game['dir'], game['exe']]
-os.execve(args[0], args, env)
+        '--die-with-parent']
+if game.get('native'):
+    # Steamworks finds the running host Steam through SteamAppId.
+    env.update({'__GLX_VENDOR_LIBRARY_NAME': 'nvidia', 'SteamAppId': game['appid'], 'SteamGameId': game['appid'],
+                'SDL_VIDEO_X11_FORCE_EGL': '0'})
+    args += ['--chdir', game['dir'], '--', str(Path(game['dir']) / game['exe']), *game.get('args', [])]
+else:
+    args += ['--', str(home / '.local/bin/launch-proton-game.sh'), game['appid'], game['dir'], game['exe']]
+
+# Games save the stream's 1280x720 window into their own settings (Unity
+# prefs, KSP settings.cfg), which would then shrink them on the owner's
+# desktop. games.json "keep": files copied before the game starts and put
+# back once it has exited (also when Exit stops the session).
+keep = [Path(os.path.expanduser(p)) for p in game.get('keep', [])]
+saved = {p: p.read_bytes() for p in keep if p.is_file()}
+if not saved:
+    os.execve(args[0], args, env)
+
+import signal
+child = subprocess.Popen(args, env=env)
+def stop(*_):
+    if child.poll() is None:
+        child.terminate()
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGINT, stop)
+try:
+    while child.poll() is None:
+        try:
+            child.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            pass
+    time.sleep(2)            # the game may write its settings while it exits
+finally:
+    for p, data in saved.items():
+        p.write_bytes(data)

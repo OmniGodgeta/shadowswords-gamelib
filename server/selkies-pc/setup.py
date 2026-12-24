@@ -13,7 +13,10 @@ for name in ('session.py', 'games.json'):
 covers = here.parent.parent / 'docs/media/pc'
 covers.mkdir(parents=True, exist_ok=True)
 for g in json.loads((here / 'games.json').read_text())['games']:
-    src = Path.home() / f'.local/share/Steam/appcache/librarycache/{g["appid"]}/library_600x900.jpg'
+    lib = Path.home() / f'.local/share/Steam/appcache/librarycache/{g["appid"]}'
+    # Newer Steam keeps covers in hashed subfolders and sometimes only the 300x450 capsule.
+    found = [p for name in ('library_600x900.jpg', 'library_capsule.jpg') for p in sorted(lib.glob(f'**/{name}'))]
+    src = found[0] if found else lib / 'library_600x900.jpg'
     if src.exists():
         shutil.copy2(src, covers / f'{g["file"]}.jpg')
         print('cover', g['file'])

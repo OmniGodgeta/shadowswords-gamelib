@@ -1,6 +1,6 @@
 # PC games (RV-17 preview)
 
-Steam games run through Proton on Big Screen's Selkies display (`selkies-esde`,
+Steam games run through Proton (or natively, `"native": true`) on Big Screen's Selkies display (`selkies-esde`,
 `:20`, port 8736). One host session runs at a time: starting a PC game stops
 Big Screen and the other way round.
 
@@ -39,3 +39,14 @@ from the site, full 1280×720, on the GPU (143 / 252 MiB), audio in the
 stream, and stream gamepad D-pad moved the GW menu. Replacing one game with
 the other, the idle stop and Big Screen still work. Not yet: a physical
 controller/phone, GW3 multiplayer seats, Steam overlay, saves.
+
+## Native games and kept settings (2026-12-24)
+
+- `"native": true`: the Linux binary (`dir`/`exe`, optional `args`) runs
+  directly with `__GLX_VENDOR_LIBRARY_NAME=nvidia`, so OpenGL draws on the
+  RTX 5070 even on the stream's Xvfb (glxinfo on :20 reports it), and
+  `SteamAppId` so Steamworks finds the host Steam.
+- `"keep"`: settings files copied before launch and written back after the
+  game exits (also on Exit). Games save the stream's 1280×720 window into
+  them (Unity prefs, KSP `settings.cfg`), which would shrink the game on the
+  owner's desktop.
