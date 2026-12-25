@@ -18,6 +18,19 @@
 
 
 
+
+## RV-39 part 3: a new stream launch could be cancelled by the idle stopper (server, 2026-12-24)
+- After the PC restarted, the first PS2 launch failed: "stream idle:
+  stopping selkies-ps2 (no viewers)" one second after the launch was
+  accepted, then "stream launch failed: ps2 ... process gone". A launch
+  becomes the console's latest job before its checks (secure token table,
+  ROM readable, ~1-2 s) and armed the idle grace only after them; an idle
+  stop in that window (the fresh container's own idle emulator) cancelled
+  the new job. The grace is now armed the moment the job is registered.
+- tools/stream-handoff-e2e.mjs on PS2 (Ratchet & Clank) then passed in full:
+  emulator up in 5 s, owner + 2 friends, seats 2 and 3, take back, leave,
+  security refusals (403s), streams still live. Server live.
+
 ## 3.202: RV-39 part 2: seats free faster, netplay shows its route (2026-12-24)
 - A guest who closed their tab held the seat for the whole 15 s stale
   window (a newcomer waited ~16 s). The "bye" beacon now also marks a

@@ -2688,6 +2688,12 @@ async function launchStreamGame(req, res, sys, body) {
     if (previous.secure) STREAM_ACCESS.revoke(previous.id);
   }
   streamJobs.set(id, job); latestStreamJob.set(cfg.container, job);
+  // RV-39 (2026-12-24): hold the idle stopper from the moment this job is
+  // the console's latest. streamArmLaunch runs only after the checks below
+  // (~1-2 s), and an idle stop in that window (e.g. of an emulator the fresh
+  // container's desktop had opened by itself) cancelled the new launch:
+  // "stream launch failed: ps2 ... process gone".
+  { const hold = streamSlot(cfg.container); hold.holdUntil = Math.max(hold.holdUntil || 0, Date.now() + STREAM_LAUNCH_HOLD_MS); hold.idleSince = 0; }
   for (const [key, value] of streamJobs) if (Date.now() - value.updated > 600000 || streamJobs.size > 200) streamJobs.delete(key);
   if (asyncResponse) jsonRes(res, 202, { ok: true, job: id, open: job.openUrl, ...(ownerToken ? { streamToken: ownerToken } : {}) });
   const fail = (message, status = 503) => {
