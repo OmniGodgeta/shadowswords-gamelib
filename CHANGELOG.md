@@ -22,6 +22,10 @@
 
 
 
+## 3.215 — app-only consoles (2026-12-25)
+- App 1.8.1+ lists consoles with no browser emulator as `n:<system>` in `window.__sswNative`. `applyNativeOnly()` marks them playable (core `n:<id>`, `appOnly`) in the app, so their game pages get Play and the native player runs them. This covers ZX Spectrum, Amstrad CPC/GX4000, Atari 800/ST, MSX/MSX1/MSX2, X68000, Intellivision, Odyssey²/Videopac, Vectrex, Channel F, Supervision, Mega Duck, Pokémon Mini, TIC-80, Neo Geo CD, Thomson MO/TO, CDTV and Mega Drive JP: about 31k games. Browsers are unchanged. The "browser player instead" button is hidden for these consoles.
+- Server (live + repo): the BIOS allow-list gains those consoles' files. `GET /roms/bios-list?dir=` lists the folders Machines, Databases, keropi and neocd, and their files are served under `/roms/bios/<dir>/…` (contained, no `..`).
+
 ## App 1.8.0 — native stream player (2026-12-25)
 - PC streams play in `NativeStreamActivity` (see 3.214). On the S24 Ultra (Dreamcast, 4 Wheel Thunder): native 60 fps at 2340×1080 using 48% CPU, versus the WebView iframe at 60 fps, 1496×720, using 123% CPU (app 100% plus renderer 23%). On-screen pad input, Leave, Rejoin (native) and Stop the game were all verified on the phone.
 

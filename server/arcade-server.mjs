@@ -135,7 +135,33 @@ const BIOS_OK = new Set([
   "disksys.rom", "syscard3.pce", "bios_CD_U.bin", "panafz10.bin", "5200.rom",
   "colecovision.rom", "pcfx.rom", "neogeo.zip", "kick40068.A1200", "kick34005.A500",
   "7800 BIOS (U).rom", "BS-X.bin", "scph5501.bin",
+  // app-only consoles (native player)
+  "ATARIXL.ROM", "ATARIBAS.ROM", "ATARIOSA.ROM", "ATARIOSB.ROM", "tos.img", "exec.bin", "grom.bin",
+  "o2rom.bin", "c52.bin", "g7400.bin", "jopac.bin", "sl31253.bin", "sl31254.bin", "sl90025.bin",
+  "kick34005.CDTV",
 ]);
+// BIOS folders the native player fetches whole (listed by /roms/bios-list).
+const BIOS_DIRS = new Set(["Machines", "Databases", "keropi", "neocd"]);
+function biosDirFile(name) {
+  const dir = name.split("/")[0];
+  if (!BIOS_DIRS.has(dir) || name.includes("..") || name.includes("\\")) return null;
+  const full = path.resolve(BIOS, name);
+  return full.startsWith(path.join(BIOS, dir) + path.sep) ? full : null;
+}
+function biosList(dir) {
+  if (!BIOS_DIRS.has(dir)) return null;
+  const root = path.join(BIOS, dir), out = [];
+  const walk = (d, rel) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith(".")) continue;
+      const r = rel ? rel + "/" + e.name : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), r);
+      else if (e.isFile()) out.push(r);
+    }
+  };
+  try { walk(root, ""); } catch { return null; }
+  return out;
+}
 
 // systems the Play section can emulate (must match EMU_CORE in build.py)
 const PLAYABLE = new Set([
@@ -4761,10 +4787,17 @@ const server = http.createServer(async (req, res) => {
   const rm = p.match(/^\/roms\/rom\/([^/]+)\/(.+)$/);
   if (rm) { serveRom(req, res, decodeURIComponent(rm[1]), decodeURIComponent(rm[2])); return; }
 
+  if (p === "/roms/bios-list") {
+    const files = biosList(String(u.searchParams.get("dir") || ""));
+    if (!files) { res.writeHead(404, CORS).end("no"); return; }
+    res.writeHead(200, { ...CORS, "content-type": "application/json", "cache-control": "public, max-age=3600" }).end(JSON.stringify({ files }));
+    return;
+  }
   const bm = p.match(/^\/roms\/bios\/(.+)$/);
   if (bm) {
     const name = decodeURIComponent(bm[1]);
-    if (!BIOS_OK.has(name)) { res.writeHead(404, CORS).end("no"); return; }
+    const dirFile = name.includes("/") ? biosDirFile(name) : null;
+    if (!BIOS_OK.has(name) && !dirFile) { res.writeHead(404, CORS).end("no"); return; }
     // EmulatorJS unpacks a BIOS zip into loose files, but FBNeo only accepts
     // neogeo.zip as an archive. ?wrap=1 serves the zip inside a one-entry
     // stored zip, so unpacking leaves exactly neogeo.zip in place.

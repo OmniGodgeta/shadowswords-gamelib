@@ -2487,11 +2487,27 @@ async function getSystems() {
   if (!state.sys) {
     state.sys = await fetch("data/systems.json").then((r) => r.json());
     for (const s of state.sys.systems) state.systems[s.id] = s;
+    applyNativeOnly();
     $("#footcount").textContent =
       `${state.sys.total.toLocaleString()} games · ${state.sys.systems.length} systems`;
   }
   return kidLib() ? { ...state.sys, systems: state.sys.systems.filter((s) => kidSysOk(s.id)) } : state.sys;   // RV-37
 }
+// App 1.8.1+: consoles with no browser emulator that the app's native player
+// runs (ZX Spectrum, Amstrad CPC, MSX, Atari 800/ST, X68000, ...). The app
+// lists them as "n:<system>"; in the app they become playable like any other.
+function applyNativeOnly() {
+  if (!state.sys || !IN_APP || !window.SSNative || prefs().nativePlayer === false) return false;
+  const ids = window.__sswNative || [];
+  let changed = false;
+  for (const s of state.sys.systems) {
+    if (!s.playable && ids.includes("n:" + s.id)) { s.playable = true; s.core = "n:" + s.id; s.appOnly = true; changed = true; }
+  }
+  return changed;
+}
+window.addEventListener("ssw-native-ready", () => {
+  if (applyNativeOnly() && !/^#\/play\//.test(location.hash)) router();
+});
 async function getSystem(id) {
   if (!state.cache[id]) {
     state.cache[id] = await fetch(`data/${id}.json`).then((r) => r.json());
@@ -2732,7 +2748,7 @@ function consoleTile(s, { play = false, offline = 0 } = {}) {
   else if (s.logo) art.append(el("img", { className: "console-logo", src: s.logo, loading: "lazy", alt: s.name }));
   else art.append(el("div", { className: "ph", textContent: s.name }));
   return el("a", { className: "tile", href: play ? `#/play/${s.id}` : `#/s/${s.id}`,
-      ariaLabel: `${s.name}, ${s.count.toLocaleString()} games${play && s.playable ? ", playable in browser" : ""}` },
+      ariaLabel: `${s.name}, ${s.count.toLocaleString()} games${play && s.playable ? (IN_APP ? ", playable in the app" : ", playable in browser") : ""}` },
     art,
     el("div", { className: "tile-cap" },
       el("div", { className: "t", textContent: s.name }),
@@ -5560,7 +5576,7 @@ async function routeSystem(id) {
   const frag = document.createDocumentFragment();
   frag.append(hero({
     kicker: "Console", title: m.name,
-    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? " · playable in your browser" : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : ` · library only. ${systemWhy(id, m)}`}.`,
+    desc: `${games.length.toLocaleString()} games${m.withArt ? `, ${m.withArt} with box art` : ""}${m.playable ? (m.appOnly || IN_APP ? " · playable in the app" : " · playable in your browser") : STREAM_SYSTEMS.some((s) => s.id === id) ? " · playable via live stream" : BIGSCREEN_ONLY.has(id) ? " · playable on Big Screen (open it and pick this console)" : ` · library only. ${systemWhy(id, m)}`}.`,
     art: arty.length ? collage(arty) : sysArt(m),
     actions: m.playable
       ? [{ label: "▶ Play these", href: `#/play/${id}`, primary: true }, { label: "🎲 Random", onClick: () => surpriseMe(id) }]
@@ -6777,11 +6793,12 @@ async function routePlayGame(sys, romParam, resume = false) {
       const jn = LS.get("joinNp", null);
       const joinRoom = jn && jn.sys === sys && (!jn.file || jn.file === file) ? jn.room : "";
       if (IN_APP && window.SSNative && ((window.__sswNative || []).includes(core) || (window.__sswNative || []).includes(sys)) && prefs().nativePlayer !== false
-          && !skipNative) {
+          && (!skipNative || String(core).startsWith("n:"))) {
         if (joinRoom) LS.set("joinNp", null);
+        const appOnly = String(core).startsWith("n:");
         const romPath = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
         loadEl.replaceChildren(el("div", { textContent: "Playing in RetroVerse's native player…" }),
-          el("button", { type: "button", className: "pbtn", style: "margin-top:14px", textContent: "Use the browser player instead",
+          appOnly ? "" : el("button", { type: "button", className: "pbtn", style: "margin-top:14px", textContent: "Use the browser player instead",
             onclick: () => { sessionStorage.setItem("ssw-native-skip", skipKey); location.reload(); } }));
         const done = (e) => {
           window.removeEventListener("ssw-native-exit", done);
