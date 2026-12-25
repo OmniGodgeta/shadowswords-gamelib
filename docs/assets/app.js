@@ -3136,7 +3136,7 @@ async function routeHome() {
   const frag = document.createDocumentFragment();
   const heroCopy = {
     title: "Come in, grab a controller.",
-    desc: `${total.toLocaleString()} games across ${systems.length} consoles, ${browserGames.toLocaleString()} of them playable right in your browser. Continue where you left off, or grab a pad.`,
+    desc: `${total.toLocaleString()} games across ${systems.length} consoles, ${browserGames.toLocaleString()} of them playable right ${IN_APP && window.SSNative ? "here in the app" : "in your browser"}. Continue where you left off, or grab a pad.`,
     actions: [
       { label: "▶ Play now", href: "#/play", primary: true },
       { label: "🎲 Surprise me", href: "#/play/random" },
@@ -3189,7 +3189,7 @@ async function routeHome() {
   const browserFirst = ["snes", "nes", "n64", "genesis", "psx", "gba", "gb", "nds"]
     .map((id) => playable.find((s) => s.id === id)).filter(Boolean);
   frag.append(shelf({
-    title: "In the browser", count: playable.length, moreHref: "#/play",
+    title: IN_APP && window.SSNative ? "Play in the app" : "In the browser", count: playable.length, moreHref: "#/play",
     note: "The consoles that start immediately. The rest are on Play, grouped the same way.",
     tiles: browserFirst.map((s) => consoleTile(s, { play: true })),
   }));

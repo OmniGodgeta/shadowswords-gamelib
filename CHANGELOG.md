@@ -22,6 +22,9 @@
 
 
 
+## 3.212 — 2026-12-25
+- In the app, the home page says games play "here in the app" and the shelf is "Play in the app" (was "in your browser" / "In the browser"); the app runs them in its native player now.
+
 ## 3.211 — 2026-12-25
 - In the app, opening a game waits (up to 3 s) for the app's list of native emulators. A quick tap or deep link used to check before the app had answered, so PSP/DOS showed "run in Chrome" and other consoles fell back to the browser player. In the app that message now says to update the app instead of naming Chrome.
 
