@@ -116,7 +116,7 @@ card with thumbnail, time and device), Big Screen (RetroArch auto state, per
 account), streamed GameCube/Wii and Dreamcast (kept per account, asked on
 launch). Live-checked on browser, GameCube and Dreamcast; Big Screen checked
 in a sandbox. That makes two streamed emulators, short of the three in "Done
-when". Wii shares Dolphin with GameCube; it is wired but was not run.
+when". Wii shares Dolphin with GameCube; checked live 2026-12-23 (DKC Returns, see "Stream checks").
 **PS2 (2026-12-23):** done. Streamed PCSX2 has its own settings folder;
 the spot is kept on stop and loads with `-statefile` (checked: live keep;
 the load was checked by hand in the container with the software renderer
