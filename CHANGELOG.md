@@ -22,6 +22,9 @@
 
 
 
+## App 1.7.0 — 2026-12-25
+- Released (github.com/OmniGodgeta/shadowswords/releases/tag/v1.7.0): native player for all 34 browser consoles with every core built in, native multiplayer host + guest. Phone-verified: every console at 50/60 fps; native host -> web guest (video ramps to 646x478 in ~10 s, 5-13 ms on the LAN); PC web host -> native guest (video + touch inputs). Not yet verified: signed-in save round trip from the native player.
+
 ## 3.212 — 2026-12-25
 - In the app, the home page says games play "here in the app" and the shelf is "Play in the app" (was "in your browser" / "In the browser"); the app runs them in its native player now.
 
