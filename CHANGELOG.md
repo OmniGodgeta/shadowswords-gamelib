@@ -21,6 +21,19 @@
 
 
 
+
+## 3.204: dead channel logos; Documentary as TV shows; full crawl clean (2026-12-24)
+- Live TV list: a playlist logo from a dead outside site showed as a
+  broken image (desktop crawl: 4kurd.svg); it now falls back to the TV icon.
+- Jellyfin (live): Documentary was a movies library too, so 55 episodes of
+  Cosmos, How the Universe Works and When We Left Earth were listed as movies
+  with file names. Recreated as TV shows like Shows (delete with scan, then
+  re-add): 6 series, 5 with posters (Cosmos: Possible Worlds has none in
+  Jellyfin's sources; the IMAX Deep Field film shows as a one-episode show).
+  Movies: 812 -> 757 real films. Backup: ~/.cache/rv-jf/virtualfolders-backup-20261224-doc.json.
+- New crawler (~/.cache/rv-crawl/crawl.mjs, survives reboots): 23 routes x
+  phone + desktop, no script errors, no overflow, no broken images.
+
 ## MAME box art (build, 2026-12-24)
 - MAME tiles had no art (RV-16 leftover): the libretro MAME thumbnail repo
   is too big for one recursive tree listing, so the cached index was empty,

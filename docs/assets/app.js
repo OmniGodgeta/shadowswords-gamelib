@@ -4301,7 +4301,9 @@ async function routeTv() {
       .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.group || "").toLowerCase().includes(q));
     const slice = all.slice(0, shown);
     const rows = slice.map((c) => el("button", { className: "tv-row", onclick: () => openTvChannel(c) },
-      el("span", { className: "tv-row-logo" }, c.logo ? el("img", { src: c.logo, loading: "lazy", alt: "" }) : el("span", { textContent: "📺" })),
+      el("span", { className: "tv-row-logo" }, c.logo ? el("img", { src: c.logo, loading: "lazy", alt: "", referrerPolicy: "no-referrer",
+        // playlist logos live on outside sites; a dead one shows the TV icon
+        onerror: (e) => e.currentTarget.replaceWith(el("span", { textContent: "📺" })) }) : el("span", { textContent: "📺" })),
       el("span", { className: "tv-row-name", textContent: c.name }),
       el("span", { className: "tv-row-group", textContent: c.group })));
     list.replaceChildren(...rows);
