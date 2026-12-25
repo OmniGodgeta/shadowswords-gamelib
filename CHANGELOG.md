@@ -22,6 +22,12 @@
 
 
 
+## 3.205 — 2026-12-24
+
+- Netplay page now lists the rooms open right now ("Games you can join now", Join as P2, refreshes every 5 s). Found in the first real phone test: the page only explained how to play, and open rooms were hidden in the Chat panel.
+- Chat panel no longer focuses the party-code box on touch screens, so the phone keyboard doesn't cover the friends list.
+- Phone test (RV-39): S24 on outside Wi-Fi joined a PC-hosted Super Bomberman 2 room as P2 from the app; route "via Tailscale" (direct, after UDP 41641 was opened), app ping median 33 ms / p90 43 ms, one 223 ms spike that adaptive video handled (2.5 → 1.5 → 2.5 Mbps); phone inputs applied on the host.
+
 ## 3.204: dead channel logos; Documentary as TV shows; full crawl clean (2026-12-24)
 - Live TV list: a playlist logo from a dead outside site showed as a
   broken image (desktop crawl: 4kurd.svg); it now falls back to the TV icon.

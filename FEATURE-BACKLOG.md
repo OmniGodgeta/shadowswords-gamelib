@@ -555,6 +555,15 @@ Part 3 (same day): streamed seats pass the live handoff test on PS2 and
 GameCube (Melee): owner + 2 friends, seats 2/3, take back, leave, 403s.
 Fixed the idle stopper cancelling a brand-new launch. Big Screen seat test
 passed too (3.203). Remaining: a real home Wi-Fi session (phone + PC).
+Part 4 (2026-12-24, 3.205 / app 1.6.27): real phone session. The S24 (Wi-Fi
+"Jumelles", outside the PC's LAN) joined a PC-hosted Super Bomberman 2 room
+as P2 from the app: route "via Tailscale" (direct), app ping median 33 ms,
+p90 43 ms, one 223 ms spike absorbed by adaptive video; phone inputs reached
+the host. Fixed what the test exposed: the Netplay page lists open rooms,
+the Chat panel no longer pops the phone keyboard, and invite links
+(shadowswords://...?join= and https invites) open the app and join.
+**RV-39 done.** Optional: repeat once with the phone on the PC's own Wi-Fi
+(badge should say "same network").
 
 ---
 

@@ -2223,3 +2223,8 @@ body.lite .bar::after { animation: none; }
 .ps4-badge { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 13.5px; line-height: 1.5; background: rgba(255,255,255,.04); }
 .ps4-badge.ok { color: #8fe3a1; }
 .ps4-badge.busy { color: #ffcf7a; }
+.np-rooms { margin: 14px 0 6px; }
+.np-rooms-head { font-size: 15px; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 4px; }
+.np-rooms .party-friend-meta { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; flex: 1; }
+.np-rooms .live-dot { display: none; }
+.np-rooms .party-friend-meta small { opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

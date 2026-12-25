@@ -5015,7 +5015,8 @@ function openPartyChat() {
     partyChatPanel.style.right = "auto"; partyChatPanel.style.bottom = "auto";
   }
   $("#party-chat-fab")?.setAttribute("aria-expanded", "true");
-  partyChatPanel.querySelector("input")?.focus();
+  // Phones: focusing the code box pops the keyboard over the friends list.
+  if (!matchMedia("(pointer: coarse)").matches) partyChatPanel.querySelector("input")?.focus();
   let friendTimer = 0;
   const drawFriends = async () => {
     if (!partyChatPanel?.isConnected) { clearTimeout(friendTimer); return; }
@@ -5804,6 +5805,28 @@ async function routeNetplay() {
   document.title = "Netplay — RetroVerse";
   const np = netplayUrl();
   const status = el("p", { className: "hint", textContent: np ? "Checking the netplay server…" : "Netplay is turned off in Settings." });
+  // Rooms open right now, so a guest can join from here too (phone test
+  // 2026-12-24: this page only explained, the rooms lived in the Chat panel).
+  const rooms = el("div", { className: "np-rooms" });
+  const drawRooms = async () => {
+    if (!rooms.isConnected && rooms.dataset.drawn) return;
+    rooms.dataset.drawn = "1";
+    await getSystems().catch(() => {});
+    const d = await fetch(`${API}/play/stats`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    const list = (d?.nowPlaying || []).filter((x) => x.netplay && x.room && x.sys && x.file && x.cid !== CID);
+    rooms.replaceChildren(...(list.length ? [el("h2", { className: "np-rooms-head", textContent: "Games you can join now" }), ...list.map((x) => {
+      const href = `#/play/${x.sys}/${x.file.split("/").map(encodeURIComponent).join("/")}`;
+      const join = el("a", { className: "btn btn-primary sm", href, textContent: "Join as P2" });
+      join.onclick = (e) => { if (joinPresence(x)) e.preventDefault(); };
+      return el("div", { className: "party-friend" },
+        el("div", { className: "party-friend-meta" }, el("span", { className: "live-dot" }),
+          el("strong", { textContent: x.who || x.uname || "Someone" }),
+          el("small", { textContent: `${x.game || "Playing"} · ${meta(x.sys)?.name || x.sys}` })),
+        el("div", { className: "party-friend-actions" }, join));
+    })] : [el("p", { className: "hint", textContent: "No open rooms right now. When a friend hosts, their game shows up here." })]));
+    if (rooms.isConnected) setTimeout(drawRooms, 5000);
+  };
+  if (np) setTimeout(drawRooms, 0);
   const steps = el("ol", { className: "np-steps" },
     el("li", { textContent: "You and a friend both open the same game on the tailnet." }),
     el("li", { textContent: "Click Netplay in the top bar, then Create room." }),
@@ -5812,7 +5835,7 @@ async function routeNetplay() {
     el("div", { className: "big-emoji", textContent: "🌐" }),
     el("h1", { textContent: "Play with a friend" }),
     el("p", { textContent: "Netplay is peer-to-peer on the tailnet. Host taps Netplay (Player 1), then invites. Guests join from the invite or from the Home page — no codes to copy." }),
-    status, steps,
+    status, rooms, steps,
     el("p", { className: "hint", textContent: "Automatic netplay shows the host's screen on the small systems and on N64, so both players see the same picture. Settings can still run each device on its own." }),
     el("p", { className: "hint", textContent: "Room codes expire when the host has been away for 30 minutes." }),
     el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-top:18px" },
