@@ -257,7 +257,7 @@ function serveStatic(req, res, urlPath) {
 
 const ROM_MD5 = new Map();
 function romFile(sys, rel) {
-  if (!PLAYABLE.has(sys)) return null;
+  if (!playableSys(sys)) return null;
   if (!rel || rel.startsWith("/") || rel.split(/[/\\]/).includes("..")) return null;
   let realBase, full;
   try {
@@ -380,7 +380,7 @@ function romMd5(req, res, u) {
   });
 }
 function serveRom(req, res, sys, rel) {
-  if (!PLAYABLE.has(sys)) { res.writeHead(404, CORS).end("system not playable"); return; }
+  if (!playableSys(sys)) { res.writeHead(404, CORS).end("system not playable"); return; }
   if (rel.startsWith("/") || rel.split(/[/\\]/).includes("..")) {
     res.writeHead(400, CORS).end("bad path"); return;
   }
@@ -831,7 +831,13 @@ function serveMusic(req, res, rel) {
 // ---- cloud save-states (per-account namespaces) ------------------------
 // layout: STATES/<ns>/<sys>/<base64url(rompath)>.state
 //   ns = user id when signed in, else "_shared" (the pre-accounts pool)
-const stateSys = (s) => /^[a-z0-9-]+$/i.test(s) && PLAYABLE.has(s);
+// Consoles only the app's native player runs (site 3.215): ROMs, saves, play
+// counts and screenshots work for them like any browser-playable console.
+const NATIVE_ONLY = new Set(["zxspectrum", "amstradcpc", "gx4000", "atari800", "atarist", "msx", "msx1", "msx2", "x68000",
+  "intellivision", "odyssey2", "videopac", "vectrex", "channelf", "supervision", "megaduck", "pokemini", "tic80",
+  "neogeocd", "moto", "cdtv", "megadrivejp"]);
+function playableSys(s) { return PLAYABLE.has(s) || NATIVE_ONLY.has(s); }
+const stateSys = (s) => /^[a-z0-9-]+$/i.test(s) && playableSys(s);
 const nsFor = (req) => { const u = userByToken(req); return u ? u.id : "_shared"; };
 const slotOf = (u0) => (u0.searchParams.get("s") || "auto").replace(/[^a-z0-9_ -]/gi, "").slice(0, 24) || "auto";
 // STATES/<ns>/<sys>/<base64url(rompath)>/<slot>.state
@@ -3300,7 +3306,7 @@ async function shotsApi(req, res, P, url) {
     let buf;
     try { buf = await readBody(req, isClipUpload(req) ? CLIP_MAX_BYTES : SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: isClipUpload(req) ? "That clip is too big (40 MB max)." : "That picture is too big (4 MB max)." }); return; }
     const sys = url.searchParams.get("sys") || "";
-    if (sys && !(PLAYABLE.has(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Unknown console." }); return; }
+    if (sys && !(playableSys(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Unknown console." }); return; }
     const r = shotAdd(u.id, buf, { sys, file: url.searchParams.get("file"), name: url.searchParams.get("name"), from: "browser" });
     jsonRes(res, r.code || 200, r.error ? { error: r.error } : { ok: true, shot: r.shot }); return;
   }
@@ -3393,7 +3399,7 @@ async function nightsApi(req, res, P) {
   try { body = JSON.parse((await readBody(req, 4096)).toString() || "{}"); } catch { jsonRes(res, 400, { error: "Bad request." }); return; }
   if (P === "/nights") {
     const sys = String(body.sys || ""), file = String(body.file || "").slice(0, 300), at = +body.at, seats = Math.round(+body.seats || 0);
-    if (!file || !(PLAYABLE.has(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Pick a game first." }); return; }
+    if (!file || !(playableSys(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Pick a game first." }); return; }
     if (!Number.isFinite(at) || at < now() - 3600e3 || at > now() + 60 * 864e5) { jsonRes(res, 400, { error: "Pick a time within the next 60 days." }); return; }
     if (seats < 2 || seats > 8) { jsonRes(res, 400, { error: "Seats must be 2 to 8." }); return; }
     const ids = new Set(Object.values(accts().users).map((x) => x.id));
@@ -3446,7 +3452,7 @@ async function playPing(req, res) {
     jsonRes(res, 200, { ok: true }); return;
   }
   const key = `${body.sys}/${body.file}`;
-  if (body.sys && body.file && PLAYABLE.has(body.sys)) {
+  if (body.sys && body.file && playableSys(body.sys)) {
     const p = s.plays[key] || { sys: body.sys, file: body.file, name: body.name || body.file, count: 0, last: 0 };
     if (body.start) {
       p.count++;
