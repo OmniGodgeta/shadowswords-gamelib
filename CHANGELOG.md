@@ -22,6 +22,9 @@
 
 
 
+## App 1.8.0 — native stream player (2026-12-25)
+- PC streams play in `NativeStreamActivity` (see 3.214). On the S24 Ultra (Dreamcast, 4 Wheel Thunder): native 60 fps at 2340×1080 using 48% CPU, versus the WebView iframe at 60 fps, 1496×720, using 123% CPU (app 100% plus renderer 23%). On-screen pad input, Leave, Rejoin (native) and Stop the game were all verified on the phone.
+
 ## 3.214 — native stream player hand-off (2026-12-25)
 - In the app (1.8+, which announces `@stream` in `window.__sswNative`), PC streams (Big Screen, PS2, GC/Wii, Xbox, Wii U, 3DS, Switch, Dreamcast, Xbox 360, PS3) open in the native stream player instead of the in-page iframe: `openStreamFrame(url, opts)` posts `{kind:"stream", url, sys, job, title, owner, slot, pad, auth}` to `SSNative`. Launch, Rejoin and party Watch/Play pass their context. "Stop the game" in the player calls `/stream/stop`; a player that never gets a picture returns `failed` and the iframe opens instead. Older apps are unchanged.
 - Verified the protocol from the PC (Dreamcast, secure token): first frame 0.36 s, 60.6 fps steady, single H.264 stream at the phone's 2340×1080, Opus audio.
