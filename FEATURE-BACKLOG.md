@@ -36,6 +36,9 @@ Nothing below can be finished by an agent alone.
 - Which Steam games to stream (RV-17).
 - Arcade: replace the 693 incomplete sets (`ARCADE-ROMSET-AUDIT.md`).
 - One sudo command: `sudo ufw allow 41641/udp` (direct Tailscale for the phone).
+  **REMIND THE OWNER when they are home** (asked 2026-12-24 while away): play
+  from outside the home goes through Tailscale's NYC relay (300-650 ms) until
+  this is run. Agents can't run it (no sudo, no typing passwords).
 - Bob Marley cover art and MAME box art need a download: say yes and which
   source.
 
