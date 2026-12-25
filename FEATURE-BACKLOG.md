@@ -552,6 +552,11 @@ instead of 16 s, route shown on the netplay badge, e2e suite all passing.
 Found: phone-away-from-home traffic rides Tailscale's NYC relay (300-650
 ms) because UDP 41641 is closed in ufw (owner step). Next: measure a real
 home Wi-Fi session (phone + PC), streamed-console second player, Big Screen.
+Part 3 (same day): streamed seats pass the live handoff test on PS2 and
+GameCube (Melee): owner + 2 friends, seats 2/3, take back, leave, 403s.
+Fixed the idle stopper cancelling a brand-new launch. Big Screen seat test
+still to run (held: another agent's Unreal job had the CPU; heavy jobs one
+at a time after the 12-23/12-24 crashes).
 
 ---
 
