@@ -609,6 +609,7 @@ function npBindDc(dc) {
     // If video already failed before the channel opened, re-send the mode switch.
     if (NP.videoFailed) try { dc.send(JSON.stringify({ t: "mode", video: false })); } catch { /* */ }
     npHookInput();
+    if (NP.role === "guest") { window.__npJoining = false; const rc = document.getElementById("resume-card"); if (rc) (rc._dismiss || rc.remove).call(rc); }
     if (NP.role === "host") NP.linkedGuest = NP.primaryGuest;
     toast(NP.role === "host" ? "Player 1 linked — Player 2 is connected" : `Linked — you are Player ${(NP.myP || 1) + 1}`);
     // The host is the reference. Push its screen to the guest once on link-up,
@@ -7295,6 +7296,7 @@ async function routePlayGame(sys, romParam, resume = false) {
     const joinHint = LS.get("joinNp", null);
     if (joinHint && joinHint.sys === sys && (!joinHint.file || joinHint.file === file)) {
       LS.set("joinNp", null);
+      window.__npJoining = true;
       setTimeout(() => autoJoinNetplay(joinHint.room), 1400);
     } else {
       let willJoinOrRecover = false;
@@ -7539,6 +7541,7 @@ async function routePlayGame(sys, romParam, resume = false) {
   loadEjs(ejsBase, false);
 }
 function emuCleanup() {
+  window.__npJoining = false;
   document.documentElement.classList.remove("playing");
   clearInterval(window.__emuHeartbeat); clearInterval(window.__emuAutoSaveT);
   clearInterval(window.__watchT); clearInterval(window.__npSnapT); clearInterval(window.__ejsBarT);
@@ -7566,6 +7569,8 @@ function _exitDest(hash) {
 function resumePrompt({ meta, shot, resume, fresh }) {
   const host = document.querySelector(".player");
   if (!host || document.getElementById("resume-card")) return;
+  // A guest plays on the host's game; resuming its own save does nothing.
+  if (window.__npJoining || NP.role === "guest") return;
   let secs = 10, timer = 0, raf = 0, closed = false;
   const when = el("p", { className: "resume-when", textContent: "Checking your last spot…" });
   const count = el("p", { className: "hint resume-count" });
@@ -7582,6 +7587,8 @@ function resumePrompt({ meta, shot, resume, fresh }) {
   };
   yes.onclick = () => close("resume");
   no.onclick = () => close("fresh");
+  // Dismissed from outside (joined someone's room): no resume, no fresh start.
+  card._dismiss = () => { closed = true; clearInterval(timer); cancelAnimationFrame(raf); card.remove(); };
   const stop = () => { clearInterval(timer); count.textContent = ""; };
   card.addEventListener("pointerdown", stop);
   card.addEventListener("keydown", (e) => { if (e.key === "Escape") close("fresh"); else stop(); });

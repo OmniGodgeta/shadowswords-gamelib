@@ -22,6 +22,9 @@
 
 
 
+## 3.213 — 2026-12-25
+- A multiplayer guest no longer gets the "Resume where you left off?" card (it plays on the host's game, so its own save did nothing). The card is skipped while joining and dismissed without resuming if the link comes up while it is showing.
+
 ## App 1.7.0 — 2026-12-25
 - Released (github.com/OmniGodgeta/shadowswords/releases/tag/v1.7.0): native player for all 34 browser consoles with every core built in, native multiplayer host + guest. Phone-verified: every console at 50/60 fps; native host -> web guest (video ramps to 646x478 in ~10 s, 5-13 ms on the LAN); PC web host -> native guest (video + touch inputs). Not yet verified: signed-in save round trip from the native player.
 
