@@ -3378,6 +3378,11 @@ async function playPing(req, res) {
     // the room only after a few minutes with no reclaim.
     for (const [, room] of NP_SIG) {
       if (room.host === body.cid) { room.hostGone = now(); markLive(); }
+      // RV-39: a guest who closed the tab held their seat for the full 15 s
+      // stale window (a newcomer waited ~16 s). Keep a 3 s grace so a reload
+      // (which also sends this) gets its seat back, then free it.
+      const g = (room.guests || []).find((x) => x.cid === body.cid);
+      if (g) g.at = Math.min(g.at || 0, now() - NP_SEAT_STALE_MS + 3000);
     }
     statsDirty = true;
     jsonRes(res, 200, { ok: true }); return;

@@ -17,6 +17,24 @@
 
 
 
+
+## 3.202: RV-39 part 2: seats free faster, netplay shows its route (2026-12-24)
+- A guest who closed their tab held the seat for the whole 15 s stale
+  window (a newcomer waited ~16 s). The "bye" beacon now also marks a
+  guest's seat to expire after a 3 s grace (a reload, which sends the same
+  beacon, still gets its seat back: 1.2 s), and it is now also sent on
+  `pagehide` (phones often skip beforeunload). Newcomer took the seat in
+  4.5 s. Server live. e2e `four` now closes the tab normally.
+- Netplay badge and log show how the link travels, from the selected ICE
+  pair: "same network", "direct", "via Tailscale" or "relayed"
+  ("● Playing as P2 · 11 ms · same network").
+- Findings (owner's 50-1000 ms SNES lag): the PC's own Wi-Fi to the router
+  is steady (median 2.7 ms, max 27 ms over 60 pings; power save already
+  off). The phone, away from home at the time, reached the PC only through
+  Tailscale's New York relay (311-643 ms): the router has no UPnP/NAT-PMP
+  and UDP 41641 is not open in ufw, so direct paths depend on hole punching.
+  Owner step (already on the list): `sudo ufw allow 41641/udp`.
+
 ## 3.201: RV-39 multiplayer audit, part 1: voice party rejoin (2026-12-24)
 - tools/netplay-e2e.mjs party failed on a check reading PARTY right after a
   reload (script not loaded yet); with that fixed, a real bug showed: about

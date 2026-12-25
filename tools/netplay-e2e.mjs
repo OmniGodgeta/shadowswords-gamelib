@@ -87,7 +87,7 @@ const scenarios = {
       return o;
     });
     for (let i = 0; i < 3; i++) {
-      log("  host core fps", await hostFps(), "host sends", JSON.stringify(await outbound(h)), "guest gets", JSON.stringify(await inbound(g)), "mode", await g.page.evaluate(() => NP.mode || null));
+      log("  host core fps", await hostFps(), "host sends", JSON.stringify(await outbound(h)), "guest gets", JSON.stringify(await inbound(g)), "badge", await g.page.evaluate(() => document.getElementById("np-live")?.textContent || null));
       await sleep(2000);
     }
   },
@@ -150,7 +150,8 @@ const scenarios = {
     check(t >= 0 && t < 15000, `Player 3 rejoined after reload in ${t} ms`);
     await sleep(1500); await got(); await press(ps[1]); await sleep(800);
     check(await got(2) >= 6, "Player 3's presses applied after rejoining");
-    await ps[1].ctx.close();
+    // a normal tab close (sends the goodbye), not a dead device
+    await ps[1].page.close({ runBeforeUnload: true }); await sleep(300); await ps[1].ctx.close();
     const n = await player(b, "new", url);
     const tn = await until(n, linked, 60000);
     check(tn >= 0, `new device took the freed seat in ${tn} ms (as Player ${(await state(n)).myP + 1})`);

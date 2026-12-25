@@ -426,12 +426,39 @@ function npLog(msg) {
 }
 
 // Small live badge so the host can see P2 actually linked (not just a toast).
+// RV-39: how the link actually travels, from the selected ICE candidate pair.
+// Shown on the badge and logged on change, so "laggy" can be told apart:
+// same network (best), direct over the internet, through Tailscale (can be a
+// relay hop far away when direct UDP fails), or a TURN relay.
+function npRouteKind(local, remote) {
+  const ip = String(remote?.address || remote?.ip || "");
+  const cgnat = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip);
+  const priv = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fd|fe80)/i.test(ip) || ip.endsWith(".local");
+  if (local?.candidateType === "relay" || remote?.candidateType === "relay") return "relayed";
+  if (cgnat) return "via Tailscale";
+  if (remote?.candidateType === "host" && (priv || !ip)) return "same network";
+  return "direct";
+}
+async function npRouteCheck() {
+  const pc = NP.pc;
+  if (!pc || pc.connectionState !== "connected") return;
+  try {
+    const st = await pc.getStats();
+    let pair = null;
+    st.forEach((x) => { if (x.type === "transport" && x.selectedCandidatePairId) pair = st.get(x.selectedCandidatePairId); });
+    if (!pair) st.forEach((x) => { if (!pair && x.type === "candidate-pair" && x.nominated && x.state === "succeeded") pair = x; });
+    if (!pair) return;
+    const kind = npRouteKind(st.get(pair.localCandidateId), st.get(pair.remoteCandidateId));
+    if (pair.currentRoundTripTime) NP.rttIce = Math.round(pair.currentRoundTripTime * 1000);
+    if (kind !== NP.route) { npLog(`route: ${kind}${NP.rttIce ? ` (${NP.rttIce} ms)` : ""}`); NP.route = kind; npIndicator(); }
+  } catch { /* stats unavailable */ }
+}
 function npIndicator() {
   let text = null;
   const open = NP.dc?.readyState === "open";
   const sync = document.getElementById("np-sync-btn");
   if (sync) sync.hidden = !(open && NP.role === "host" && !NP.video && npStateSyncAllowed());
-  const ping = (open && NP.rtt) ? ` · ${NP.rtt} ms` : "";
+  const ping = (open && NP.rtt) ? ` · ${NP.rtt} ms${NP.route ? ` · ${NP.route}` : ""}` : "";
   const ready = (open && NP.peerReady) ? " ✓ ready" : "";
   const extraOpen = [...(NP.extras?.values() || [])].filter((r) => r.dc?.readyState === "open").length;
   const linkedN = (open ? 1 : 0) + extraOpen;
@@ -604,7 +631,7 @@ function npBindDc(dc) {
     clearInterval(NP.pingT);
     NP.pingT = setInterval(() => {
       if (dc !== NP.dc) return;
-      if (NP.dc && NP.dc.readyState === "open") { try { NP.dc.send(JSON.stringify({ t: "ping", ts: Date.now() })); } catch { /* */ } npIndicator(); npVideoAdapt(); }
+      if (NP.dc && NP.dc.readyState === "open") { try { NP.dc.send(JSON.stringify({ t: "ping", ts: Date.now() })); } catch { /* */ } npRouteCheck(); npIndicator(); npVideoAdapt(); }
     }, 2000);
     // Unreliable input drops releases. Resend the last value of every button
     // so a lost {v:0} cannot leave the host holding a direction forever
@@ -1548,7 +1575,7 @@ function npStop() {
   try { NP.mic?.getTracks().forEach((t) => t.stop()); } catch { /* */ }
   NP.mic = null; NP.micTrack = null; NP.micSender = null; NP.micMuted = false;
   NP.remoteAudio = null;
-  clearInterval(NP.pingT); NP.pingT = 0; NP.rtt = 0; NP.vSender = null; NP.vBase = null;
+  clearInterval(NP.pingT); NP.pingT = 0; NP.rtt = 0; NP.route = ""; NP.rttIce = 0; NP.vSender = null; NP.vBase = null;
   NP.hostStream = null; NP.video = false; NP.videoFailed = false;
   document.getElementById("np-video")?.remove();
   document.getElementById("np-remote-audio")?.remove();
@@ -7546,6 +7573,13 @@ function exitPlayer() {
 }
 window.exitPlayer = exitPlayer;
 window.addEventListener("pageshow", () => { window.__pageUnloading = false; });
+// Phones often skip beforeunload; pagehide is the reliable "tab is going".
+// The server keeps a 3 s grace for a reload, then frees a guest's seat.
+window.addEventListener("pagehide", (e) => {
+  if (e.persisted || !window.__emuUp || window.__byeSent) return;
+  window.__byeSent = true;
+  try { navigator.sendBeacon?.(`${API}/play/ping`, JSON.stringify({ cid: CID, bye: true })); } catch { /* */ }
+});
 window.addEventListener("beforeunload", () => { window.__pageUnloading = true; if (window.__emuUp) { emuCleanup(); navigator.sendBeacon?.(`${API}/play/ping`, JSON.stringify({ cid: CID, bye: true })); } });
 
 const _seenInv = new Set();

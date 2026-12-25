@@ -543,6 +543,12 @@ programming language." A to-do, not started yet. Scope:
 - The netplay server (port 8712): load, reconnects, TURN fallback; a rewrite
   in a faster language (Go/Rust) is allowed if measurement says it helps.
 - End-to-end tests that run two players headless, so regressions show.
+**Status (2026-12-24, 3.201-3.202):** in progress. Done: voice party rejoin
+after reload (was failing ~1 in 5, now 0.9-1.9 s), freed seats in 4.5 s
+instead of 16 s, route shown on the netplay badge, e2e suite all passing.
+Found: phone-away-from-home traffic rides Tailscale's NYC relay (300-650
+ms) because UDP 41641 is closed in ufw (owner step). Next: measure a real
+home Wi-Fi session (phone + PC), streamed-console second player, Big Screen.
 
 ---
 
