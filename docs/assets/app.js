@@ -6732,6 +6732,30 @@ async function routePlayGame(sys, romParam, resume = false) {
       const gameCore = await gameCoreFor(sys, file);
       if (gameCore) core = gameCore;
       if (!core) throw new Error("This console has no browser emulator.");
+      // Native player (app 1.7+): the app runs this console's emulator itself,
+      // at full speed. The WebView managed ~37 fps on Mario Kart 64 on an S24
+      // Ultra; native runs it at 60. Room joins stay in the browser player.
+      const skipKey = sys + "/" + romParam;
+      const skipNative = sessionStorage.getItem("ssw-native-skip") === skipKey;
+      if (skipNative) sessionStorage.removeItem("ssw-native-skip");
+      if (IN_APP && window.SSNative && (window.__sswNative || []).includes(sys) && prefs().nativePlayer !== false
+          && !skipNative && !new URLSearchParams(location.search).get("join")) {
+        const romPath = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
+        loadEl.replaceChildren(el("div", { textContent: "Playing in RetroVerse's native player…" }),
+          el("button", { type: "button", className: "pbtn", style: "margin-top:14px", textContent: "Use the browser player instead",
+            onclick: () => { sessionStorage.setItem("ssw-native-skip", skipKey); location.reload(); } }));
+        const done = (e) => {
+          window.removeEventListener("ssw-native-exit", done);
+          const r = e.detail?.result;
+          if (r === "saveFailed") toast("The game save couldn't be backed up to the PC. It's still on this phone.");
+          else if (r === "failed" || r === "unsupported" || r === "error") toast("The native player couldn't start this game.");
+          exitPlayer();
+        };
+        window.addEventListener("ssw-native-exit", done);
+        SSNative.postMessage(JSON.stringify({ origin: location.origin, sys, file, core, title: romName, romPath,
+          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token }));
+        return;
+      }
       const url = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
       const bar = el("div", { className: "dl-bar" }, el("i"));
       loadEl.replaceChildren(el("div", { textContent: "Downloading ROM…" }), bar);

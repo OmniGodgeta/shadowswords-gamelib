@@ -22,6 +22,10 @@
 
 
 
+## 3.207 — 2026-12-25
+- Native player hand-off: in the app (1.7+, which sets `window.__sswNative` and the `SSNative` channel), Play on a console the app runs natively posts the game to the app instead of booting EmulatorJS. The loading screen offers "Use the browser player instead" (one-time skip). Room joins (`?join=`) stay in the browser. `prefs().nativePlayer === false` turns it off. Older apps don't announce anything, so nothing changes for them.
+- Measured on the S24: Mario Kart 64 native 60 fps in a race (WebView 34–37).
+
 ## App 1.6.28 + Mario Kart 64 phone findings — 2026-12-25 (no site change)
 - App 1.6.28: Flutter's own deep linking stacked a second WebShell/WebView on every shadowswords:// link (both live, both running the game). Off via `flutter_deeplinking_enabled=false`; `shadowswords://home` opens #/.
 - MK64 race fps on the S24 (measured via a `RV_WEBDEBUG` build + CDP, `~/.cache/rv-n64/phone.mjs`): phone Chrome 59.8; app WebView 34–37 (one WebView). Not CPU (main thread 74% idle), not GPU load (Adreno ~45%), not canvas size (dpr 1 = same), not composition (hybrid composition 36 vs texture 34, reverted). The app's in-process GPU thread (Chrome_InProcGpu) is ~68% busy, ~18 ms/frame: WebView uses native GLES ("Adreno (TM) 750") where Chrome uses ANGLE. Follow-up tests, all 35–38 fps: WebView on ANGLE/Vulkan (owner OK'd; developer setting restored after), FBEmulation off, legacy blending + standard bilinear + no HW lighting, WebGL1, timer-driven main loop. An idle page in the app reaches 60.2 fps rAF. Conclusion: the in-app WebView's GPU path caps this core near 37 fps; the remaining fix is running browser games in Chrome (Custom Tab).
