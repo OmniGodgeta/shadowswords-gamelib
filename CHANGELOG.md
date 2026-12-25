@@ -22,6 +22,10 @@
 
 
 
+## Data — 2026-12-24 (MAME art)
+
+- MAME box art 1,135 → 1,194 of 1,214. libretro names MAME games with their alternate title after " / " ("Windjammers / Flying Power Disc", mostly Neo Geo); `build.py` now also matches the first title, and a "Main - Subtitle" name on its main title. Arcade only: on other systems the main-title rule picked wrong games (CPC "Batman - The Movie" → "Batman").
+
 ## 3.205 — 2026-12-24
 
 - Netplay page now lists the rooms open right now ("Games you can join now", Join as P2, refreshes every 5 s). Found in the first real phone test: the page only explained how to play, and open rooms were hidden in the Chat panel.

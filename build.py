@@ -461,12 +461,45 @@ def libretro_index(sid: str) -> dict:
     return idx
 
 
-def libretro_match(idx: dict, stem: str) -> str | None:
+def _lr_heads(idx: dict) -> dict:
+    """MAME thumbnails carry alternate titles after " / " (stored as " _ "):
+    "windjammers _ flying power disc". Key them by the first title too, with a
+    trailing ", The" from the full name kept (2026-12-24)."""
+    if "head" in idx:
+        return idx["head"]
+    head = {}
+    for stem, url in idx.get("exact", {}).items():
+        if " _ " not in stem:
+            continue
+        first = stem.split(" _ ", 1)[0]
+        art = re.search(r",\s*(the|a|an)\s*$", stem)
+        for k in {_lr_loose(first), _lr_loose(first + (f", {art.group(1)}" if art else ""))}:
+            if k:
+                head.setdefault(k, url)
+    idx["head"] = head
+    return head
+
+
+def libretro_match(idx: dict, stem: str, alt_titles: bool = False) -> str | None:
     if not idx:
         return None
     ex, lo = idx.get("exact", {}), idx.get("loose", {})
-    return (ex.get(stem.lower()) or ex.get(_lr_norm(stem).lower())
-            or lo.get(_lr_loose(stem)))
+    hit = (ex.get(stem.lower()) or ex.get(_lr_norm(stem).lower())
+           or lo.get(_lr_loose(stem)))
+    if hit or not alt_titles:
+        return hit
+    # Arcade only: elsewhere a main-title match can pick a different game
+    # ("Batman - The Movie" -> "Batman" on the CPC).
+    head = _lr_heads(idx)
+    key = _lr_loose(stem)
+    hit = head.get(key)
+    if not hit and " - " in stem:
+        # "Bosconian - Star Destroyer", "Fatal Fury - King of Fighters": the
+        # thumbnail may only carry the main title.
+        main = _lr_loose(stem.split(" - ", 1)[0])
+        if len(main) >= 5:
+            hit = lo.get(main) or head.get(main)
+    return hit
 
 
 _GAME_SPLIT = re.compile(r"\ngame \(")
@@ -1615,6 +1648,9 @@ def main():
                 # MAME thumbnails are named by title, files by set name
                 if not lr_url and sid in ("mame",) and rec.get("name"):
                     lr_url = libretro_match(lr, rec["name"])
+                if not lr_url and sid in ("mame",):
+                    lr_url = (libretro_match(lr, base_stem, alt_titles=True)
+                              or (rec.get("name") and libretro_match(lr, rec["name"], alt_titles=True)))
                 if lr_url:
                     rec["img"] = lr_url          # remote, no conversion job
                     with_art += 1
