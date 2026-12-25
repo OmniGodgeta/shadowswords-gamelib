@@ -22,6 +22,10 @@
 
 
 
+## App 1.6.28 + Mario Kart 64 phone findings — 2026-12-25 (no site change)
+- App 1.6.28: Flutter's own deep linking stacked a second WebShell/WebView on every shadowswords:// link (both live, both running the game). Off via `flutter_deeplinking_enabled=false`; `shadowswords://home` opens #/.
+- MK64 race fps on the S24 (measured via a `RV_WEBDEBUG` build + CDP, `~/.cache/rv-n64/phone.mjs`): phone Chrome 59.8; app WebView 34–37 (one WebView). Not CPU (main thread 74% idle), not GPU load (Adreno ~45%), not canvas size (dpr 1 = same), not composition (hybrid composition 36 vs texture 34, reverted). The app's in-process GPU thread (Chrome_InProcGpu) is ~68% busy, ~18 ms/frame: WebView uses native GLES ("Adreno (TM) 750") where Chrome uses ANGLE. Next options: N64 options that cut GL calls (test interrupted), WebView on ANGLE, or open browser games in a Chrome Custom Tab.
+
 ## 3.206 — 2026-12-25
 - Play page: the "Player 1 · waiting for players" badge now sits under the game's top bar instead of covering the Menu button (seen on the phone).
 - Mario Kart 64 lag check on the S24: in phone Chrome the race runs at 59.9 fps (emulator and screen both ~60), so the phone is fast enough; the lag is specific to the app's WebView. Measuring inside the app with a debug build next. Core option tests on a 6× throttled PC (CountPerOp, FB emulation, cpucore, VI refresh, Framerate) changed little (≤4 fps), so no option change shipped.
