@@ -22,6 +22,10 @@
 
 
 
+## App 1.7.1 — 2026-12-25
+- Released: the native multiplayer host sends the game sound (patched LibretroDroid with an output tap, `tool/libretrodroid-tap` in the app repo; WebRTC mic buffer overwritten, mic never sent). Phone-verified: a PC web guest received audio (level 0.52) + video (506 frames in 8 s).
+- Verified: the native player uploads game saves (.srm) to the signed-in account (SM64, Zelda II FDS, VB Wario Land, WonderSwan, PC-FX, PC Engine CD during the console run).
+
 ## 3.213 — 2026-12-25
 - A multiplayer guest no longer gets the "Resume where you left off?" card (it plays on the host's game, so its own save did nothing). The card is skipped while joining and dismissed without resuming if the link comes up while it is showing.
 
