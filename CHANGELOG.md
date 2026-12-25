@@ -22,6 +22,15 @@
 
 
 
+## 3.211 — 2026-12-25
+- In the app, opening a game waits (up to 3 s) for the app's list of native emulators. A quick tap or deep link used to check before the app had answered, so PSP/DOS showed "run in Chrome" and other consoles fell back to the browser player. In the app that message now says to update the app instead of naming Chrome.
+
+## 3.210 — 2026-12-25
+- Invites open in the app's native player as a guest (`join` in the SSNative config): the app shows the host's video and sends the phone's buttons. Needs app 1.7.0. Web guests on a PC browser still join the same rooms.
+
+## 3.209 — 2026-12-25
+- PSP and DOS no longer stop at "this browser can't isolate the player page" in the app: that check is for the browser player only, and the app's native player now runs both.
+
 ## 3.208 + server — 2026-12-25
 - Native hand-off matches the emulator core alias too (so every browser console, incl. arcade per-game cores) and sends the console's BIOS name.
 - Server (live): `GET /rom/unpack?sys=&file=&list=1` lists a ROM archive (zip/7z/rar) and `&entry=<name>` streams one file, via 7z. Used by the app's native player for archives Android cores can't open (3DO .7z, Genesis/PCE zips…).

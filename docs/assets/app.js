@@ -6585,11 +6585,24 @@ async function routePlayGame(sys, romParam, resume = false) {
     }
   }
   ++state.render;
-  if (THREAD_SYS.has(sys) && !window.crossOriginIsolated) {
+  // The app announces its native emulators once the page has loaded; a game
+  // opened before that (a deep link, a quick tap) must wait for the list, or
+  // it fell through to the browser player / the "isolate" error below.
+  if (IN_APP && window.SSNative && !window.__sswNative) {
+    await new Promise((ok) => {
+      const t = setTimeout(ok, 3000);
+      window.addEventListener("ssw-native-ready", () => { clearTimeout(t); ok(); }, { once: true });
+    });
+  }
+  // The app's native player runs PSP and DOS itself, so page isolation
+  // only matters for the browser player.
+  const nativeWill = IN_APP && window.SSNative && (window.__sswNative || []).includes(sys) && prefs().nativePlayer !== false
+    && sessionStorage.getItem("ssw-native-skip") === null;
+  if (THREAD_SYS.has(sys) && !window.crossOriginIsolated && !nativeWill) {
     document.title = `${sysName(sys)} — RetroVerse`;
     view.replaceChildren(el("section", { className: "pane center" },
       el("h1", { textContent: sysName(sys) }),
-      el("p", { textContent: "DOS and PSP run in Chrome, Edge, or the RetroVerse app. This browser can't isolate the player page, so the core won't start." }),
+      el("p", { textContent: IN_APP ? "Update the RetroVerse app to play DOS and PSP games: the new version runs them in its own player." : "DOS and PSP run in Chrome, Edge, or the RetroVerse app. This browser can't isolate the player page, so the core won't start." }),
       el("a", { className: "btn btn-primary", href: "#/play", textContent: "Back to Play" })));
     return;
   }
@@ -6734,12 +6747,17 @@ async function routePlayGame(sys, romParam, resume = false) {
       if (!core) throw new Error("This console has no browser emulator.");
       // Native player (app 1.7+): the app runs this console's emulator itself,
       // at full speed. The WebView managed ~37 fps on Mario Kart 64 on an S24
-      // Ultra; native runs it at 60. Room joins stay in the browser player.
+      // Ultra; native runs it at 60.
       const skipKey = sys + "/" + romParam;
       const skipNative = sessionStorage.getItem("ssw-native-skip") === skipKey;
       if (skipNative) sessionStorage.removeItem("ssw-native-skip");
+      // An invite joins natively too: the app shows the host's video and
+      // sends this phone's buttons, no browser player involved.
+      const jn = LS.get("joinNp", null);
+      const joinRoom = jn && jn.sys === sys && (!jn.file || jn.file === file) ? jn.room : "";
       if (IN_APP && window.SSNative && ((window.__sswNative || []).includes(core) || (window.__sswNative || []).includes(sys)) && prefs().nativePlayer !== false
-          && !skipNative && !new URLSearchParams(location.search).get("join")) {
+          && !skipNative) {
+        if (joinRoom) LS.set("joinNp", null);
         const romPath = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
         loadEl.replaceChildren(el("div", { textContent: "Playing in RetroVerse's native player…" }),
           el("button", { type: "button", className: "pbtn", style: "margin-top:14px", textContent: "Use the browser player instead",
@@ -6753,7 +6771,7 @@ async function routePlayGame(sys, romParam, resume = false) {
         };
         window.addEventListener("ssw-native-exit", done);
         SSNative.postMessage(JSON.stringify({ origin: location.origin, sys, file, core, title: romName, romPath,
-          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token, bios: meta(sys).bios || "" }));
+          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token, bios: meta(sys).bios || "", join: joinRoom || "" }));
         return;
       }
       const url = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
