@@ -22,6 +22,11 @@
 
 
 
+## PS4 games tested (2026-12-25, no site change)
+
+- shadPS4 0.21.0 on the 5070 next to a running game, one game at a time, guard at 900 MB free (never reached; peak 5-7 GB): **Kingdom Hearts III** plays; **Bloodborne** reaches New Game; **Shadow of the Colossus** boots with no menu text; **Kingdom Hearts 2.8** can't start a chapter; **The Last Guardian** quits at boot. Details in FEATURE-BACKLOG (RV-31).
+- shadPS4's `gpu_id` setting didn't move it to the 3070 (it still picked the 5070).
+
 ## Data — 2026-12-24 (MAME art)
 
 - MAME box art 1,135 → 1,194 of 1,214. libretro names MAME games with their alternate title after " / " ("Windjammers / Flying Power Disc", mostly Neo Geo); `build.py` now also matches the first title, and a "Main - Subtitle" name on its main title. Arcade only: on other systems the main-title rule picked wrong games (CPC "Batman - The Movie" → "Batman").

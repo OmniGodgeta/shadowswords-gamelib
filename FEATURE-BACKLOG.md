@@ -415,6 +415,18 @@ only counts tested systems.
   the others. Check the firmware install and one game end to end.
 - **PlayStation 4 (7 games), shadPS4 (installed):** test the owner's titles
   one by one. Only list the ones that reach gameplay.
+  **Tested 2026-12-25 (shadPS4 0.21.0 on the 5070, beside the owner's
+  Switch 2 game; peak use 5-7 GB, never near full):** Kingdom Hearts III
+  plays (new game → loading → opening scenes). Bloodborne reaches New Game
+  (brightness screen, menus drawn and answering X; scripted D-pad presses
+  didn't move its cursor, so the rest needs a real controller). Not
+  playable, all emulator limits (the owner: many PS4 games won't work
+  because of the emulator itself): Shadow of the Colossus (menus have no
+  text), Kingdom Hearts 2.8 (menu loads, but shadPS4 can't hand over to a
+  chapter; started directly, Dream Drop Distance freezes on its logo), The
+  Last Guardian (quits at boot: it restarts itself, which shadPS4 can't do).
+  Retry them when shadPS4 updates. Test kit: `~/.cache/rv-ps4test/run.sh`
+  (private settings copy, invisible screen, no sound, memory guard).
 - **Sega Model 3 (24), Supermodel (installed); Sega Model 2 (65), Model2Emu
   under Wine:** arcade-style pages, with names from `tools/arcade-meta.py`.
 - **Nokia N-Gage (102), EKA2L1:** feasibility check first.
