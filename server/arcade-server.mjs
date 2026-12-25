@@ -15,7 +15,7 @@ import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { streamCatalog, streamFailure, streamOpenFailure, streamProcessPresent, ownsStreamSession, launchHoldFromJobPoll, attachStreamChecks, streamSummary, searchStreamCatalogs } from "./stream-support.mjs";
@@ -293,6 +293,32 @@ function raHash(sys, full) {
   if (/\.zip$/i.test(full)) { buf = unzipFirstRom(buf); if (!buf) return null; }
   else if (/\.(7z|rar)$/i.test(full)) return null;
   return crypto.createHash("md5").update(raRomData(sys, buf)).digest("hex");
+}
+// Native player (app 1.7+): Android cores can't open .7z/.rar (and the app
+// would rather not unzip big archives itself). ?list=1 lists an archive's
+// files; ?entry=<name> streams one of them. Read-only, ROM folders only.
+function romUnpack(req, res, u) {
+  const full = romFile(u.searchParams.get("sys") || "", u.searchParams.get("file") || "");
+  if (!full || !/\.(zip|7z|rar)$/i.test(full) || !fs.existsSync(full)) { res.writeHead(404, CORS).end("no archive"); return; }
+  const entry = u.searchParams.get("entry");
+  if (!entry) {
+    execFile("7z", ["l", "-slt", "-ba", full], { maxBuffer: 8 << 20, timeout: 30000 }, (err, out) => {
+      if (err) { res.writeHead(500, CORS).end("list failed"); return; }
+      const files = [];
+      for (const block of String(out).split(/\n\s*\n/)) {
+        const m = Object.fromEntries(block.split("\n").map((l) => l.split(" = ")).filter((x) => x.length === 2).map(([k, v]) => [k.trim(), v.trim()]));
+        if (m.Path && m.Folder !== "+" && !/^D/.test(m.Attributes || "")) files.push({ name: m.Path, size: Number(m.Size) || 0 });
+      }
+      jsonRes(res, 200, { files });
+    });
+    return;
+  }
+  if (entry.startsWith("/") || entry.split(/[/\\]/).includes("..")) { res.writeHead(400, CORS).end("bad entry"); return; }
+  const p7 = spawn("7z", ["e", "-so", "-bd", full, entry], { stdio: ["ignore", "pipe", "ignore"] });
+  res.writeHead(200, { ...CORS, "content-type": "application/octet-stream", "cache-control": "no-store" });
+  p7.stdout.pipe(res);
+  p7.on("error", () => res.destroy());
+  req.on("close", () => { try { p7.kill(); } catch { /* */ } });
 }
 function romMd5(req, res, u) {
   const sys = u.searchParams.get("sys") || "";
@@ -4630,6 +4656,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (P === "/rom/md5" && req.method === "GET") { romMd5(req, res, u0); return; }
+    if (P === "/rom/unpack" && req.method === "GET") { romUnpack(req, res, u0); return; }
     if (P === "/stream/bigscreen/return" && req.method === "POST") {
       if (rateLimited(req, res, 600, 60000, "bigscreencontrol")) return;
       readBody(req, 1024).then(async buf => {

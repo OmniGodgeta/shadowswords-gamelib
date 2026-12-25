@@ -6738,7 +6738,7 @@ async function routePlayGame(sys, romParam, resume = false) {
       const skipKey = sys + "/" + romParam;
       const skipNative = sessionStorage.getItem("ssw-native-skip") === skipKey;
       if (skipNative) sessionStorage.removeItem("ssw-native-skip");
-      if (IN_APP && window.SSNative && (window.__sswNative || []).includes(sys) && prefs().nativePlayer !== false
+      if (IN_APP && window.SSNative && ((window.__sswNative || []).includes(core) || (window.__sswNative || []).includes(sys)) && prefs().nativePlayer !== false
           && !skipNative && !new URLSearchParams(location.search).get("join")) {
         const romPath = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
         loadEl.replaceChildren(el("div", { textContent: "Playing in RetroVerse's native player…" }),
@@ -6753,7 +6753,7 @@ async function routePlayGame(sys, romParam, resume = false) {
         };
         window.addEventListener("ssw-native-exit", done);
         SSNative.postMessage(JSON.stringify({ origin: location.origin, sys, file, core, title: romName, romPath,
-          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token }));
+          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token, bios: meta(sys).bios || "" }));
         return;
       }
       const url = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");

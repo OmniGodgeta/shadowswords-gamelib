@@ -22,6 +22,10 @@
 
 
 
+## 3.208 + server — 2026-12-25
+- Native hand-off matches the emulator core alias too (so every browser console, incl. arcade per-game cores) and sends the console's BIOS name.
+- Server (live): `GET /rom/unpack?sys=&file=&list=1` lists a ROM archive (zip/7z/rar) and `&entry=<name>` streams one file, via 7z. Used by the app's native player for archives Android cores can't open (3DO .7z, Genesis/PCE zips…).
+
 ## 3.207 — 2026-12-25
 - Native player hand-off: in the app (1.7+, which sets `window.__sswNative` and the `SSNative` channel), Play on a console the app runs natively posts the game to the app instead of booting EmulatorJS. The loading screen offers "Use the browser player instead" (one-time skip). Room joins (`?join=`) stay in the browser. `prefs().nativePlayer === false` turns it off. Older apps don't announce anything, so nothing changes for them.
 - Measured on the S24: Mario Kart 64 native 60 fps in a race (WebView 34–37).
