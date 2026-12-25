@@ -3401,14 +3401,18 @@ const IPTV_SRC = SELF_HOSTED ? "/iptv/index.m3u" : TS + "/iptv/index.m3u";
 const BIGSCREEN_ONLY = SELF_HOSTED ? new Set(["amstradcpc", "gx4000", "atari800", "x68000", "apple2", "msx", "msx1", "msx2",
   "arcadia", "megaduck", "casloopy", "gmaster", "crvision", "pv1000", "supervision", "myvision", "advision", "vsmile",
   "gamecom", "oric", "bbcmicro", "atarist", "sufami", "n64dd", "model3", "psvita", "ps4", "ngage",
-  "vectrex", "intellivision", "odyssey2", "videopac", "channelf", "pokemini", "zxspectrum", "tic80", "moto", "atarijaguarcd", "megadrivejp"]) : new Set();
+  "vectrex", "intellivision", "odyssey2", "videopac", "channelf", "pokemini", "zxspectrum", "tic80", "moto", "atarijaguarcd", "megadrivejp", "neogeocd"]) : new Set();
+// One-line tips shown with "Play it on Big Screen" on a game page.
+const BIGSCREEN_TIP = {
+  // NeoCD core (2026-12-24): the BIOS opens on its CD player; Start boots the disc.
+  neogeocd: "At the Neo Geo CD's CD-player screen, press Start to boot the game.",
+};
 // RV-32: why a console in the library can't be played here. build.py's
 // LIBRARY_ONLY_WHY (systems.json `why`) wins; this covers the rest.
 const SYSTEM_WHY = {
   electron: "The folder holds a Windows emulator's files, not tape or disk images MAME can load",
   model2: "Model2Emu's full-screen mode fails under Wine on this PC",
   naomi_extra: "This set doesn't run in the NAOMI stream yet",
-  neogeocd: "These CHD discs stop at the Neo Geo CD's CD-player screen instead of booting",
   scv: "MAME needs a sound-chip ROM that isn't in the BIOS pack",
   supracan: "MAME needs two internal ROMs that aren't in the BIOS pack",
   // megadrivejp (MD+): Big Screen via tools/rv-mdplus (3.191).
@@ -5622,7 +5626,7 @@ async function routeGame(sysId, gid) {
   const tips = notesFor(sysId, g.file, g.name);
   const desc = [g.desc || "No description scraped for this title.",
     catalogSupportNote(g.file) || (offer === "unprepared" ? "This catalog copy is not prepared for streaming."
-      : !offer ? (BIGSCREEN_ONLY.has(sysId) ? `Play it on Big Screen: open Big Screen and pick ${m.name}.` : `Library only: ${systemWhy(sysId, m)}.`) : ""),
+      : !offer ? (BIGSCREEN_ONLY.has(sysId) ? `Play it on Big Screen: open Big Screen and pick ${m.name}.${BIGSCREEN_TIP[sysId] ? " " + BIGSCREEN_TIP[sysId] : ""}` : `Library only: ${systemWhy(sysId, m)}.`) : ""),
     tips.length ? "Note: " + tips.join(" ") : ""]
     .filter(Boolean).join(" ");
 

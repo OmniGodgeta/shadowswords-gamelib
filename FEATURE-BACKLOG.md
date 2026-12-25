@@ -403,8 +403,8 @@ Vita, PS4, N-Gage from RV-31). Not working, reason on each console page:
 (3.189: cores downloaded with the owner's OK; Vectrex, Intellivision,
 Odyssey²/Videopac, Channel F, Pokémon Mini, ZX Spectrum, TIC-80, Thomson
 MO/TO now play); SCV, Super A'Can, CoCo, Leapster, Studio II,
-Archimedes, SAM Coupé lack BIOS files; Neo Geo CD (CHDs stop at the CD
-player); Electron (no game images in its folder). Tester: `bstest.py` in the session scratchpad (not
+Archimedes, SAM Coupé lack BIOS files; Electron (no game images in its folder). Neo Geo CD plays since 3.203
+(NeoCD core installed; press Start at the CD-player screen). Tester: `bstest.py` in the session scratchpad (not
 kept); method in CHANGELOG 3.188.
 **Done when:** every system in waves 1–3 is either listed with a dated tested
 game, or recorded as not working with the reason. The playable-system count
@@ -555,8 +555,7 @@ home Wi-Fi session (phone + PC), streamed-console second player, Big Screen.
 Part 3 (same day): streamed seats pass the live handoff test on PS2 and
 GameCube (Melee): owner + 2 friends, seats 2/3, take back, leave, 403s.
 Fixed the idle stopper cancelling a brand-new launch. Big Screen seat test
-still to run (held: another agent's Unreal job had the CPU; heavy jobs one
-at a time after the 12-23/12-24 crashes).
+passed too (3.203). Remaining: a real home Wi-Fi session (phone + PC).
 
 ---
 

@@ -19,6 +19,20 @@
 
 
 
+
+## 3.203: Neo Geo CD plays on Big Screen; RV-39 stream seats verified (2026-12-24)
+- Neo Geo CD (93 games, all .chd) was "library only: discs stop at the CD
+  player". ES-DE's default core for it, NeoCD, was not installed at all
+  (FBNeo, which was, can't read CHD), and NeoCD's zoom ROM 000-lo.lo was
+  missing from ~/Games/bios/neocd/. Installed neocd_libretro.so from
+  buildbot.libretro.com (owner OK) into ~/.local/lib/libretro (SOURCES.txt
+  sha256), copied 000-lo.lo from the owner's emulator drive. Checked
+  headless: Metal Slug boots to gameplay after Start at the BIOS's
+  CD-player screen (that screen is the real console's behaviour). Game pages
+  now offer Play on Big Screen with that tip (`BIGSCREEN_TIP`).
+- RV-39: the stream seat handoff test also passes on Big Screen (owner +
+  2 friends, seats 2/3, take back, 403s); PS2 and GameCube passed earlier.
+
 ## RV-39 part 3: a new stream launch could be cancelled by the idle stopper (server, 2026-12-24)
 - After the PC restarted, the first PS2 launch failed: "stream idle:
   stopping selkies-ps2 (no viewers)" one second after the launch was
