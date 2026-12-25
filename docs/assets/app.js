@@ -39,6 +39,7 @@ function syncEjsMenuBar() {
   const player = document.querySelector(".player");
   const topVisible = !player || !player.classList.contains("in-app-player") || player.classList.contains("show-chrome");
   bar.classList.toggle("ejs_menu_bar_hidden", !topVisible);
+  if (document.getElementById("np-live")) setTimeout(npIndicator, 350);
 }
 let _toastT;
 function toast(msg, ms = 3200) {
@@ -471,6 +472,10 @@ function npIndicator() {
     uiRoot().append(b);
   }
   b.textContent = text;
+  // Sit under the game's top bar when it shows, so it doesn't cover Menu.
+  const bar = document.querySelector(".player-bar");
+  const r = bar && bar.offsetParent ? bar.getBoundingClientRect() : null;
+  b.style.top = r && r.bottom > 0 ? `${Math.round(r.bottom + 6)}px` : "";
 }
 function npRoomStatus() {
   if (!NP.room) return "No room";

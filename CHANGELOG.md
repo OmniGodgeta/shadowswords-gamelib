@@ -22,6 +22,10 @@
 
 
 
+## 3.206 — 2026-12-25
+- Play page: the "Player 1 · waiting for players" badge now sits under the game's top bar instead of covering the Menu button (seen on the phone).
+- Mario Kart 64 lag check on the S24: in phone Chrome the race runs at 59.9 fps (emulator and screen both ~60), so the phone is fast enough; the lag is specific to the app's WebView. Measuring inside the app with a debug build next. Core option tests on a 6× throttled PC (CountPerOp, FB emulation, cpucore, VI refresh, Framerate) changed little (≤4 fps), so no option change shipped.
+
 ## PS4 games tested (2026-12-25, no site change)
 
 - shadPS4 0.21.0 on the 5070 next to a running game, one game at a time, guard at 900 MB free (never reached; peak 5-7 GB): **Kingdom Hearts III** plays; **Bloodborne** reaches New Game; **Shadow of the Colossus** boots with no menu text; **Kingdom Hearts 2.8** can't start a chapter; **The Last Guardian** quits at boot. Details in FEATURE-BACKLOG (RV-31).
