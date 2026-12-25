@@ -22,6 +22,10 @@
 
 
 
+## 3.214 — native stream player hand-off (2026-12-25)
+- In the app (1.8+, which announces `@stream` in `window.__sswNative`), PC streams (Big Screen, PS2, GC/Wii, Xbox, Wii U, 3DS, Switch, Dreamcast, Xbox 360, PS3) open in the native stream player instead of the in-page iframe: `openStreamFrame(url, opts)` posts `{kind:"stream", url, sys, job, title, owner, slot, pad, auth}` to `SSNative`. Launch, Rejoin and party Watch/Play pass their context. "Stop the game" in the player calls `/stream/stop`; a player that never gets a picture returns `failed` and the iframe opens instead. Older apps are unchanged.
+- Verified the protocol from the PC (Dreamcast, secure token): first frame 0.36 s, 60.6 fps steady, single H.264 stream at the phone's 2340×1080, Opus audio.
+
 ## App 1.7.1 — 2026-12-25
 - Released: the native multiplayer host sends the game sound (patched LibretroDroid with an output tap, `tool/libretrodroid-tap` in the app repo; WebRTC mic buffer overwritten, mic never sent). Phone-verified: a PC web guest received audio (level 0.52) + video (506 frames in 8 s).
 - Verified: the native player uploads game saves (.srm) to the signed-in account (SM64, Zelda II FDS, VB Wario Land, WonderSwan, PC-FX, PC Engine CD during the console run).

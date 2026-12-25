@@ -3837,7 +3837,27 @@ async function routeStreamGame(sys, file) {
 // heartbeat, voice and notices alive; leaving it for 3 minutes would drop
 // the member and free their seat. Back, the ✕ and the stream's own
 // "Leave stream" button all close the frame.
-function openStreamFrame(url) {
+function openStreamFrame(url, opts = {}) {
+  // App 1.8+: the native stream player decodes the video in hardware (the
+  // WebView decoded it in JavaScript and drew it on a canvas) and reads
+  // controllers natively. Falls back to the frame if it can't start.
+  if (IN_APP && window.SSNative && (window.__sswNative || []).includes("@stream") && prefs().nativePlayer !== false && !opts.noNative) {
+    const sys = opts.sys || (/^#\/stream\/([a-z0-9]+)/.exec(location.hash) || [])[1] || "";
+    const done = (e) => {
+      window.removeEventListener("ssw-native-exit", done);
+      const d = e.detail || {};
+      if (d.result === "failed") { openStreamFrame(url, { ...opts, noNative: true }); return; }
+      if (d.action === "stop" && d.job) {
+        fetch(`${API}/stream/stop`, { method: "POST", headers: { "content-type": "application/json", ...(opts.streamToken ? { authorization: `Bearer ${opts.streamToken}` } : {}) },
+          body: JSON.stringify({ sys: d.sys || sys, job: d.job }) }).catch(() => {}).finally(() => toast("Stopping the game on the PC…"));
+      }
+      setTimeout(() => { const m = /^#\/stream\/([a-z0-9]+)$/.exec(location.hash); if (m) routeStream(m[1]); }, 400);
+    };
+    window.addEventListener("ssw-native-exit", done);
+    SSNative.postMessage(JSON.stringify({ kind: "stream", url: new URL(url, location.href).href, sys, job: opts.job || "",
+      title: opts.title || meta(sys)?.name || "Stream", owner: opts.owner !== false, slot: opts.slot || 1, pad: opts.pad !== false, auth: AUTH.token || "" }));
+    return;
+  }
   closeStreamFrame(true);
   const wrap = el("div", { id: "stream-frame", role: "dialog", ariaLabel: "Game stream" });
   const frame = el("iframe", { src: url, title: "Game stream" });
@@ -3893,7 +3913,7 @@ function openStreamTicket(sys, hash) {
       if (!d?.url) throw new Error(d?.error || "no stream");
       const url = d.url + (hash || "");
       if (win) win.location.href = url;
-      else if (inApp) openStreamFrame(url);
+      else if (inApp) openStreamFrame(url, { sys, job: d.job, owner: !hash, slot: +((/^#player(\d)/.exec(hash || "") || [])[1] || 1), pad: !/shared|watch/.test(hash || "") });
       else location.href = url;
       // Watching or joining a controller slot does not own the host game.
       if (!hash) watchStreamWindow(sys, win, d.job);
@@ -3921,7 +3941,7 @@ function rejoinStream(sys, own) {
     .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok || !d.url) throw new Error(d.error || "the session has ended"); return d.url; })
     .then((url) => {
       if (win) { win.location.href = url; watchStreamWindow(sys, win, own.job, own.token); }
-      else if (inApp) openStreamFrame(url);
+      else if (inApp) openStreamFrame(url, { sys, job: own.job, streamToken: own.token });
       else location.href = url;
     })
     .catch((e) => {
@@ -4006,7 +4026,7 @@ function launchStreamNow(sys, file, url, gameName, sysName, nowPlaying, resume =
     // fallback below then loaded it a second time in the app, spending the
     // one-time link twice). Play in the full-screen in-app frame instead,
     // like party Watch and Rejoin; the modal dialog would sit above it.
-    if (IN_APP) { session.opened = true; dialog.close(); openStreamFrame(href); return; }
+    if (IN_APP) { session.opened = true; dialog.close(); openStreamFrame(href, { sys, job: session.job, streamToken: session.streamToken, title: gameName }); return; }
     // This is a real navigation during a user gesture, with no empty tab and
     // no expiring pre-issued ticket waiting in a background page.
     win = window.open(href, "_blank");
