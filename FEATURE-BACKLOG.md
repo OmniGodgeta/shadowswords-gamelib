@@ -579,6 +579,15 @@ the Chat panel no longer pops the phone keyboard, and invite links
 
 ---
 
+### RV-40: native stream player in the app (owner: "nothing should run from Chrome")
+**Status:** started 2026-12-25 (protocol read, no code yet). Native emulators (app 1.7.x) already replaced EmulatorJS; the Selkies streams (Big Screen, PS2, GC/Wii, Xbox, Wii U, 3DS, Switch, Dreamcast, Xbox 360, PS3) still render in the WebView.
+**Why native is better:** this Selkies build streams over a **WebSocket**, not WebRTC: H.264 frames decoded by WebCodecs in JS and drawn to a canvas, i.e. the same WebView GPU path that held MK64 to ~37 fps. Native = MediaCodec (hardware) straight to a SurfaceView, Opus via MediaCodec, RadialGamePad + Bluetooth pads.
+**Protocol notes** (from the container's `/tmp/selkies_web*/src/selkies-core.js`, copy in `~/.cache/rv-stream/`):
+- Socket: `<stream page path>/api/websockets` (query `role=viewer` or `slot=2..4` for Players 2-4; same auth the page uses, see `server/stream-access.mjs`).
+- Client text: `SETTINGS,{json}` (encoder: `h264enc` = one full-frame H.264 stream; `h264enc-striped` = per-row stripes; framerate, video_bitrate, manual_resolution…), `START_VIDEO`/`STOP_VIDEO`, `START_AUDIO`, `REQUEST_KEYFRAME`, `CLIENT_FRAME_ACK <frameId> <heldMs>` (backpressure), `LOST_FRAME <id>`, gamepad `js,c,<idx>,<id>,<axes>,<buttons>` / `js,b,<idx>,<btn>,<val>` / `js,a,<idx>,<axis>,<val>` / `js,h,<idx>` heartbeat / `js,d,<idx>`, keys `kd,<keysym>` `ku,<keysym>`, `r,<w>x<h>` resolution.
+- Server binary: byte0 `0x01` audio (Opus frames), `0x03` JPEG stripe, `0x04` video: byte1 = codec<<4 | kind (kind 1 = key frame; codec 1 h264, 5 h265), bytes2-3 frame id, 4-5 y, 6-7 w, 8-9 h, 12+ Annex-B payload.
+**Plan:** `NativeStreamActivity` (OkHttp WebSocket, MediaCodec H.264 to SurfaceView, Opus MediaCodec + AudioTrack, pads as `js,` messages with W3C standard-gamepad indices, owner toolbar: quality presets / exit via the existing `/stream/*` endpoints), site hands off from the stream route like `SSNative`. Measure WebView vs native fps/latency on the phone first.
+
 ## After the new themes (carried over from v1)
 
 - **RV-09: best graphics per game:** per-game Default / Enhanced / Maximum
