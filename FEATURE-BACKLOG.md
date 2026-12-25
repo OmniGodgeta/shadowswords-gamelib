@@ -35,10 +35,9 @@ Nothing below can be finished by an agent alone.
 - RetroAchievements key (RV-08).
 - Which Steam games to stream (RV-17).
 - Arcade: replace the 693 incomplete sets (`ARCADE-ROMSET-AUDIT.md`).
-- One sudo command: `sudo ufw allow 41641/udp` (direct Tailscale for the phone).
-  **REMIND THE OWNER when they are home** (asked 2026-12-24 while away): play
-  from outside the home goes through Tailscale's NYC relay (300-650 ms) until
-  this is run. Agents can't run it (no sudo, no typing passwords).
+- ~~One sudo command: `sudo ufw allow 41641/udp`~~ done by the owner 2026-12-24:
+  the phone (away from home) went from Tailscale's NYC relay (300-650 ms) to
+  a direct path (28-33 ms).
 - Bob Marley cover art and MAME box art need a download: say yes and which
   source.
 
@@ -615,8 +614,7 @@ Each one was open in the archived roadmap and wasn't listed above.
   once (not debugged; removed from the shelf when the owner stopped Theme 5).
 - **Play speed (RV-10):** a real controller's triggers on the phone.
 - **Header and menu (RV-13):** a check in the real phone app.
-- **Direct connections:** allow UDP 41641 in ufw (needs sudo) so the phone
-  stops falling back to a Tailscale relay (seen 2026-12-17).
+- ~~**Direct connections:** allow UDP 41641 in ufw~~ done 2026-12-24 (direct, 28 ms).
   2026-12-24: the PC reaches the owner's PC directly over Tailscale; PC Wi-Fi
   power saving is off, and 600 pings to the router over 2 minutes had none
   over 50 ms (max 8 ms in a short run). The 50-1000 ms netplay swings come
