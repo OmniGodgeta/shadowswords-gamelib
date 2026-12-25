@@ -423,8 +423,24 @@ def libretro_index(sid: str) -> dict:
              '.tree[] | select(.path | test("Named_(Boxarts|Titles|Snaps)/")) | .path'],
             capture_output=True, text=True,
         )
-        if r.returncode == 0 and r.stdout.strip():
-            paths = r.stdout.strip().split("\n")
+        paths = r.stdout.strip().split("\n") if r.returncode == 0 and r.stdout.strip() else []
+        if not paths and r.returncode == 0:
+            # Big repos (MAME) come back truncated/empty from one recursive
+            # listing; list each Named_* folder on its own (2026-12-24).
+            top = subprocess.run(
+                ["gh", "api", f"repos/libretro-thumbnails/{repo.replace(' ', '_')}/git/trees/{branch}", "--jq",
+                 '.tree[] | select(.type=="tree") | select(.path | test("^Named_(Boxarts|Titles|Snaps)$")) | .path + " " + .sha'],
+                capture_output=True, text=True)
+            for line in (top.stdout.strip().split("\n") if top.returncode == 0 else []):
+                if " " not in line:
+                    continue
+                folder, sha = line.split(" ", 1)
+                sub = subprocess.run(
+                    ["gh", "api", f"repos/libretro-thumbnails/{repo.replace(' ', '_')}/git/trees/{sha}", "--jq", ".tree[].path"],
+                    capture_output=True, text=True)
+                if sub.returncode == 0:
+                    paths += [f"{folder}/{x}" for x in sub.stdout.strip().split("\n") if x]
+        if paths:
             base = f"https://raw.githubusercontent.com/libretro-thumbnails/{repo.replace(' ', '_')}/{branch}/"
             # prefer boxart; fall back to title then snap
             rank = {"Named_Boxarts": 0, "Named_Titles": 1, "Named_Snaps": 2}
@@ -1596,6 +1612,9 @@ def main():
                 with_art += 1
             else:
                 lr_url = libretro_match(lr, base_stem)
+                # MAME thumbnails are named by title, files by set name
+                if not lr_url and sid in ("mame",) and rec.get("name"):
+                    lr_url = libretro_match(lr, rec["name"])
                 if lr_url:
                     rec["img"] = lr_url          # remote, no conversion job
                     with_art += 1

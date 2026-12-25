@@ -20,6 +20,15 @@
 
 
 
+
+## MAME box art (build, 2026-12-24)
+- MAME tiles had no art (RV-16 leftover): the libretro MAME thumbnail repo
+  is too big for one recursive tree listing, so the cached index was empty,
+  and MAME files are set names (88games.zip) while thumbnails are named by
+  title. libretro_index now lists each Named_* folder on its own when the
+  recursive listing is empty (12,746 MAME images), and MAME also matches on
+  the game's title. MAME: 0 -> 1,135 of 1,214 with art (flyers).
+
 ## 3.203: Neo Geo CD plays on Big Screen; RV-39 stream seats verified (2026-12-24)
 - Neo Geo CD (93 games, all .chd) was "library only: discs stop at the CD
   player". ES-DE's default core for it, NeoCD, was not installed at all
