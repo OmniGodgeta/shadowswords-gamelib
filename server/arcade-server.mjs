@@ -141,7 +141,7 @@ const BIOS_OK = new Set([
   "kick34005.CDTV",
 ]);
 // BIOS folders the native player fetches whole (listed by /roms/bios-list).
-const BIOS_DIRS = new Set(["Machines", "Databases", "keropi", "neocd"]);
+const BIOS_DIRS = new Set(["Machines", "Databases", "keropi", "neocd", "eka2l1"]);
 function biosDirFile(name) {
   const dir = name.split("/")[0];
   if (!BIOS_DIRS.has(dir) || name.includes("..") || name.includes("\\")) return null;
@@ -835,7 +835,7 @@ function serveMusic(req, res, rel) {
 // counts and screenshots work for them like any browser-playable console.
 const NATIVE_ONLY = new Set(["zxspectrum", "amstradcpc", "gx4000", "atari800", "atarist", "msx", "msx1", "msx2", "x68000",
   "intellivision", "odyssey2", "videopac", "vectrex", "channelf", "supervision", "megaduck", "pokemini", "tic80",
-  "neogeocd", "moto", "cdtv", "megadrivejp", "bbcmicro", "apple2", "arcadia"]);
+  "neogeocd", "moto", "cdtv", "megadrivejp", "bbcmicro", "apple2", "arcadia", "ngage"]);
 function playableSys(s) { return PLAYABLE.has(s) || NATIVE_ONLY.has(s); }
 const stateSys = (s) => /^[a-z0-9-]+$/i.test(s) && playableSys(s);
 const nsFor = (req) => { const u = userByToken(req); return u ? u.id : "_shared"; };
