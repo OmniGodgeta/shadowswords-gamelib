@@ -22,6 +22,9 @@
 
 
 
+## 3.217 — 2026-12-26
+- `#/list` with no list name now goes to Collections instead of a blank page with a 404. Found by a full route sweep in headless Chrome (39 routes, desktop and 412 px phone size): no script errors and no sideways overflow anywhere; the only other 404s are music tracks without cover art (handled by the page).
+
 ## 3.216 — 2026-12-26 (app 1.8.2 released the same day)
 - Streamed game pages: the main button now says "▶ Play" (it said "Play on this PC", which was confusing on the phone). The placeholder "No description is available…" line is gone.
 - App 1.8.2: Screenshot in the native player's menu and in the native stream player's menu. The picture goes to your gallery (#/shots), with the black side bars cut off. Checked on the S24 with Super Mario World (1440×1080 saved). The stream screenshot isn't checked on the phone yet: the AI model was using the graphics memory.

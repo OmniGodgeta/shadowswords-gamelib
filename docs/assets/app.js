@@ -10678,7 +10678,7 @@ async function router() {
   if (a === "library") { setNav("library"); return routeLibrary(b); }
   if (a === "favorites") { setNav(null); return routeFavorites(); }
   if (a === "play-next") { setNav(null); return routePlayNext(b); }
-  if (a === "list") { setNav(null); return routeSharedList(b); }
+  if (a === "list") { if (!b) { location.replace("#/collections"); return; } setNav(null); return routeSharedList(b); }
   if (a === "saves") { setNav(null); return routeSaves(); }
   if (a === "shots") { setNav(null); return routeShots(); }
   if (a === "mygames") { setNav(null); return routeMyGames(); }
