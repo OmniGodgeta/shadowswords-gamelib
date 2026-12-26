@@ -22,6 +22,10 @@
 
 
 
+## 3.219 — 2026-12-26
+- RV-46 TV mode: when the app runs on Android TV / Google TV it adds " RetroVerseTV" to its user agent and the site turns on `html.tv`: the remote's arrows move focus across the whole page by position (not just game tiles; in a text box only up/down leave it), focus starts inside the page, a thick gold focus ring, 112% text and overscan margins. Try it anywhere with `?tv=1` or `localStorage["ssw-tv"]="1"`. Checked headless at 1920×1080 (buttons, shelves, tiles reachable).
+- Native play hand-off now also sends `sysName` and `art` (box art URL), used by the app's "Games on this phone" screen (RV-43).
+
 ## 3.218 — 2026-12-26
 - In the app, BBC Micro tapes (.uef/.adl, about 135 games) no longer show a Play button: the b2 core only reads discs (.ssd/.dsd, or zips holding them). `NATIVE_FORMATS` in app.js lists such limits per app-only console.
 - Gallery: pictures taken in the app's native players say "· app" (server tags uploads with `x-ssw-client: native`; live server restarted, no one playing).

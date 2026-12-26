@@ -55,7 +55,12 @@ function toast(msg, ms = 3200) {
 /* ---- config --------------------------------------------------------- */
 const TS = "https://retroverse.tail51f9d6.ts.net";
 const SELF_HOSTED = location.hostname.endsWith(".ts.net");
-const IN_APP = /ShadowSwordsApp|RetroVerseApp/.test(navigator.userAgent);   // native wrapper intercepts _blank → phone browser
+const IN_APP = /ShadowSwordsApp|RetroVerseApp/.test(navigator.userAgent);
+// RV-46: TV mode (the app adds " RetroVerseTV" on Android TV / Google TV;
+// ?tv=1 or localStorage ssw-tv=1 to try it elsewhere). Remote arrows move
+// focus across everything on the page; bigger focus rings and margins.
+const IS_TV = /RetroVerseTV/.test(navigator.userAgent) || /[?&]tv=1\b/.test(location.search) || localStorage.getItem("ssw-tv") === "1";
+if (IS_TV) document.documentElement.classList.add("tv");   // native wrapper intercepts _blank → phone browser
 if (IN_APP) document.documentElement.classList.add("in-app");
 // Keep EmulatorJS's top-right hamburger native: it owns emulator settings
 // (sound, video, FPS and save-state import/export). RetroVerse's top-centre
@@ -2504,6 +2509,13 @@ function applyNativeOnly() {
     if (!s.playable && ids.includes("n:" + s.id)) { s.playable = true; s.core = "n:" + s.id; s.appOnly = true; changed = true; }
   }
   return changed;
+}
+// Box art for a game the app keeps offline (absolute URL, or "").
+function nativeArtUrl(sys, file) {
+  try {
+    const g = (state.cache[sys] || []).find((x) => x.file === file);
+    return g?.img ? new URL(artUrl(g.img), location.href).href : "";
+  } catch { return ""; }
 }
 // App-only consoles whose core reads only some of the library's file types
 // (b2 takes BBC discs, not tapes).
@@ -6816,7 +6828,8 @@ async function routePlayGame(sys, romParam, resume = false) {
         };
         window.addEventListener("ssw-native-exit", done);
         SSNative.postMessage(JSON.stringify({ origin: location.origin, sys, file, core, title: romName, romPath,
-          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token, bios: meta(sys).bios || "", join: joinRoom || "" }));
+          auth: AUTH.token || "", token: LS.get("token", "") || "", signedIn: !!AUTH.token, bios: meta(sys).bios || "", join: joinRoom || "",
+          sysName: meta(sys).name || sys, art: nativeArtUrl(sys, file) }));
         return;
       }
       const url = ROM_BASE + "rom/" + encodeURIComponent(sys) + "/" + file.split("/").map(encodeURIComponent).join("/");
@@ -11507,6 +11520,15 @@ const HELP = [["/", "search"], ["g h", "home"], ["g p", "play"], ["g w", "watch 
 let _kchord = 0;
 addEventListener("keydown", (e) => {
   if (window.__emuUp && e.key === "Escape") { e.preventDefault(); exitPlayer(); return; }
+  // TV remote: arrows move focus across the whole page (spatial). In a text
+  // box, only up/down leave it, so typing still works.
+  if (IS_TV && !window.__emuUp && !e.defaultPrevented && /^Arrow(Left|Right|Up|Down)$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+    if (!typing || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      if (e.target.tagName === "SELECT") return;
+      e.preventDefault(); moveFocus(e.key.slice(5).toLowerCase()); return;
+    }
+  }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || window.__emuUp || e.metaKey || e.ctrlKey || e.altKey) return;
   // roving focus across tiles: arrows move, Enter opens (Tab still works natively)
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"].includes(e.key)) {
@@ -11606,12 +11628,18 @@ setInterval(checkBanner, 300000);
 
 /* ---- gamepad navigation for the site menus (not in-game) --------- */
 const NAV_SEL = "a.tile, a.btn, button.more, .bar-link, .drawer a, .album-btn, .social, .shelf-nav, .heart, #back-btn, #menu-btn, #search-btn, .track";
-const focusables = () => $$(NAV_SEL).filter((e) => e.offsetParent !== null && !e.disabled && !e.hidden);
+const TV_SEL = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=button]';
+const focusables = () => $$(IS_TV ? TV_SEL : NAV_SEL).filter((e) => e.offsetParent !== null && !e.disabled && !e.hidden
+  && (!IS_TV || !e.closest("[hidden], [inert], [aria-hidden=true]")));
 function moveFocus(dir) {
   const list = focusables();
   if (!list.length) return;
   const cur = document.activeElement;
-  if (!cur || !list.includes(cur)) { list[0].focus(); list[0].scrollIntoView({ block: "center" }); return; }
+  if (!cur || !list.includes(cur)) {
+    // TV: start in the page itself, not on the header's menu button.
+    const first = (IS_TV && list.find((e) => e.closest("#view"))) || list[0];
+    first.focus(); first.scrollIntoView({ block: "center" }); return;
+  }
   const r = cur.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   let best = null, bestScore = Infinity;
@@ -11630,7 +11658,7 @@ function moveFocus(dir) {
     const score = along + cross * 2.5;
     if (score < bestScore) { bestScore = score; best = e; }
   }
-  if (best) { best.focus(); best.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  if (best) { best.focus(); best.scrollIntoView({ block: IS_TV ? "center" : "nearest", inline: "nearest", behavior: IS_TV ? "smooth" : "auto" }); }
 }
 let _padRAF = 0, _padArmed = false; const _padPrev = {};
 let _playbackPad = { fast: false, slow: false, ptt: false };

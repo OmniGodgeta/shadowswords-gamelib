@@ -2228,3 +2228,18 @@ body.lite .bar::after { animation: none; }
 .np-rooms .party-friend-meta { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; flex: 1; }
 .np-rooms .live-dot { display: none; }
 .np-rooms .party-friend-meta small { opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- RV-46: TV mode (Android TV / Google TV, remote + controller) ---------- */
+/* TVs crop the picture edges (overscan): keep content inside ~4%. */
+html.tv body { padding: 2.5vh 3.5vw; }
+html.tv { font-size: 112%; }
+/* Every focusable thing shows where the remote is, clearly, from the couch. */
+html.tv :focus-visible, html.tv :focus {
+  outline: 4px solid var(--gold) !important; outline-offset: 4px;
+  box-shadow: 0 0 0 8px rgba(240, 195, 106, .25), var(--glow-cyan, none) !important;
+  border-radius: 10px;
+}
+html.tv .tile:focus-visible, html.tv .tile:focus { transform: translateY(-6px) scale(1.06); z-index: 4; }
+/* Things that only make sense with a finger or a mouse. */
+html.tv .chat-fab, html.tv #chat-fab, html.tv .touch-only { display: none !important; }
+html.tv * { scroll-behavior: smooth; }
