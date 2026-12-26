@@ -139,6 +139,8 @@ const BIOS_OK = new Set([
   "ATARIXL.ROM", "ATARIBAS.ROM", "ATARIOSA.ROM", "ATARIOSB.ROM", "tos.img", "exec.bin", "grom.bin",
   "o2rom.bin", "c52.bin", "g7400.bin", "jopac.bin", "sl31253.bin", "sl31254.bin", "sl90025.bin",
   "kick34005.CDTV",
+  // RV-45: MAME machines for the app (system/mame)
+  "orica.zip", "coco3.zip", "vsmile.zip", "crvision.zip", "gmaster.zip", "advision.zip",
 ]);
 // BIOS folders the native player fetches whole (listed by /roms/bios-list).
 const BIOS_DIRS = new Set(["Machines", "Databases", "keropi", "neocd", "eka2l1"]);
@@ -835,7 +837,8 @@ function serveMusic(req, res, rel) {
 // counts and screenshots work for them like any browser-playable console.
 const NATIVE_ONLY = new Set(["zxspectrum", "amstradcpc", "gx4000", "atari800", "atarist", "msx", "msx1", "msx2", "x68000",
   "intellivision", "odyssey2", "videopac", "vectrex", "channelf", "supervision", "megaduck", "pokemini", "tic80",
-  "neogeocd", "moto", "cdtv", "megadrivejp", "bbcmicro", "apple2", "arcadia", "ngage"]);
+  "neogeocd", "moto", "cdtv", "megadrivejp", "bbcmicro", "apple2", "arcadia", "ngage",
+  "oric", "coco", "vsmile", "crvision", "gmaster", "advision"]);
 function playableSys(s) { return PLAYABLE.has(s) || NATIVE_ONLY.has(s); }
 const stateSys = (s) => /^[a-z0-9-]+$/i.test(s) && playableSys(s);
 const nsFor = (req) => { const u = userByToken(req); return u ? u.id : "_shared"; };

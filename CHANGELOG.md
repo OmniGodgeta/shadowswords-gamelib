@@ -22,6 +22,13 @@
 
 
 
+## App 1.8.7 (2026-12-26)
+- RV-45: Oric, CoCo, V.Smile, CreatiVision, Game Master and Adventure Vision play in the app through MAME (libretro `mame`, fetched from the buildbot on first use, ~110 MB, with a percentage; not bundled). The app writes `cache/mame/game.cmd` (`<machine> -rompath system/mame -autoboot_script boot.lua <media> "<game>"`; the core takes the game as the LAST argument) and `boot.lua` = `assets/native/mame/keys.lua` with `RV_TYPE` prepended.
+- keys.lua: types `RV_TYPE` after 150 frames and presses play on every cassette (MAME leaves tapes stopped; Oric needs `\r`, not `\n`); maps RetroPad (libretro MAME: B=JOYCODE_1_BUTTON1, A=BUTTON2, Y=3, X=4, L=5, R=6, D-pad=HAT1*) to computer keys by matching each ioport field's default KEYCODE token, using set_value/clear_value.
+- Phone-checked on the S24: Oric Harrier Attack loads (50 fps), skill pick with "1", gameplay; CoCo, V.Smile at 60; CreatiVision 50; Game Master "PRESS START"; Adventure Vision Defender. Game.com left on Big Screen (its home menu ignores the pad; the real one is touch). Casio Loopy (MAME: not working) and Electron (folder has no games) skipped.
+- Server (live, 0 players): BIOS_OK + orica/coco3/vsmile/crvision/gmaster/advision zips; NATIVE_ONLY + oric, coco, vsmile, crvision, gmaster, advision.
+- RV-48: the stream player asks Selkies for `h265enc` when the site's config says `codec: "h265"` and the phone has a hardware HEVC decoder (60 % bitrate on metered networks). Off until a stream test (GPUs were busy with Ollama).
+
 ## App 1.8.6 (2026-12-26)
 - RV-47: **N-Gage** and **Neo Geo CD** play in the app, both checked on the S24 at 60 fps (Ashen menus, story and 3D intro; 3 Count Bout and Aero Fighters 2 boot by themselves).
 - LibretroDroid patch 5 (`tool/libretrodroid-tap`): reset GL state before the frontend's blit, hardware cores only. EKA2L1's framebuffer held the picture (read back with glReadPixels) but the screen stayed black until this. N64, PSP and DS re-checked after it.
