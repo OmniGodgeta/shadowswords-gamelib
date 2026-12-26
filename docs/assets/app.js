@@ -7063,14 +7063,20 @@ async function routePlayGame(sys, romParam, resume = false) {
       toast(slot === "auto" ? "Server save loaded" : `Loaded “${slot}”`);
     } catch { toast("Couldn't load that save — check /#/status"); }
   };
+  const APP_SLOT = /^app\d*$/;
   const slotPicker = async () => {
     let slots = [];
     try {
       const list = await fetch(STATE_BASE + "list", { headers: authHdr() }).then((r) => r.json());
       slots = (list.find((x) => x.sys === sys && x.file === file) || {}).slots || [];
     } catch { /* */ }
+    // RV-41/49: states made by the app's built-in emulator ("app", "app1".."app4")
+    // come from different cores; the browser player can't load them.
+    const appSlots = slots.filter((s) => APP_SLOT.test(s.slot)).length;
+    slots = slots.filter((s) => !APP_SLOT.test(s.slot));
     const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } },
       el("div", { className: "help-card" }, el("h3", { textContent: "Load a save" }),
+        appSlots ? el("p", { className: "hint", textContent: `${appSlots} save${appSlots === 1 ? "" : "s"} made in the RetroVerse app ${appSlots === 1 ? "isn't" : "aren't"} listed: the app's emulator saves can only be opened in the app.` }) : "",
         slots.length ? el("div", {}, ...slots.map((s) => el("div", { className: "slot-row" },
           s.shot ? el("img", { className: "slot-shot", alt: "", src: slotUrl(s.slot) + "&shot=1" }) : el("div", { className: "slot-shot" }),
           el("button", { className: "btn btn-ghost", style: "flex:1;text-align:left",

@@ -22,6 +22,10 @@
 
 
 
+## 3.220 — 2026-12-26
+- RV-41 save slots in the app: "Save slots…" in the native game menu, four slots (`app1`..`app4`, same server routes as quick resume: `?s=appN`, `&shot=1` picture, `&meta=1` when/device). Phone-tested on the S24 (save with picture, load ok=true). The app's API calls now send the UA "RetroVerseApp native (Android)", so saves read "RetroVerse app (Android)" instead of "Browser on Android".
+- The browser's "Load a save" list hides the app's slots ("app", "app1".."app4"; different cores, they can't load in EmulatorJS) and says how many were hidden and why.
+
 ## App 1.8.3 — 2026-12-26
 - Released (github v1.8.3): RV-43 games on this phone, RV-42 controls, RV-46 TV mode, screen filters, pad auto-hide. Phone-tested on the S24 over USB: kept SMW, airplane mode + Wi-Fi off → the offline screen now appears after 8 s (it used to stay blank forever because the site's service worker hung the first load with no error; fixed in the app), played from "Games on this phone" at 60 fps from the local resume point, "⟳ save to upload" shown, back online the progress uploaded and the marker cleared. Controls dialog (130 % / 60 % applied live, reset to 100 %), remap A↔B via injected gamepad keys (2 changed, reset), CRT filter scanlines. Not tested: a real TV box, pad auto-hide with a physical controller, stream screenshot (GPU busy).
 

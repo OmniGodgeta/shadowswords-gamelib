@@ -592,7 +592,7 @@ the Chat panel no longer pops the phone keyboard, and invite links
 ## Theme 7 — Proposed 2026-12-26 (Claude; the owner picks)
 
 Now that every console runs in the app itself, these build on that.
-- **RV-41: save slots in the app.** Four manual slots per game with a
+- **RV-41: save slots in the app.** **Built 2026-12-26:** "Save slots…" in the game menu, 4 slots with picture, time and device, kept on the PC; the browser list hides them (different cores). Original idea: Four manual slots per game with a
   picture of each, kept on the PC like quick resume, next to the
   automatic "continue where you left off".
 - **RV-42: your controls, your way.** **Built 2026-12-26 (owner OK):** Controls… in the game menu: touch pad size 70-140 %, opacity 20-100 %, vibration on/off (both players), per-console controller remap (press the button you want for each), reset; touch pads hide while a controller is connected. Original idea: Per-console button remapping for
