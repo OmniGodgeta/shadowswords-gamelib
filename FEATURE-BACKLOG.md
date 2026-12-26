@@ -602,7 +602,7 @@ Now that every console runs in the app itself, these build on that.
 - **RV-43: games on the phone, offline.** **Built 2026-12-26 (owner OK):** "Keep on this phone" in the game menu; Settings › Games on this phone and the can't-reach screen list them (cover, size, "save to upload"); kept games play with the PC off (3 s probe); saves and resume points are kept beside the game and uploaded on the next connected play. Original idea: "Keep on this phone" per game,
   a storage page, play with no connection to the PC, and saves sync when
   back home. The native emulators make this possible now.
-- **RV-44: achievements in the app.** RetroAchievements (rcheevos) in the
+- **RV-44: achievements in the app.** **Built 2026-12-26 (app 1.8.5):** rcheevos in LibretroDroid (patch 4), Settings sign-in, softcore, unlock banners. Owner to sign in and confirm an unlock. Original idea: RetroAchievements (rcheevos) in the
   native player. Needs the owner's RA login (still on the owner list).
 - **RV-45: the last computers.** Oric (985 games), Acorn Electron (861),
   CoCo, V.Smile and others only run in MAME. Offer an optional MAME core

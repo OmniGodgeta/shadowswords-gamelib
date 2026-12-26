@@ -22,6 +22,9 @@
 
 
 
+## App 1.8.5 — 2026-12-26
+- Released (github v1.8.5): RV-44 RetroAchievements in the app's own emulator. rcheevos 12.5.0 `rc_client` compiled into liblibretrodroid (LibretroDroid patch 4, `tool/libretrodroid-tap`): memory map capture, `rc_client_do_frame` after every `retro_run`, requests through Kotlin `Cheevos`. Settings › RetroAchievements signs in with the player's own username and password (only the returned token is kept, prefs "rv-ra"); softcore. Unlock / mastery banners, "N of M" toast, 🏆 menu line. Phone: NES, GBA and Genesis still 60 fps with the hook; the sign-in dialog shows. Not tested: an actual sign-in and unlock (needs the owner's password).
+
 ## App 1.8.4 — 2026-12-26
 - Released (github v1.8.4): RV-41 save slots and RV-50 rewind (opt-in per game, snapshot ring in memory, hold ◀◀). S24: SMW 60 fps with rewind on; a 2.5 s hold went back 11 s. Test game left with rewind off.
 
