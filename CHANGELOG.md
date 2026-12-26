@@ -22,6 +22,10 @@
 
 
 
+## 3.216 — 2026-12-26
+- Streamed game pages: the main button now says "▶ Play" (it said "Play on this PC", which was confusing on the phone). The placeholder "No description is available…" line is gone.
+- App (next release): Screenshot in the native player's menu and in the native stream player's menu. The picture goes to your gallery (#/shots), with the black side bars cut off. Checked on the S24 with Super Mario World (1440×1080 saved). The stream screenshot isn't checked on the phone yet: the AI model was using the graphics memory.
+
 ## App 1.8.1 — 20 app-only consoles, quick resume, cheats (2026-12-25)
 - The native player runs ZX Spectrum, Amstrad CPC/GX4000, Atari 800/ST, MSX/MSX1/MSX2, X68000, Intellivision, Odyssey²/Videopac, Vectrex, Channel F, Supervision, Mega Duck, Pokémon Mini, Thomson MO/TO, CDTV and Mega Drive JP. All were phone-tested at 60 fps, or 50 fps on PAL machines. 47 cores are bundled.
 - Left out: TIC-80 (the Android core answers "Cannot load game" for every cart) and Neo Geo CD (the CHDs boot to the BIOS CD player). The server's NATIVE_ONLY still lists them, which is harmless.

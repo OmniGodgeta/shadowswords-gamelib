@@ -2290,7 +2290,7 @@ function streamedHistoryShelf() {
   if (!SELF_HOSTED || !recent.length) return null;
   const section = shelf({
     title: "Recently streamed", count: recent.length,
-    note: "Reopen a game page, then choose Play on this PC. In-game saves must be loaded inside the emulator or game.",
+    note: "Reopen a game page, then choose Play. In-game saves must be loaded inside the emulator or game.",
     tiles: recent.map(r => el("a", {className:"tile wide",href:streamGameHref(r.sys,r.file)},
       streamRecentArt(r),
       el("div", {className:"tile-cap"},el("div", {className:"t",textContent:r.name}),
@@ -3813,11 +3813,11 @@ async function routeStreamGame(sys, file) {
   const gfxBox = graphicsChooser(sys, g.file);
   view.replaceChildren(hero({
     mod: "stream-game-hero", kicker: `${cfg.name} · Streamed`, title: g.name,
-    desc: g.desc || "No description is available for this prepared release yet.",
+    desc: g.desc || "",
     meta: [g.year, g.genre, streamCheckLabel(check)].filter(Boolean).join(" · "),
     art: coverArt({img, name:g.name, sys}),
     actions: [
-      {label: "Play on this PC", primary:true, onClick: () => launchStream(sys, g.file, null, g.name, cfg.name, data.nowPlaying)},
+      {label: "▶ Play", primary:true, onClick: () => launchStream(sys, g.file, null, g.name, cfg.name, data.nowPlaying)},
       {label: "Controller setup", onClick: () => streamControllerSetup(sys)},
       {label: `All ${cfg.name}`, href:`#/stream/${sys}`},
     ],
