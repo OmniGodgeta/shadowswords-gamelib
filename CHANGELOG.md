@@ -22,6 +22,10 @@
 
 
 
+## 3.220+ app (unreleased, after 1.8.5) — 2026-12-26
+- RV-47 Neo Geo CD in the app: the NeoCD core is back. Cause of the old "CD player" stop: not a bug. NeoCD's Front Loader BIOS always opens on its CD player and "PUSH START BUTTON" boots the disc (MAME neocdz boots the same CHD on the PC; the CHDs are fine: track 1 MODE1_RAW, standard cdlz/cdzl/cdfl codecs). The app presses Start once at 5 s (skipped after a quick resume). Speed hack + load skip on. S24: Aero Fighters 2 boots to the game at 60 fps. A second game (3 Count Bout) was cut off when the phone was unplugged.
+- Test gotcha: RetroArch under xvfb-run still opens on the real desktop unless WAYLAND_DISPLAY is unset (`env -u WAYLAND_DISPLAY`); `--config` a private cfg with `global_core_options`/`game_specific_options` set, or it writes ~/.config/retroarch/config/<core>/.
+
 ## App 1.8.5 — 2026-12-26
 - Released (github v1.8.5): RV-44 RetroAchievements in the app's own emulator. rcheevos 12.5.0 `rc_client` compiled into liblibretrodroid (LibretroDroid patch 4, `tool/libretrodroid-tap`): memory map capture, `rc_client_do_frame` after every `retro_run`, requests through Kotlin `Cheevos`. Settings › RetroAchievements signs in with the player's own username and password (only the returned token is kept, prefs "rv-ra"); softcore. Unlock / mastery banners, "N of M" toast, 🏆 menu line. Phone: NES, GBA and Genesis still 60 fps with the hook; the sign-in dialog shows. Not tested: an actual sign-in and unlock (needs the owner's password).
 
