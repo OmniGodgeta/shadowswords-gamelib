@@ -616,10 +616,10 @@ Now that every console runs in the app itself, these build on that.
 - **RV-48: lighter streams away from home.** H.265 in the native stream
   player (the protocol already tags codec 5) for the same picture at
   about half the data.
-- **RV-49: one save everywhere.** Check that a quick-resume point made in
+- **RV-49: one save everywhere.** **Partly done 2026-12-26:** app states stay in their own slots ("app", "app1".."app4"); the browser's Load list hides them and says they only open in the app. Cross-loading between EmulatorJS and the app cores is not attempted (different builds). Original idea: Check that a quick-resume point made in
   the app opens in the browser player and the reverse (same cores and
   versions), and say so when it can't.
-- **RV-50: rewind, opt-in per game** in the app (off by default, as the
+- **RV-50: rewind, opt-in per game** **Built 2026-12-26 (app 1.8.4):** menu toggle per game, 0.5 s snapshots under ~64 MB, hold ◀◀ (5× speed back), off in multiplayer and for consoles with >6 MB states. Original idea: in the app (off by default, as the
   owner asked for the browser).
 
 ## After the new themes (carried over from v1)
