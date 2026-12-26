@@ -581,6 +581,7 @@ the Chat panel no longer pops the phone keyboard, and invite links
 
 ### RV-40: native stream player in the app (owner: "nothing should run from Chrome")
 **Status:** DONE 2026-12-25 (app 1.8.0, site 3.214; phone-verified: 60 fps at 2340×1080, 48% CPU vs 123% CPU at 720p in the WebView). Not yet checked: Big Screen and a Player 2 seat from a second phone. Native emulators (app 1.7.x) already replaced EmulatorJS; the Selkies streams (Big Screen, PS2, GC/Wii, Xbox, Wii U, 3DS, Switch, Dreamcast, Xbox 360, PS3) still render in the WebView.
+**2026-12-26 (app 1.8.2):** native players gained Screenshot (gallery), a real pause behind the menu, 2× fast forward; TIC-80, BBC Micro, Apple II, Arcadia added. Still open: stream screenshot check on the phone (blocked by the AI model's VRAM), Neo Geo CD (BIOS sees the CHD as an audio CD), P2 seat from a second phone.
 **Why native is better:** this Selkies build streams over a **WebSocket**, not WebRTC: H.264 frames decoded by WebCodecs in JS and drawn to a canvas, i.e. the same WebView GPU path that held MK64 to ~37 fps. Native = MediaCodec (hardware) straight to a SurfaceView, Opus via MediaCodec, RadialGamePad + Bluetooth pads.
 **Protocol notes** (from the container's `/tmp/selkies_web*/src/selkies-core.js`, copy in `~/.cache/rv-stream/`):
 - Socket: `<stream page path>/api/websockets` (query `role=viewer` or `slot=2..4` for Players 2-4; same auth the page uses, see `server/stream-access.mjs`).
