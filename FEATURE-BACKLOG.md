@@ -610,7 +610,7 @@ Now that every console runs in the app itself, these build on that.
 - **RV-46: TV mode.** **Built 2026-12-26 (owner OK):** TV launcher entry + banner, " RetroVerseTV" user agent, site `html.tv` (remote arrows move focus everywhere, big focus ring, overscan margins), no touch pads without a touchscreen. Not yet tried on a real TV box. Original idea: Android TV / Google TV launcher entry and a
   controller-first layout (D-pad everywhere, big tiles), so the app works
   on a living-room TV box.
-- **RV-47: harder consoles in the app.** **Neo Geo CD done 2026-12-26** (BIOS needs Start; the app presses it). **N-Gage built** (EKA2L1, untested on the phone). Vita (Vita3K libretro, GL) still to try. Original idea: Retry Neo Geo CD (the BIOS reads
+- **RV-47: harder consoles in the app.** **Neo Geo CD done 2026-12-26** (BIOS needs Start; the app presses it). **N-Gage done** (EKA2L1, app 1.8.6, LibretroDroid patch 5). Vita (Vita3K libretro, GL) still to try. Original idea: Retry Neo Geo CD (the BIOS reads
   the CHD track list but sees an audio CD), and try N-Gage (EKA2L1 core)
   and PS Vita (Vita3K core) on the phone.
 - **RV-48: lighter streams away from home.** H.265 in the native stream

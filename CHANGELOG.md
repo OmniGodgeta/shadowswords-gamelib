@@ -22,6 +22,14 @@
 
 
 
+## App 1.8.6 (2026-12-26)
+- RV-47: **N-Gage** and **Neo Geo CD** play in the app, both checked on the S24 at 60 fps (Ashen menus, story and 3D intro; 3 Count Bout and Aero Fighters 2 boot by themselves).
+- LibretroDroid patch 5 (`tool/libretrodroid-tap`): reset GL state before the frontend's blit, hardware cores only. EKA2L1's framebuffer held the picture (read back with glReadPixels) but the screen stayed black until this. N64, PSP and DS re-checked after it.
+- N-Gage first start: EKA2L1 installs the NEM-4 firmware but can't install the game card in that same session (same on PC RetroArch, "error 5"); the app restarts once by itself when `system/eka2l1/devices.yml` didn't exist before the start. Not re-run on the phone (would need wiping the app's data).
+- Neo Geo CD: fixed-time Start (frame 300) was too early for 3 Count Bout. Now the app copies a 32x18 thumbnail every 2 s: the first bright one is the CD player; it presses Start while the screen still matches it and stops when it changes. One press each in both tests.
+- Vita: Vita3K libretro has an Android build with a GLES renderer, but every Vita game here is a folder: it needs a server route that zips a folder on the fly first. Not started.
+- Test note: adb `input tap` is too short for EKA2L1 (Symbian reads keys per frame); hold it (`input swipe x y x y 300`).
+
 ## 3.220+ app (unreleased, after 1.8.5) — 2026-12-26
 - RV-47 Neo Geo CD in the app: the NeoCD core is back. Cause of the old "CD player" stop: not a bug. NeoCD's Front Loader BIOS always opens on its CD player and "PUSH START BUTTON" boots the disc (MAME neocdz boots the same CHD on the PC; the CHDs are fine: track 1 MODE1_RAW, standard cdlz/cdzl/cdfl codecs). The app presses Start once at 5 s (skipped after a quick resume). Speed hack + load skip on. S24: Aero Fighters 2 boots to the game at 60 fps. A second game (3 Count Bout) was cut off when the phone was unplugged.
 - RV-47 N-Gage in the app: EKA2L1 libretro core (GLES, so it fits LibretroDroid). The NEM-4 firmware (`~/Games/bios/eka2l1/data/roms/NEM-4/SYM.ROM`) is fetched to `system/eka2l1/firmware/SYM.ROM` (new "src=>dest" BIOS entry); the core installs it on first start and boots the No-Intro card zip as is. Phone-key pad (OK 5 7 0, soft keys, * #, CALL, C). Server (live, restarted with 0 players): `eka2l1` BIOS folder, `ngage` native-only. Not yet run on the phone (it left Wi-Fi; wireless debugging needs Wi-Fi). Vita3K also has an Android libretro build with a GL renderer: to try next, needs firmware + installed games.
