@@ -595,11 +595,11 @@ Now that every console runs in the app itself, these build on that.
 - **RV-41: save slots in the app.** Four manual slots per game with a
   picture of each, kept on the PC like quick resume, next to the
   automatic "continue where you left off".
-- **RV-42: your controls, your way.** Per-console button remapping for
+- **RV-42: your controls, your way.** **Built 2026-12-26 (owner OK):** Controls… in the game menu: touch pad size 70-140 %, opacity 20-100 %, vibration on/off (both players), per-console controller remap (press the button you want for each), reset; touch pads hide while a controller is connected. Original idea: Per-console button remapping for
   Bluetooth pads; touch pad size, opacity and position; optional vibration
   on touch buttons. (1.8.3 already hides the touch pad while a controller
   is connected.)
-- **RV-43: games on the phone, offline.** "Keep on this phone" per game,
+- **RV-43: games on the phone, offline.** **Built 2026-12-26 (owner OK):** "Keep on this phone" in the game menu; Settings › Games on this phone and the can't-reach screen list them (cover, size, "save to upload"); kept games play with the PC off (3 s probe); saves and resume points are kept beside the game and uploaded on the next connected play. Original idea: "Keep on this phone" per game,
   a storage page, play with no connection to the PC, and saves sync when
   back home. The native emulators make this possible now.
 - **RV-44: achievements in the app.** RetroAchievements (rcheevos) in the
@@ -607,7 +607,7 @@ Now that every console runs in the app itself, these build on that.
 - **RV-45: the last computers.** Oric (985 games), Acorn Electron (861),
   CoCo, V.Smile and others only run in MAME. Offer an optional MAME core
   download so the APK stays small.
-- **RV-46: TV mode.** Android TV / Google TV launcher entry and a
+- **RV-46: TV mode.** **Built 2026-12-26 (owner OK):** TV launcher entry + banner, " RetroVerseTV" user agent, site `html.tv` (remote arrows move focus everywhere, big focus ring, overscan margins), no touch pads without a touchscreen. Not yet tried on a real TV box. Original idea: Android TV / Google TV launcher entry and a
   controller-first layout (D-pad everywhere, big tiles), so the app works
   on a living-room TV box.
 - **RV-47: harder consoles in the app.** Retry Neo Geo CD (the BIOS reads
