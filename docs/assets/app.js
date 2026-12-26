@@ -2505,6 +2505,13 @@ function applyNativeOnly() {
   }
   return changed;
 }
+// App-only consoles whose core reads only some of the library's file types
+// (b2 takes BBC discs, not tapes).
+const NATIVE_FORMATS = { bbcmicro: /\.(ssd|dsd|zip)$/i };
+function nativeFormatOk(sysId, file) {
+  const m = meta(sysId), re = NATIVE_FORMATS[sysId];
+  return !(m?.appOnly && re && file && !re.test(file));
+}
 window.addEventListener("ssw-native-ready", () => {
   if (applyNativeOnly() && !/^#\/play\//.test(location.hash)) router();
 });
@@ -5651,7 +5658,7 @@ async function routeGame(sysId, gid) {
     if (token !== state.render) return;
   }
   const prepared = !!launchFile;
-  const offer = streamPlayOffer(!!m.playable, streamed, prepared);
+  const offer = streamPlayOffer(!!m.playable && nativeFormatOk(sysId, g.file), streamed, prepared);
   const actions = [];
   if (offer === "browser") actions.push({ label: "▶ Play", primary: true, href: launchHref(sysId, g.file, true, false) });
   else if (offer === "stream") actions.push({ label: "▶ Play via live stream", primary: true, href: launchHref(sysId, launchFile, false, true) });
@@ -10977,7 +10984,7 @@ async function routeShots() {
         : el("a", { className: "shot-img", href: "#", onclick: (e) => { e.preventDefault(); if (img.src) window.open(img.src, "_blank"); } }, img),
       el("div", { className: "shot-meta" },
         el("strong", { textContent: x.name || x.file || "Screenshot" }),
-        el("span", { className: "hint", textContent: `${x.type === "webm" ? "🎬 clip · " : ""}${x.sys ? sysName(x.sys) + " · " : ""}${new Date(x.at).toLocaleString()}${x.from === "stream" ? " · stream" : ""}` })),
+        el("span", { className: "hint", textContent: `${x.type === "webm" ? "🎬 clip · " : ""}${x.sys ? sysName(x.sys) + " · " : ""}${new Date(x.at).toLocaleString()}${x.from === "stream" ? " · stream" : x.from === "app" ? " · app" : ""}` })),
       el("div", { className: "night-acts" }, dl, shareBtn, delBtn), linkRow, status);
     return art;
   };

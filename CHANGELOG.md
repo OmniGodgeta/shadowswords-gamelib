@@ -22,6 +22,11 @@
 
 
 
+## 3.218 — 2026-12-26
+- In the app, BBC Micro tapes (.uef/.adl, about 135 games) no longer show a Play button: the b2 core only reads discs (.ssd/.dsd, or zips holding them). `NATIVE_FORMATS` in app.js lists such limits per app-only console.
+- Gallery: pictures taken in the app's native players say "· app" (server tags uploads with `x-ssw-client: native`; live server restarted, no one playing).
+- App (next release): "Screen filter" in the native player's menu (Smooth, Sharp pixels, CRT TV, Handheld LCD, Smart upscale), remembered per console. Not yet checked on the phone.
+
 ## 3.217 — 2026-12-26
 - `#/list` with no list name now goes to Collections instead of a blank page with a 404. Found by a full route sweep in headless Chrome (39 routes, desktop and 412 px phone size): no script errors and no sideways overflow anywhere; the only other 404s are music tracks without cover art (handled by the page).
 

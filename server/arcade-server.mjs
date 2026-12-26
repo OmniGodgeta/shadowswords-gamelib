@@ -3307,7 +3307,7 @@ async function shotsApi(req, res, P, url) {
     try { buf = await readBody(req, isClipUpload(req) ? CLIP_MAX_BYTES : SHOT_MAX_BYTES); } catch { jsonRes(res, 413, { error: isClipUpload(req) ? "That clip is too big (40 MB max)." : "That picture is too big (4 MB max)." }); return; }
     const sys = url.searchParams.get("sys") || "";
     if (sys && !(playableSys(sys) || STREAM_SYSTEMS[sys])) { jsonRes(res, 400, { error: "Unknown console." }); return; }
-    const r = shotAdd(u.id, buf, { sys, file: url.searchParams.get("file"), name: url.searchParams.get("name"), from: "browser" });
+    const r = shotAdd(u.id, buf, { sys, file: url.searchParams.get("file"), name: url.searchParams.get("name"), from: req.headers["x-ssw-client"] === "native" ? "app" : "browser" });
     jsonRes(res, r.code || 200, r.error ? { error: r.error } : { ok: true, shot: r.shot }); return;
   }
   const m = P.match(/^\/shots\/img\/([a-f0-9]{16})$/);
