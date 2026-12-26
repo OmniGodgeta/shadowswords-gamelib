@@ -22,6 +22,9 @@
 
 
 
+## App 1.8.3 — 2026-12-26
+- Released (github v1.8.3): RV-43 games on this phone, RV-42 controls, RV-46 TV mode, screen filters, pad auto-hide. Phone-tested on the S24 over USB: kept SMW, airplane mode + Wi-Fi off → the offline screen now appears after 8 s (it used to stay blank forever because the site's service worker hung the first load with no error; fixed in the app), played from "Games on this phone" at 60 fps from the local resume point, "⟳ save to upload" shown, back online the progress uploaded and the marker cleared. Controls dialog (130 % / 60 % applied live, reset to 100 %), remap A↔B via injected gamepad keys (2 changed, reset), CRT filter scanlines. Not tested: a real TV box, pad auto-hide with a physical controller, stream screenshot (GPU busy).
+
 ## 3.219 — 2026-12-26
 - RV-46 TV mode: when the app runs on Android TV / Google TV it adds " RetroVerseTV" to its user agent and the site turns on `html.tv`: the remote's arrows move focus across the whole page by position (not just game tiles; in a text box only up/down leave it), focus starts inside the page, a thick gold focus ring, 112% text and overscan margins. Try it anywhere with `?tv=1` or `localStorage["ssw-tv"]="1"`. Checked headless at 1920×1080 (buttons, shelves, tiles reachable).
 - Native play hand-off now also sends `sysName` and `art` (box art URL), used by the app's "Games on this phone" screen (RV-43).
