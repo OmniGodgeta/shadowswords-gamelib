@@ -22,6 +22,13 @@
 
 
 
+## App 1.8.1 — 20 app-only consoles, quick resume, cheats (2026-12-25)
+- The native player runs ZX Spectrum, Amstrad CPC/GX4000, Atari 800/ST, MSX/MSX1/MSX2, X68000, Intellivision, Odyssey²/Videopac, Vectrex, Channel F, Supervision, Mega Duck, Pokémon Mini, Thomson MO/TO, CDTV and Mega Drive JP. All were phone-tested at 60 fps, or 50 fps on PAL machines. 47 cores are bundled.
+- Left out: TIC-80 (the Android core answers "Cannot load game" for every cart) and Neo Geo CD (the CHDs boot to the BIOS CD player). The server's NATIVE_ONLY still lists them, which is harmless.
+- LibretroDroid patch 2: single-sample audio (FreeIntv, O2EM, VecX, FreeChaF were silent and flooded logcat, which slowed the phone to a crawl). The full diff is in the app repo at `tool/libretrodroid-tap/libretrodroid.patch`.
+- Quick resume: the state goes to `/states/<sys>/<file>?s=app` on exit; on start, "Continue where you left off?" (phone-verified: a 604 KB Intellivision state, loaded ok). Cheats come from `/cheats`, remembered per game and applied via `LibretroDroid.setCheat`. Change disc appears when a game has more than one disc.
+- The intro sound now plays on vibrate; only Silent mutes it. The owner had never heard it because the phone stays on vibrate.
+
 ## 3.215 — app-only consoles (2026-12-25)
 - App 1.8.1+ lists consoles with no browser emulator as `n:<system>` in `window.__sswNative`. `applyNativeOnly()` marks them playable (core `n:<id>`, `appOnly`) in the app, so their game pages get Play and the native player runs them. This covers ZX Spectrum, Amstrad CPC/GX4000, Atari 800/ST, MSX/MSX1/MSX2, X68000, Intellivision, Odyssey²/Videopac, Vectrex, Channel F, Supervision, Mega Duck, Pokémon Mini, TIC-80, Neo Geo CD, Thomson MO/TO, CDTV and Mega Drive JP: about 31k games. Browsers are unchanged. The "browser player instead" button is hidden for these consoles.
 - Server (live + repo): the BIOS allow-list gains those consoles' files. `GET /roms/bios-list?dir=` lists the folders Machines, Databases, keropi and neocd, and their files are served under `/roms/bios/<dir>/…` (contained, no `..`).
