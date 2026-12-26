@@ -589,6 +589,39 @@ the Chat panel no longer pops the phone keyboard, and invite links
 - Server binary: byte0 `0x01` audio (Opus frames), `0x03` JPEG stripe, `0x04` video: byte1 = codec<<4 | kind (kind 1 = key frame; codec 1 h264, 5 h265), bytes2-3 frame id, 4-5 y, 6-7 w, 8-9 h, 12+ Annex-B payload.
 **Plan:** `NativeStreamActivity` (OkHttp WebSocket, MediaCodec H.264 to SurfaceView, Opus MediaCodec + AudioTrack, pads as `js,` messages with W3C standard-gamepad indices, owner toolbar: quality presets / exit via the existing `/stream/*` endpoints), site hands off from the stream route like `SSNative`. Measure WebView vs native fps/latency on the phone first.
 
+## Theme 7 — Proposed 2026-12-26 (Claude; the owner picks)
+
+Now that every console runs in the app itself, these build on that.
+- **RV-41: save slots in the app.** Four manual slots per game with a
+  picture of each, kept on the PC like quick resume, next to the
+  automatic "continue where you left off".
+- **RV-42: your controls, your way.** Per-console button remapping for
+  Bluetooth pads; touch pad size, opacity and position; optional vibration
+  on touch buttons. (1.8.3 already hides the touch pad while a controller
+  is connected.)
+- **RV-43: games on the phone, offline.** "Keep on this phone" per game,
+  a storage page, play with no connection to the PC, and saves sync when
+  back home. The native emulators make this possible now.
+- **RV-44: achievements in the app.** RetroAchievements (rcheevos) in the
+  native player. Needs the owner's RA login (still on the owner list).
+- **RV-45: the last computers.** Oric (985 games), Acorn Electron (861),
+  CoCo, V.Smile and others only run in MAME. Offer an optional MAME core
+  download so the APK stays small.
+- **RV-46: TV mode.** Android TV / Google TV launcher entry and a
+  controller-first layout (D-pad everywhere, big tiles), so the app works
+  on a living-room TV box.
+- **RV-47: harder consoles in the app.** Retry Neo Geo CD (the BIOS reads
+  the CHD track list but sees an audio CD), and try N-Gage (EKA2L1 core)
+  and PS Vita (Vita3K core) on the phone.
+- **RV-48: lighter streams away from home.** H.265 in the native stream
+  player (the protocol already tags codec 5) for the same picture at
+  about half the data.
+- **RV-49: one save everywhere.** Check that a quick-resume point made in
+  the app opens in the browser player and the reverse (same cores and
+  versions), and say so when it can't.
+- **RV-50: rewind, opt-in per game** in the app (off by default, as the
+  owner asked for the browser).
+
 ## After the new themes (carried over from v1)
 
 - **RV-09: best graphics per game:** per-game Default / Enhanced / Maximum
