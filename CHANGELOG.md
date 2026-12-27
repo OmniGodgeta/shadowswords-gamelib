@@ -22,6 +22,9 @@
 
 
 
+## 3.221 (2026-12-26)
+- RV-49: the browser's "Load a save" lists the app's saves ("Saved in the app (quick resume)", "Saved in the app · slot N") and loads them: the app keeps the core's raw state, so the site wraps it as RetroArch's RASTATE (header, "MEM " chunk padded to 8, "END "). The wrapper rebuilds real browser saves byte for byte (SNES, GBA, NES). The app (next release) lists the browser's saves under Save slots › From the browser and unwraps them. Cross-check on the PC: browser saves auto-load in the same buildbot cores the app uses (snes9x, mgba, fceumm: "succeeded"; Emerald resumed mid-intro).
+
 ## App 1.8.7 (2026-12-26)
 - RV-45: Oric, CoCo, V.Smile, CreatiVision, Game Master and Adventure Vision play in the app through MAME (libretro `mame`, fetched from the buildbot on first use, ~110 MB, with a percentage; not bundled). The app writes `cache/mame/game.cmd` (`<machine> -rompath system/mame -autoboot_script boot.lua <media> "<game>"`; the core takes the game as the LAST argument) and `boot.lua` = `assets/native/mame/keys.lua` with `RV_TYPE` prepended.
 - keys.lua: types `RV_TYPE` after 150 frames and presses play on every cassette (MAME leaves tapes stopped; Oric needs `\r`, not `\n`); maps RetroPad (libretro MAME: B=JOYCODE_1_BUTTON1, A=BUTTON2, Y=3, X=4, L=5, R=6, D-pad=HAT1*) to computer keys by matching each ioport field's default KEYCODE token, using set_value/clear_value.

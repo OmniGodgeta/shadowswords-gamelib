@@ -7059,28 +7059,39 @@ async function routePlayGame(sys, romParam, resume = false) {
     if (slot === undefined) return slotPicker();
     try {
       const buf = await fetch(slotUrl(slot), { headers: authHdr() }).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); });
-      gm.loadState(new Uint8Array(buf));
-      toast(slot === "auto" ? "Server save loaded" : `Loaded “${slot}”`);
+      gm.loadState(rastate(new Uint8Array(buf)));
+      toast(slot === "auto" ? "Server save loaded" : APP_SLOT.test(slot) ? "Loaded the app's save" : `Loaded “${slot}”`);
     } catch { toast("Couldn't load that save — check /#/status"); }
   };
   const APP_SLOT = /^app\d*$/;
+  // RV-49: the app's emulator saves the core's raw state; the browser player
+  // (RetroArch) reads "RASTATE" files: header, a "MEM " chunk, "END ".
+  const rastate = (b) => {
+    if (b.length >= 7 && String.fromCharCode(...b.subarray(0, 7)) === "RASTATE") return b;
+    const pad = (b.length + 7) & ~7, out = new Uint8Array(8 + 8 + pad + 8), dv = new DataView(out.buffer);
+    out.set([82, 65, 83, 84, 65, 84, 69, 1], 0);              // "RASTATE" v1
+    out.set([77, 69, 77, 32], 8); dv.setUint32(12, b.length, true); out.set(b, 16);   // "MEM "
+    out.set([69, 78, 68, 32], 16 + pad); dv.setUint32(20 + pad, 0, true);              // "END "
+    return out;
+  };
+  const slotLabel = (slot) => slot === "auto" ? "Recovery save" : slot === "app" ? "Saved in the app (quick resume)"
+    : APP_SLOT.test(slot) ? `Saved in the app · slot ${slot.slice(3)}` : slot;
   const slotPicker = async () => {
     let slots = [];
     try {
       const list = await fetch(STATE_BASE + "list", { headers: authHdr() }).then((r) => r.json());
       slots = (list.find((x) => x.sys === sys && x.file === file) || {}).slots || [];
     } catch { /* */ }
-    // RV-41/49: states made by the app's built-in emulator ("app", "app1".."app4")
-    // come from different cores; the browser player can't load them.
+    // RV-49: states made by the app's built-in emulator ("app", "app1".."app4")
+    // are listed too; the same emulator family usually loads them.
     const appSlots = slots.filter((s) => APP_SLOT.test(s.slot)).length;
-    slots = slots.filter((s) => !APP_SLOT.test(s.slot));
     const o = el("div", { id: "help-overlay", onclick: (e) => { if (e.target.id === "help-overlay") o.remove(); } },
       el("div", { className: "help-card" }, el("h3", { textContent: "Load a save" }),
-        appSlots ? el("p", { className: "hint", textContent: `${appSlots} save${appSlots === 1 ? "" : "s"} made in the RetroVerse app ${appSlots === 1 ? "isn't" : "aren't"} listed: the app's emulator saves can only be opened in the app.` }) : "",
+        appSlots ? el("p", { className: "hint", textContent: "Saves marked “Saved in the app” come from the RetroVerse app. Most open here; if the game doesn't change, that save needs the app." }) : "",
         slots.length ? el("div", {}, ...slots.map((s) => el("div", { className: "slot-row" },
           s.shot ? el("img", { className: "slot-shot", alt: "", src: slotUrl(s.slot) + "&shot=1" }) : el("div", { className: "slot-shot" }),
           el("button", { className: "btn btn-ghost", style: "flex:1;text-align:left",
-            textContent: `${s.slot === "auto" ? "Recovery save" : s.slot} · ${new Date(s.mtime).toLocaleString()}${(() => {
+            textContent: `${slotLabel(s.slot)} · ${new Date(s.mtime).toLocaleString()}${(() => {
               const local = LS.get("lastCloudSave", null);
               return local && local.sys === sys && local.file === file && local.slot === s.slot && local.at > s.mtime ? " · local copy newer" : "";
             })()}`,
