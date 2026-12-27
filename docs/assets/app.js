@@ -4306,7 +4306,7 @@ function playStream(c) {
 // Watch & listen (RV-13; replaces the Lounge). The Lounge chat moved to #/chat.
 async function routeMedia() {
   const token = ++state.render;
-  const liveAnchor = el("div");
+  const liveAnchor = el("div"), newAnchor = el("div"), showsAnchor = el("div");
   document.title = "Watch & listen — RetroVerse";
   const card = (href, k, icon, title, sub) => el("a", { className: "lounge-card", href, dataset: { k } },
     el("div", { className: "lg-k", textContent: icon }),
@@ -4319,7 +4319,14 @@ async function routeMedia() {
       card("#/movies", "movies", "🎬", "Movies", "The Jellyfin library — popcorn, couch, dim the scanlines."),
       card("#/music", "music", "🎧", "Music", "Albums on the home server. Plays in the background while you browse."),
       card("#/tv", "tv", "📺", "Live TV", "News and public channels.")),
-    liveAnchor));
+    liveAnchor, newAnchor, showsAnchor));
+  // RV-57: something to pick right here instead of three bare cards.
+  if (!kidLib()) {
+    movieShelf("Recently added movies", `${JF}Items?IncludeItemTypes=Movie&Recursive=true&SortBy=DateCreated&SortOrder=Descending&Limit=20&Fields=ProductionYear,OfficialRating`)
+      .then((sh) => { if (token === state.render) { if (sh) newAnchor.replaceWith(sh); else newAnchor.remove(); } });
+    movieShelf("TV shows", `${JF}Items?IncludeItemTypes=Series&Recursive=true&SortBy=Random&Limit=20&Fields=ProductionYear,OfficialRating,ChildCount`)
+      .then((sh) => { if (token === state.render) { if (sh) showsAnchor.replaceWith(sh); else showsAnchor.remove(); } });
+  }
   // Friends playing right now: Watch a stream, or ask them to share.
   fetch(`${API}/play/stats`, { cache: "no-store" }).then((r) => r.json()).then((ps) => {
     if (token !== state.render) return;
@@ -8316,10 +8323,20 @@ const jfImg = (it) => it.Type === "Episode" && it.SeriesId && it.SeriesPrimaryIm
     ? `${JF}Items/${it.Id}/Images/Primary?maxWidth=320&tag=${it.ImageTags.Primary}` : null;
 const epCode = (e) => [e.ParentIndexNumber != null && `S${e.ParentIndexNumber}`, e.IndexNumber != null && `E${e.IndexNumber}`].filter(Boolean).join(" · ");
 // Title + subtitle for a card or player: an episode reads "Show" / "S1 · E3 · Name".
+// Some files carry scraped release names ("www.Site.org - Title 2026 1080P DSNP
+// WEB-DL…") that Jellyfin never matched; show just the title.
+function jfName(n) {
+  let t = String(n || "").replace(/^\s*(\[[^\]]*\]\s*)?(www\.)?[a-z0-9-]+\.(org|com|net|to|se|me|cc|io|ws|tv)\s*[-–:]\s*/i, "");
+  const cut = t.search(/[ ._]\(?(19|20)\d\d\)?[ ._].*\b(\d{3,4}p|web[- ]?(dl|rip)|bluray|brrip|hdrip|x26[45]|h\.?26[45]|dsnp?|amzn|nf)\b/i);
+  if (cut > 0) t = t.slice(0, cut);
+  else { const q = t.search(/[ ._](\d{3,4}p|web[- ]?(dl|rip)|bluray|x26[45])\b/i); if (q > 0) t = t.slice(0, q); }
+  t = t.replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
+  return t || String(n || "");
+}
 function jfLabel(it) {
   if (it.Type === "Episode") return { t: it.SeriesName || it.Name, s: [epCode(it), it.Name].filter(Boolean).join(" · ") };
   if (it.Type === "Series") return { t: it.Name, s: [it.ProductionYear, it.ChildCount && `${it.ChildCount} season${it.ChildCount === 1 ? "" : "s"}`, it.OfficialRating].filter(Boolean).join(" · ") };
-  return { t: it.Name, s: [it.ProductionYear, it.OfficialRating].filter(Boolean).join(" · ") };
+  return { t: jfName(it.Name), s: [it.ProductionYear, it.OfficialRating].filter(Boolean).join(" · ") };
 }
 const fmtTicks = (t) => { const s = Math.floor(t / 1e7), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
   return (h ? `${h}:${String(m).padStart(2, "0")}` : String(m)) + ":" + String(x).padStart(2, "0"); };

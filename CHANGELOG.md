@@ -22,6 +22,11 @@
 
 
 
+## 3.223 (2026-12-26)
+- RV-57: Watch & listen shows "Recently added movies" and "TV shows" shelves under the three cards (not on kids' profiles).
+- Movie tiles clean scraped release names ("www.Site.org - Title 2026 1080P DSNP…" → "Title"); real titles with years in them ("Blade Runner 2049") are kept.
+- RV-58: build.py folds genre spellings into families ("Role-playing (RPG)" + "Role Playing Game" → Role-playing; "Racing, Driving" + "Racing" → Racing; also Fighting, Board games, Casino, Sports…). Collections now have one tile per genre, freeing room for Beat'em Up and Educational. Data rebuilt offline (`--no-net --no-photos`).
+
 ## 3.222 (2026-12-26)
 - RV-53: game pages show the whole cover over a blurred copy of itself (phones: centred, 70vw tall; desktop: right-aligned) instead of cropping its top, and end with a "More like this" shelf (same console; scored by shared genre words, year distance, developer/publisher, same series; covers only, no duplicate titles).
 - RV-54: console page filters are gold-edged pill chips (search with icon, custom select arrows, checkboxes as toggle chips that fill gold when on) in a bar that sticks under the header while the grid scrolls.

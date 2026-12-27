@@ -1333,11 +1333,33 @@ def write_discovery(all_games, newest):
                                 "note": f"{len(rows):,} games with box art from the {lo}s",
                                 "items": [item(g) for g in rows[:180]]})
 
-    # by genre
+    # by genre: scrapers spell one genre several ways ("Role Playing Game",
+    # "Role-playing (RPG)", "Role-Playing"); fold them into one family.
+    GENRE_FAMILY = [
+        (r"^(action )?rpg$|role[- ]?playing|^rpg", "Role-playing"),
+        (r"^racing|driving", "Racing"),
+        (r"^fight", "Fighting"),
+        (r"^board", "Board games"),
+        (r"^casino|gambling", "Casino"),
+        (r"^shoot'?em|shmup", "Shoot'em Up"),
+        (r"^beat'?em", "Beat'em Up"),
+        (r"^sports?", "Sports"),
+        (r"^puzzle", "Puzzle"),
+        (r"^platform", "Platform"),
+        (r"^simulat", "Simulation"),
+        (r"^strateg", "Strategy"),
+        (r"^adventure", "Adventure"),
+    ]
+    def genre_family(raw):
+        head = raw.split("/")[0].strip()
+        for pat, fam in GENRE_FAMILY:
+            if re.search(pat, head, re.I):
+                return fam
+        return head
     genre_rows = {}
     for g in all_games:
         if g[5] and g[3]:
-            genre_rows.setdefault(g[5].split("/")[0].strip(), []).append(g)
+            genre_rows.setdefault(genre_family(g[5]), []).append(g)
     for gen, rows in sorted(genre_rows.items(), key=lambda kv: -len(kv[1]))[:14]:
         rows = dedup_best(rows)
         rows.sort(key=lambda g: g[0].lower())
