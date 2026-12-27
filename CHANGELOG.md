@@ -22,6 +22,11 @@
 
 
 
+## 3.222 (2026-12-26)
+- RV-53: game pages show the whole cover over a blurred copy of itself (phones: centred, 70vw tall; desktop: right-aligned) instead of cropping its top, and end with a "More like this" shelf (same console; scored by shared genre words, year distance, developer/publisher, same series; covers only, no duplicate titles).
+- RV-54: console page filters are gold-edged pill chips (search with icon, custom select arrows, checkboxes as toggle chips that fill gold when on) in a bar that sticks under the header while the grid scrolls.
+- RV-55: the phone footer leaves room for the floating Chat button.
+
 ## App 1.8.8 (2026-12-26)
 - RV-49 app side: Save slots › From the browser. Phone-checked on the S24: Super Mario World's browser save (RASTATE → 823,407-byte MEM chunk) loaded mid-level (`browser slot auto loaded ok=true`). /states/list returns the account's and the shared copy of the same slot, so the list keeps the newest per slot name.
 

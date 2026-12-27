@@ -5700,7 +5700,10 @@ async function routeGame(sysId, gid) {
     desc,
     meta: [g.version && `Version: ${g.version}`, g.developer && `Dev: ${g.developer}`, g.publisher && `Pub: ${g.publisher}`,
       g.players && `${g.players} players`].filter(Boolean).join("   ·   "),
-    art: g.img ? el("img", { src: artUrl(g.img), alt: g.name })
+    // RV-53: the whole cover over a blurred copy of itself (no cropped tops).
+    art: g.img ? el("div", { className: "cover-stack" },
+        el("img", { className: "blur", src: artUrl(g.img), alt: "" }),
+        el("img", { className: "main", src: artUrl(g.img), alt: g.name }))
       : (games.filter((x) => x.img).length ? collage(games.filter((x) => x.img).slice(0, 16).map((x) => x.img))
         : sysArt(m)),
     actions,
@@ -5712,6 +5715,17 @@ async function routeGame(sysId, gid) {
   if (AUTH.isAdmin) view.append(el("div", { className: "pane" }, kidLibButton(sysId, { ...g, file: offer === "stream" ? launchFile : g.file, name: catalogDisplayName(g) })));
   view.append(progressPanel(sysId, offer === "stream" ? launchFile : g.file, catalogDisplayName(g)));
   if (offer === "browser" && "indexedDB" in window) view.append(carryPanel(sysId, g));
+  // RV-53: "More like this": same console, ranked by genre, era and maker.
+  const similar = moreLikeThis(g, games);
+  if (similar.length) {
+    view.append(shelf({ title: "More like this", count: similar.length, moreHref: `#/s/${encodeURIComponent(sysId)}`,
+      tiles: similar.map((x) => el("a", { className: "tile", href: `#/g/${encodeURIComponent(sysId)}/${encodeURIComponent(x.id)}` },
+        coverArt({ img: x.img, name: x.name, sys: sysId, file: x.file }),
+        el("div", { className: "tile-cap" },
+          el("div", { className: "t", textContent: catalogDisplayName(x) }),
+          el("div", { className: "s", textContent: [x.year, (x.genre || "").split(/[,/]/)[0].trim()].filter(Boolean).join(" · ") })))),
+      note: g.genre ? `${(g.genre || "").split(/[,/]/)[0].trim()} and nearby on ${m.name}.` : `More on ${m.name}.` }));
+  }
   // RV-16: other regions/revisions of an arcade game, folded into this entry.
   if (offer === "browser" && g.versions?.length) {
     view.append(el("details", { className: "pane versions" },
@@ -5720,6 +5734,30 @@ async function routeGame(sysId, gid) {
         ...g.versions.map((v) => el("a", { className: "btn btn-ghost sm",
           href: launchHref(sysId, v.file, true, false), textContent: "▶ " + v.label })))));
   }
+}
+
+// RV-53: score same-console games against this one; covers first, no dupes.
+function moreLikeThis(g, games, n = 14) {
+  const words = (v) => new Set(String(v || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+  const gw = words(g.genre), base = catalogDisplayName(g).toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").slice(0, 2).join(" ");
+  const y = parseInt(g.year, 10);
+  const seen = new Set([catalogDisplayName(g).toLowerCase()]);
+  return games.filter((x) => x.id !== g.id && x.img)
+    .map((x) => {
+      let sc = 0;
+      for (const w of words(x.genre)) if (gw.has(w)) sc += 3;
+      const xy = parseInt(x.year, 10);
+      if (y && xy) sc += Math.max(0, 3 - Math.abs(xy - y) / 2);
+      if (g.developer && x.developer === g.developer) sc += 2;
+      if (g.publisher && x.publisher === g.publisher) sc += 1;
+      if (base && catalogDisplayName(x).toLowerCase().replace(/[^a-z0-9]+/g, " ").startsWith(base)) sc += 2;   // same series
+      return [sc + Math.random() * 0.5, x];
+    })
+    .filter(([sc]) => sc >= 3)
+    .sort((a, b) => b[0] - a[0])
+    .map(([, x]) => x)
+    .filter((x) => { const k = catalogDisplayName(x).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, n);
 }
 
 /* ---- routes: play --------------------------------------------- */

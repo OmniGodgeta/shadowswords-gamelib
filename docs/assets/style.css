@@ -2243,3 +2243,52 @@ html.tv .tile:focus-visible, html.tv .tile:focus { transform: translateY(-6px) s
 /* Things that only make sense with a finger or a mouse. */
 html.tv .chat-fab, html.tv #chat-fab, html.tv .touch-only { display: none !important; }
 html.tv * { scroll-behavior: smooth; }
+
+/* RV-53: game page cover: whole cover, blurred copy behind. */
+.hero-art .cover-stack { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.hero-art .cover-stack img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-art .cover-stack .blur { object-fit: cover; filter: blur(28px) brightness(.5) saturate(1.2); transform: scale(1.2); }
+.hero-art .cover-stack .main { object-fit: contain; object-position: 82% 50%; padding: 28px 56px 28px 0;
+  filter: drop-shadow(0 18px 40px rgba(0,0,0,.6)); }
+@media (max-width: 720px) {
+  .hero-art:has(.cover-stack) { height: 70vw; max-height: 420px; }
+  .hero-art .cover-stack .main { object-position: 50% 50%; padding: 14px; }
+}
+/* RV-55: keep footer links clear of the floating Chat button on phones. */
+@media (max-width: 720px) { footer.foot { padding-bottom: 88px; } }
+/* RV-54: console page filters as themed chips in a bar that stays put. */
+.grid-tools {
+  position: sticky; top: var(--bar-h, 56px); z-index: 30;
+  padding-top: 10px; padding-bottom: 10px; margin-bottom: 14px;
+  background: linear-gradient(to bottom, rgba(12,11,9,.96), rgba(12,11,9,.88));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(240,195,106,.12);
+}
+.grid-tools input[type=search], .grid-tools select {
+  height: 36px; border-radius: 999px; border: 1px solid rgba(240,195,106,.35);
+  background-color: rgba(28,25,21,.9); color: var(--text); font-size: 13px; padding: 0 14px;
+  transition: border-color .15s, background-color .15s;
+}
+.grid-tools input[type=search] { flex: 1 1 200px; min-width: 150px; padding-left: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23f0c36a' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 13px 50%; }
+.grid-tools select { appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='%23f0c36a'%3E%3Cpath d='M0 0h10L5 6z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 13px center; }
+.grid-tools select:hover, .grid-tools input[type=search]:hover { border-color: var(--gold); }
+.grid-tools input:focus, .grid-tools select:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(240,195,106,.18); }
+.grid-tools .chk {
+  height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(240,195,106,.35);
+  background: rgba(28,25,21,.9); color: var(--muted); font-size: 13px; user-select: none;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.grid-tools .chk input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.grid-tools .chk:hover { border-color: var(--gold); color: var(--text); }
+.grid-tools .chk:has(input:checked) { background: var(--gold); border-color: var(--gold); color: #1a1408; font-weight: 600; }
+.grid-tools .chk:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(240,195,106,.35); }
+.grid-tools .grid-note { order: 9; }
+@media (max-width: 560px) {
+  .grid-tools { gap: 6px; }
+  .grid-tools select, .grid-tools .chk { flex: 1 1 auto; font-size: 12.5px; }
+  .grid-tools input[type=search] { flex: 1 1 100%; }
+}
