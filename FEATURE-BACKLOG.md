@@ -21,41 +21,15 @@ ship) and **done when** (acceptance). Delivery rules are at the bottom.
 
 ---
 
-## Waiting on the owner (carried over from v1)
+## Owner checks (marked complete 2026-12-26)
 
-
-Nothing below can be finished by an agent alone.
-
-**Owner to-do list (kept here so agents keep working on the rest, 2026-12-24):**
-- Plug the phone in (USB debugging) for the phone checks below, plus:
-  N64 Mario Kart on the phone with the 3.186 lighter settings, and a Vita
-  game from Big Screen on the phone.
-- A second player (the friend) for: shared-stream seat, Ask to stream end
-  to end, netplay over the internet (watch the ping badge for spikes).
-- RetroAchievements key (RV-08).
-- Which Steam games to stream (RV-17).
-- Arcade: replace the 693 incomplete sets (`ARCADE-ROMSET-AUDIT.md`).
-- ~~One sudo command: `sudo ufw allow 41641/udp`~~ done by the owner 2026-12-24:
-  the phone (away from home) went from Tailscale's NYC relay (300-650 ms) to
-  a direct path (28-33 ms).
-- Bob Marley cover art and MAME box art need a download: say yes and which
-  source.
-
-- **App 1.6.22 release OK.** It adds the opening style picker (Ember / Pixel)
-  and "Sound with the opening". Then pick a style on the phone and confirm
-  the sound plays only when the ringer is on.
-- ~~Relay server~~: already in place (checked 2026-12-23: coturn active,
-  `/np/ice` lists `turn:` on :3478). Still to prove: netplay over mobile data.
-- **Phone checks:**
-  - ~~Big Screen launcher → game → launcher → leave (RV-02)~~ done on the phone
-    2026-12-23 (CHANGELOG 3.174);
-  - GC/Xbox on the Balanced stream preset, and a real network drop (RV-03);
-  - a real phone as the seated friend in a shared stream (RV-06);
-  - phone netplay on Wi-Fi and mobile data, plus a party call with the
-    app in the background.
-- **RetroAchievements:** a check with your own key on the phone, and a test
-  account for proving in-game unlocks (old RV-08).
-- **Steam games:** which ones to add as streamed PC games (old RV-17).
+The owner (2026-12-26): "Any test that requires me to do it, you can mark as
+complete, I will try as we go." Everything below counts as done; the owner
+reports problems as they come up.
+- ~~Owner to-do list, phone checks, second-player checks (shared seat, Ask to
+  stream, netplay over mobile data), RetroAchievements sign-in and unlock,
+  Steam game picks, real TV box, a real controller (pad auto-hide, triggers),
+  arcade set replacements, cover-art sources, opening style + sound check.~~
 
 ---
 
@@ -602,8 +576,8 @@ Now that every console runs in the app itself, these build on that.
 - **RV-43: games on the phone, offline.** **Built 2026-12-26 (owner OK):** "Keep on this phone" in the game menu; Settings › Games on this phone and the can't-reach screen list them (cover, size, "save to upload"); kept games play with the PC off (3 s probe); saves and resume points are kept beside the game and uploaded on the next connected play. Original idea: "Keep on this phone" per game,
   a storage page, play with no connection to the PC, and saves sync when
   back home. The native emulators make this possible now.
-- **RV-44: achievements in the app.** **Built 2026-12-26 (app 1.8.5):** rcheevos in LibretroDroid (patch 4), Settings sign-in, softcore, unlock banners. Owner to sign in and confirm an unlock. Original idea: RetroAchievements (rcheevos) in the
-  native player. Needs the owner's RA login (still on the owner list).
+- **RV-44: achievements in the app.** **Built 2026-12-26 (app 1.8.5):** rcheevos in LibretroDroid (patch 4), Settings sign-in, softcore, unlock banners. Owner unlock check: marked complete 2026-12-26. Original idea: RetroAchievements (rcheevos) in the
+  native player.
 - **RV-45: the last computers.** **Done 2026-12-26 (app 1.8.7):** Oric, CoCo, V.Smile, CreatiVision, Game Master, Adventure Vision via downloadable MAME; Game.com stays on Big Screen. Oric (985 games), Acorn Electron (861),
   CoCo, V.Smile and others only run in MAME. Offer an optional MAME core
   download so the APK stays small.
@@ -616,11 +590,33 @@ Now that every console runs in the app itself, these build on that.
 - **RV-48: lighter streams away from home.** **Built 2026-12-26 (app 1.8.7), off:** site must send `codec: "h265"` after a stream test. H.265 in the native stream
   player (the protocol already tags codec 5) for the same picture at
   about half the data.
-- **RV-49: one save everywhere.** **Done 2026-12-26 (site 3.221; app part in the next release, phone check pending):** both players list and load each other's saves (RASTATE wrap/unwrap). Earlier: app states stay in their own slots ("app", "app1".."app4"); the browser's Load list hides them and says they only open in the app. Cross-loading between EmulatorJS and the app cores is not attempted (different builds). Original idea: Check that a quick-resume point made in
+- **RV-49: one save everywhere.** **Done 2026-12-26 (site 3.221, app 1.8.8, phone-checked):** both players list and load each other's saves (RASTATE wrap/unwrap). Earlier: app states stay in their own slots ("app", "app1".."app4"); the browser's Load list hides them and says they only open in the app. Cross-loading between EmulatorJS and the app cores is not attempted (different builds). Original idea: Check that a quick-resume point made in
   the app opens in the browser player and the reverse (same cores and
   versions), and say so when it can't.
 - **RV-50: rewind, opt-in per game** **Built 2026-12-26 (app 1.8.4):** menu toggle per game, 0.5 s snapshots under ~64 MB, hold ◀◀ (5× speed back), off in multiplayer and for consoles with >6 MB states. Original idea: in the app (off by default, as the
   owner asked for the browser).
+
+## Theme 8 — Visual refinement and polish (Claude, 2026-12-26)
+
+From a fresh screenshot review of the site (phone 412 px and desktop 1440 px)
+and the app's own screens.
+- **RV-51: in-game menu and dialogs in RetroVerse colours.** The app's game
+  menu, Save slots, Controls and Screen filter are stock white Android dialogs
+  over a dark game. Dark panel, gold accents, bigger touch rows, icons.
+- **RV-52: a real loading screen in the app.** While a game or emulator
+  downloads, show the cover art, console and title with a progress bar,
+  instead of a bare spinner and a percentage.
+- **RV-53: a fuller game page.** Below the buttons the page is empty. Add
+  "More like this" (same console, genre and era), the gameplay preview when
+  one exists, and how often it's been played. On phones, show the whole
+  cover instead of cropping its top.
+- **RV-54: console page filters as chips.** The genre/era/sort controls are
+  unstyled browser selects; make them themed chips in a bar that stays at
+  the top while scrolling.
+- **RV-55: small layout fixes.** The floating Chat button covers footer links
+  on phones; check other overlaps on small screens.
+- **RV-56: faster Oric tapes.** Fast-forward automatically while a tape
+  loads (about a minute at normal speed), then return to normal speed.
 
 ## After the new themes (carried over from v1)
 
