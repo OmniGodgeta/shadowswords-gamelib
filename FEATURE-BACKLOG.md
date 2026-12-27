@@ -610,13 +610,13 @@ Now that every console runs in the app itself, these build on that.
 - **RV-46: TV mode.** **Built 2026-12-26 (owner OK):** TV launcher entry + banner, " RetroVerseTV" user agent, site `html.tv` (remote arrows move focus everywhere, big focus ring, overscan margins), no touch pads without a touchscreen. Not yet tried on a real TV box. Original idea: Android TV / Google TV launcher entry and a
   controller-first layout (D-pad everywhere, big tiles), so the app works
   on a living-room TV box.
-- **RV-47: harder consoles in the app.** **Neo Geo CD done 2026-12-26** (BIOS needs Start; the app presses it). **N-Gage done** (EKA2L1, app 1.8.6, LibretroDroid patch 5). Vita (Vita3K libretro, GL) still to try. Original idea: Retry Neo Geo CD (the BIOS reads
+- **RV-47: harder consoles in the app.** **Neo Geo CD done 2026-12-26** (BIOS needs Start; the app presses it). **N-Gage done** (EKA2L1, app 1.8.6, LibretroDroid patch 5). **Vita: not in the app** (2026-12-26): the Vita3K core draws only through Vulkan or desktop OpenGL (`required_hw_api = "Vulkan >= 1.1"`); LibretroDroid has GLES only, so it would need a Vulkan frontend first. Vita stays streamed from Big Screen. **RV-47 closed.** Original idea: Retry Neo Geo CD (the BIOS reads
   the CHD track list but sees an audio CD), and try N-Gage (EKA2L1 core)
   and PS Vita (Vita3K core) on the phone.
 - **RV-48: lighter streams away from home.** **Built 2026-12-26 (app 1.8.7), off:** site must send `codec: "h265"` after a stream test. H.265 in the native stream
   player (the protocol already tags codec 5) for the same picture at
   about half the data.
-- **RV-49: one save everywhere.** **Partly done 2026-12-26:** app states stay in their own slots ("app", "app1".."app4"); the browser's Load list hides them and says they only open in the app. Cross-loading between EmulatorJS and the app cores is not attempted (different builds). Original idea: Check that a quick-resume point made in
+- **RV-49: one save everywhere.** **Done 2026-12-26 (site 3.221; app part in the next release, phone check pending):** both players list and load each other's saves (RASTATE wrap/unwrap). Earlier: app states stay in their own slots ("app", "app1".."app4"); the browser's Load list hides them and says they only open in the app. Cross-loading between EmulatorJS and the app cores is not attempted (different builds). Original idea: Check that a quick-resume point made in
   the app opens in the browser player and the reverse (same cores and
   versions), and say so when it can't.
 - **RV-50: rewind, opt-in per game** **Built 2026-12-26 (app 1.8.4):** menu toggle per game, 0.5 s snapshots under ~64 MB, hold ◀◀ (5× speed back), off in multiplayer and for consoles with >6 MB states. Original idea: in the app (off by default, as the
