@@ -22,6 +22,9 @@
 
 
 
+## App 1.8.9 (2026-12-26)
+- RV-51: in-game dialogs themed (RvGame/RvDialog/RvButton: opaque dark panel, gold title, gold pill buttons). RV-52: loading screen with cover, blurred backdrop, console, title, gold progress bar. RV-56: Oric tapes at 6x while loading (keys.lua tape flag), normal after. Phone-checked on the S24 Ultra (Harrier Attack, Crash Bandicoot).
+
 ## 3.223 (2026-12-26)
 - RV-57: Watch & listen shows "Recently added movies" and "TV shows" shelves under the three cards (not on kids' profiles).
 - Movie tiles clean scraped release names ("www.Site.org - Title 2026 1080P DSNP…" → "Title"); real titles with years in them ("Blade Runner 2049") are kept.

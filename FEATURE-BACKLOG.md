@@ -600,10 +600,10 @@ Now that every console runs in the app itself, these build on that.
 
 From a fresh screenshot review of the site (phone 412 px and desktop 1440 px)
 and the app's own screens.
-- **RV-51 (built, app commit 62951a2; phone check pending): in-game menu and dialogs in RetroVerse colours.** The app's game
+- **RV-51 (done, app 1.8.9): in-game menu and dialogs in RetroVerse colours.** The app's game
   menu, Save slots, Controls and Screen filter are stock white Android dialogs
   over a dark game. Dark panel, gold accents, bigger touch rows, icons.
-- **RV-52 (built, 62951a2; phone check pending): a real loading screen in the app.** While a game or emulator
+- **RV-52 (done, app 1.8.9): a real loading screen in the app.** While a game or emulator
   downloads, show the cover art, console and title with a progress bar,
   instead of a bare spinner and a percentage.
 - **RV-53 (done in 3.222: whole cover + More like this; gameplay preview and play count still open): a fuller game page.** Below the buttons the page is empty. Add
@@ -615,7 +615,7 @@ and the app's own screens.
   the top while scrolling.
 - **RV-55 (done in 3.222): small layout fixes.** The floating Chat button covers footer links
   on phones; check other overlaps on small screens.
-- **RV-56 (built, 62951a2; PC-checked: the tape flag goes 1 then 0): faster Oric tapes.** Fast-forward automatically while a tape
+- **RV-56 (done, app 1.8.9): faster Oric tapes.** Fast-forward automatically while a tape
   loads (about a minute at normal speed), then return to normal speed.
 - **RV-57: Watch & listen with something to pick.** The page was three
   cards and nothing else; add "Recently added movies" and "TV shows" shelves
