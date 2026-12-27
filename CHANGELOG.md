@@ -22,6 +22,9 @@
 
 
 
+## App 1.8.8 (2026-12-26)
+- RV-49 app side: Save slots › From the browser. Phone-checked on the S24: Super Mario World's browser save (RASTATE → 823,407-byte MEM chunk) loaded mid-level (`browser slot auto loaded ok=true`). /states/list returns the account's and the shared copy of the same slot, so the list keeps the newest per slot name.
+
 ## 3.221 (2026-12-26)
 - RV-49: the browser's "Load a save" lists the app's saves ("Saved in the app (quick resume)", "Saved in the app · slot N") and loads them: the app keeps the core's raw state, so the site wraps it as RetroArch's RASTATE (header, "MEM " chunk padded to 8, "END "). The wrapper rebuilds real browser saves byte for byte (SNES, GBA, NES). The app (next release) lists the browser's saves under Save slots › From the browser and unwraps them. Cross-check on the PC: browser saves auto-load in the same buildbot cores the app uses (snes9x, mgba, fceumm: "succeeded"; Emerald resumed mid-intro).
 
